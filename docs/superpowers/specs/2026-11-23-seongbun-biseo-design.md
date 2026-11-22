@@ -42,12 +42,12 @@
 
 | 안 | 내용 | 판단 |
 |---|---|---|
-| A. 수업 뼈대 + 직접 짠 도구 반복문 | 전체 경로 시험의 Python 반복문을 TS로 옮김 | 동작은 확인됐지만 스트리밍·대화 상태·화면 연결을 다 직접 짜야 한다 |
-| **A'. 수업 뼈대 + Vercel AI SDK (채택)** | 에이전트 반복·스트리밍·화면 연결을 AI SDK `ai` 7(`streamText` + `stopWhen`, `useChat`)로 | 도구 결과가 데이터로 화면에 와서 제품 카드·판정을 LLM 문장이 아니라 도구 결과로 그린다. 「제품·판정은 도구 결과에서만」을 화면 구조가 지킨다. Deno에서 NVIDIA 모델로 도구 호출·스트리밍이 되는 것을 확인했다(CPU 0.29초) |
-| B. A' + LangGraph.js | 에이전트 → 근거 검사를 그래프로 | 무거운 라이브러리라 CPU 2초 제한 위험. 채점이 LangGraph 사용을 볼 때만 바꾼다(열린 질문 1) |
-| C. Next.js 하나에 화면·에이전트 | 서버 코드를 Vercel에서 | 수업의 Edge Function 프록시 구조에서 벗어나 코드 리뷰에서 불리. 뺐다 |
+| A. 수업 뼈대 + 직접 짠 도구 반복문 | 전체 경로 시험의 Python 반복문을 TS로 옮김 | 스트리밍·대화 상태·화면 연결을 다 직접 짜야 한다 |
+| A'. 수업 뼈대 + Vercel AI SDK만 | 에이전트 반복·스트리밍·화면 연결을 AI SDK로 | 도구 반복 하나로는 「트러블이면 반드시 되묻기」, 「처방약이면 반드시 피부과 안내」 같은 갈림길을 LLM이 그때그때 고른다. 전체 경로 시험에서 같은 트러블 질문에 Super는 바로 세럼을 권했고 Ultra는 되물었다 |
+| **B. 수업 뼈대 + LangGraph(흐름) + AI SDK(화면 연결) (채택)** | 흐름은 LangGraph 그래프, 그래프 스트림을 `@ai-sdk/langchain`으로 `useChat`에 연결 | 반드시 지킬 갈림길을 코드가 강제한다. 근거 검사 → 다시 쓰기의 되돌아가는 흐름이 그래프로 보인다. 수업 10·12주차(LangGraph)를 코드로 보여 준다. Deno에서 돈다(아래 5.7) |
+| C. Next.js 하나에 화면·에이전트 | 서버 코드를 Vercel에서 | 수업의 Edge Function 프록시 구조에서 벗어난다. 5.7의 대비책으로만 남긴다 |
 
-사용자는 A'를 골랐다(2026-11-23 00:49 「ㄱㄱ」).
+사용자는 B를 골랐다(2026-11-23 01:06). 처음에는 A'를 골랐다가, 우리 흐름에 반드시 지킬 갈림길이 넷(질문 종류 분기, 되묻기, 근거 검사 재시도, 처방·심한 증상의 피부과 안내) 있다는 점과 AI SDK의 LangGraph 연결 도구가 있다는 점을 확인하고 바꿨다.
 
 ## 5. 정한 것
 
@@ -58,8 +58,8 @@
    ├─ supabase-js ──> [Supabase DB] products, drugs, documents, profiles, shelf_items, conversations (RLS)
    ├─ 판정 코어(_shared/core) 로 화면에서 바로 판정·가성비·루틴 계산
    └─ useChat ──> [Edge Function: chat]
-                     ├─ AI SDK streamText + 도구(판정 코어 + DB 조회 + 근거 검색)
-                     ├─ 근거 검사 단계(LLM 한 번 더)
+                     ├─ LangGraph 그래프: 분류 → 되묻기 / 처치 / 피부과 안내 / 에이전트 ⇄ 도구 → 근거 검사
+                     ├─ @ai-sdk/langchain 으로 화면 스트림 변환
                      └─ NVIDIA Build (대화 모델, 임베딩)
 [사용자 Mac] 수집 스크립트 → JSON → 넣기 스크립트(Deno) ──> Supabase
 ```
@@ -68,7 +68,7 @@
 
 - `web/`: Vite + React + TypeScript 앱
 - `supabase/migrations/`: 표·RLS·RPC
-- `supabase/functions/chat/`: 에이전트 Edge Function
+- `supabase/functions/chat/`: 에이전트 Edge Function(LangGraph 그래프). 패키지 버전은 함수의 `deno.json`에 고정한다
 - `supabase/functions/_shared/core/`: **판정 코어**. 브라우저와 Edge Function이 같이 쓴다
 - `supabase/functions/_shared/data/`: **판정표**(사람이 검토한 규칙 데이터)
 - `scripts/`: 데이터 넣기, 평가 실행(Deno로 돌려 `_shared`를 그대로 import)
@@ -124,8 +124,24 @@
 
 ### 5.7 에이전트 (`supabase/functions/chat`)
 
-- AI SDK `streamText`, 모델 `nvidia/nemotron-3.5-super-vl-120b-a12b`(`@ai-sdk/openai-compatible`), `stopWhen: isStepCount(6)`
-- 도구 (전체 경로 시험의 여섯 개 + 트러블):
+**그래프**
+
+```
+질문 ─> [분류] ─┬─ 성분·제품·루틴·링크 ─> [에이전트 ⇄ 도구] ─┐
+                ├─ 트러블·자국(상태 모름) ─> [되묻기] ─> 끝       │
+                ├─ 트러블·자국(상태 앎) ─> [상태별 처치] ─────────┤
+                └─ 처방약·깊고 아픈 증상 ─> [피부과 안내] ─────────┤
+                                               [근거 검사] <──────┘
+                              받쳐지지 않는 문장 있음 → [다시 쓰기] → [근거 검사] (최대 1번)
+```
+
+- **분류는 규칙이 먼저다.** 트러블·처방약·심한 증상 단어는 정규식으로 잡아 정해진 길로 보낸다. 규칙에 안 걸린 질문만 LLM이 나머지 길(성분·제품·루틴)로 나눈다(내 판단: 반드시 지킬 길을 LLM에 맡기지 않는다)
+- **되묻기**: LangGraph의 `interrupt`(멈췄다 이어 가기)를 쓰지 않는다. 선택지를 맞춤 데이터 파트(`data-ask`, 예: 「하얀 좁쌀 / 빨갛게 올라옴 / 고름이 잡힘 / 깊고 아픔」)로 보내고 그 턴을 끝낸다. 사용자가 고르면 다음 턴으로 들어오고, 분류가 대화 기록에서 답을 읽어 처치 길로 보낸다. `interrupt`는 Postgres 체크포인터가 필요한데, 매번 새로 뜨는 Edge Function에서 DB 연결을 관리하는 부담이 커서다(내 판단). 대화 기록은 `messages` 표에 둔다
+- **에이전트 ⇄ 도구**: `bindTools` + `ToolNode` 반복. 도구는 아래 목록. 반복 한도는 LangGraph `recursionLimit`으로 막는다(수업 10주차 「예산·루프 방어」)
+- **근거 검사**: 답 초안과 도구 결과·인용 문서를 근거 검사 LLM에 넘겨 받쳐지지 않는 문장을 찾는다. 있으면 다시 쓰기 노드가 그 문장을 빼거나 「근거를 못 찾았어요」로 바꾼다. 근거 검사 LLM은 `withConfig({ tags: ["nostream"] })`로 화면 스트림에서 뺀다(LangGraph 공식 문서의 방법, 시험에서 확인)
+- 모델: `ChatOpenAI`(`@langchain/openai`)에 NVIDIA Build 주소, `nvidia/nemotron-3.5-super-vl-120b-a12b`
+- 화면 연결: `@ai-sdk/langchain`의 `toBaseMessages`, `toUIMessageStream`, `ai`의 `createUIMessageStreamResponse`. `streamMode: ["values", "messages", "custom"]`. 도구 안에서 `config.writer`로 보낸 진행 상황·되묻기·근거 검사 결과가 화면에 `data-*` 파트로 온다
+- 도구:
   - `concernIngredients(concern)`: 판정표 CONCERN
   - `searchEvidence(query, kinds?)`: 임베딩 → `match_documents`
   - `findProducts(ingredient, category?, maxPrice?)`: 성분 이름 사전 → products 조회 → 판정 코어로 판정·함량·가성비 정렬. 같은 종류끼리만 비교
@@ -133,12 +149,18 @@
   - `getProduct(query)`: 이름 일부·올리브영 링크
   - `checkRoutine(productIds)`: 루틴·조합 근거 등급
   - `careFor(state)`: 트러블·자국 상태별 처치 → 그 성분이 든 실제 제품(drugs의 연고·패치, products의 화장품)을 구분 표시(일반의약품·의약외품·의료기기·화장품)와 함께
-- 사용자 기준과 화장대는 요청 본문을 믿지 않고 Edge Function이 DB에서 다시 읽는다. 지금 보는 화면(제품 id 등)만 요청으로 받는다
-- **근거 검사(두 번째 에이전트)**: 도구 단계는 실시간으로 화면에 흘려보내고(「이 결과를 어떻게 찾았나」가 된다), 마지막 답 문장은 바로 내보내지 않는다. 답 초안과 인용 문서 본문을 근거 검사 LLM 호출에 넘겨 「문장마다 출처가 그 말을 하나」를 받고, 받쳐 주지 않는 문장은 빼거나 「근거를 못 찾았어요」로 바꾼 뒤 답을 내보낸다(내 판단. 답이 몇 초 늦어지는 대신 출처 없는 단정이 안 나간다)
+- 사용자 기준과 화장대는 요청 본문을 믿지 않고 함수가 DB에서 다시 읽는다. 지금 보는 화면(제품 id 등)만 요청으로 받는다
+- 프롬프트 인젝션: 붙여 넣은 상세페이지 문구와 도구 결과는 「데이터」 블록으로 감싸 넘기고, 시스템 프롬프트에 그 안의 지시를 따르지 않는다고 적는다. 판정은 도구가 내므로 문구가 판정을 못 바꾼다(전체 경로 시험 12번에서 확인)
 - 빈 답이면 한 번 더 묻는다(시험에서 14턴 중 2턴)
-- 모델의 생각 과정(reasoning) 이벤트는 화면에 보이지 않는다
-- 프롬프트 인젝션: 사용자가 붙여 넣은 상세페이지 문구와 도구 결과는 「데이터」 블록으로 감싸 넘기고, 시스템 프롬프트에 그 안의 지시를 따르지 않는다고 적는다. 판정은 도구가 내므로 문구가 판정을 못 바꾼다(시험 12번에서 확인)
-- 대화는 `messages`에 저장해 이어 묻기(「그거랑 레티놀 같이 쓰면?」)에 쓴다
+- 모델의 생각 과정(reasoning)은 화면에 보이지 않는다
+
+**Deno 시험 결과 (2026-11-23, 버리는 시험)**: LangGraph 그래프(분류 → 되묻기 / 에이전트 ⇄ 도구 → 근거 검사)를 `@ai-sdk/langchain`으로 스트리밍했다. 트러블 질문은 LLM 없이 4ms에 `data-ask` 선택지가 왔고, 제품 질문은 도구 호출·결과·진행 상황·근거 검사가 화면 이벤트로 왔다. 두 요청 CPU 시간 합 0.69초(제한은 요청당 2초). 성분 이름 사전이 「니아신아마이드」를 바로잡았다.
+
+**배포 환경에서 확인할 것 두 가지** (Deno 권한 오류로 드러남)
+1. LangSmith 패키지가 홈 폴더 경로(`os.homedir`)를 읽는다 → **해결함**: 함수 환경변수 `LANGSMITH_CONFIG_FILE`에 아무 경로를 주면 홈 폴더를 읽지 않는다(패키지 코드 `profiles.mjs`에서 확인, 시험에서 확인)
+2. `ai` 패키지가 불러오는 `@vercel/oidc`가 시작할 때 컴퓨터 이름(`os.hostname`)을 읽는다. `ai` 5·6·7 모두 이 패키지를 쓰고 `@ai-sdk/langchain`도 `ai`를 불러와서 버전으로는 못 피한다. Supabase Edge Runtime이 이걸 허용하는지는 공개 자료로 확인하지 못했다 → **계획의 첫 작업으로 실제 Supabase에 올려 확인한다.** 안 되면 대비책 순서:
+   - (1) 서버에서 `ai`를 빼고, LangGraph 스트림을 AI SDK 화면 프로토콜(SSE의 `start`, `text-delta`, `tool-input-available`, `tool-output-available`, `data-*`, `finish`)로 바꾸는 작은 변환기를 직접 쓴다. 화면의 `useChat`은 그대로다. 수업 구조(Edge Function)를 지킨다
+   - (2) 에이전트 함수만 Vercel 서버 함수(Node)로 옮긴다(안 C)
 
 ### 5.8 화면 (`web/`)
 
@@ -183,8 +205,8 @@
 
 ## 7. 열린 질문
 
-1. 채점이 수업 10주차의 LangChain.js·LangGraph 사용을 보는가. 답이 오기 전까지 기본은 AI SDK다. 에이전트 단계를 시작하기 전에 답을 받는다. 보면 에이전트를 LangGraph로 바꾼다(안 B). 사용자가 채점 기준을 확인한다
-2. AI SDK 7이 Supabase Edge Runtime에서 도는가. Deno에서는 `@vercel/oidc`가 `os.hostname`을 읽어 권한을 열어야 돌았다. 실제 배포로 확인하고, 안 되면 에이전트만 Vercel 서버 함수로 옮긴다
+1. 채점 기준과 발표 날짜(사용자가 확인). 에이전트는 이미 LangGraph로 정해서 채점이 LangGraph를 보든 안 보든 구조는 안 바뀐다
+2. `ai` 패키지가 Supabase Edge Runtime에서 도는가(5.7 「배포 환경에서 확인할 것」 2). 계획의 첫 작업으로 확인한다
 3. NVIDIA Build 무료 사용량 한도와, 발표 전에 모델이 종료될 위험. 종료되면 같은 OpenAI 호환 방식이라 모델 이름만 바꾼다
 4. 식약처 API 키(사용자 신청), 카카오는 안 씀(구글만)
 
