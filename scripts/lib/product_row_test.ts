@@ -25,3 +25,26 @@ Deno.test("용량 없는 제품은 ml 이 null", () => {
   const row = toProductRow(entry[0], entry[1], "2026-11-22T00:00:00+09:00");
   assertEquals(row.ml, null);
 });
+
+Deno.test("inci_pct 키는 정리된 전성분 이름으로 바꾼다", () => {
+  const row = toProductRow("A000000261561", loadRaw()["A000000261561"], "2026-11-22T00:00:00+09:00");
+  assertEquals(row.inci_pct["아스코빅애씨드"], 0.0001);
+  assertEquals(row.inci_pct["나이아신아마이드"], 0.0001);
+  assertEquals("아스코빅애씨드**" in row.inci_pct, false);
+});
+
+Deno.test("정리 후 같은 이름이 된 키는 첫 값만 남긴다", () => {
+  const row = toProductRow("A000000148549", loadRaw()["A000000148549"], "2026-11-22T00:00:00+09:00");
+  assertEquals(row.inci_pct["수크로오스"], 46.143214);
+  assertEquals(Object.keys(row.inci_pct).some((k) => k.includes(")")), false);
+});
+
+Deno.test("283개 제품 모두 inci_pct 키가 inci 안에 있다", () => {
+  const all = Object.entries(loadRaw());
+  assertEquals(all.length, 283);
+  for (const [id, r] of all) {
+    const row = toProductRow(id, r, "2026-11-22T00:00:00+09:00");
+    const bad = Object.keys(row.inci_pct).filter((k) => !row.inci.includes(k));
+    assertEquals(bad, [], `${id} 의 inci_pct 키가 inci 에 없다`);
+  }
+});
