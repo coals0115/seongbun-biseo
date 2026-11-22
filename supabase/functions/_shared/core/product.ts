@@ -1,5 +1,6 @@
 import { FORM, GOSI } from "../data/forms.ts";
 import type { Product, RawProduct } from "./types.ts";
+import { cleanInci } from "./inci.ts";
 
 export function fromRaw(id: string, raw: RawProduct): Product {
   const displayName = raw.name.replace(/^(\s*\[[^\]]*\]\s*)+/, "").trim();
@@ -13,10 +14,11 @@ export function fromRaw(id: string, raw: RawProduct): Product {
   const amount = displayName.match(/\d+(\.\d+)? ?%|고함량|순수/);
   if (amount) tags.push(amount[0]);
 
+  const inci = cleanInci(raw.inci);
   let fn: string | null = null;
   if (raw.fnFlag && raw.pa) {
     const forms = FORM[raw.pa];
-    const f = raw.inci.find((i) => i in forms);
+    const f = inci.find((i) => i in forms);
     if (f && GOSI[f]) fn = f;
   }
   return {
@@ -32,7 +34,7 @@ export function fromRaw(id: string, raw: RawProduct): Product {
     fn,
     pa: raw.pa,
     pct: raw.pct,
-    inci: raw.inci,
+    inci,
     tags,
     url: raw.url,
   };

@@ -1,6 +1,7 @@
 // 코어 공개 인터페이스. 브라우저와 Deno가 여기서만 가져다 쓴다
 export * from "./types.ts";
 export { fromRaw } from "./product.ts";
+export { cleanInci } from "./inci.ts";
 export { amountText, formOf, isKnown, pctFor, primaryAct, rangeOf } from "./amount.ts";
 export { judge } from "./judge.ts";
 export type { Judgement } from "./judge.ts";
