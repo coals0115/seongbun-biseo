@@ -1,0 +1,535 @@
+{
+  "seed": 20261123,
+  "stats": {
+    "립": {
+      "table": "립 전수 판정표 — 다이소 75·올리브영 635 (2026-10).md",
+      "parsed": 709,
+      "excluded": {
+        "cut-not-core": 12,
+        "no-inci-label": 6
+      },
+      "sample": {
+        "pass": 8,
+        "cut": 8,
+        "out": 9,
+        "daiso": 6
+      }
+    },
+    "쿠션": {
+      "table": "쿠션 전수 판정표 — 다이소 17·올리브영 259 (2026-10).md",
+      "parsed": 276,
+      "excluded": {
+        "cut-not-core": 7,
+        "sun": 53
+      },
+      "sample": {
+        "pass": 7,
+        "cut": 8,
+        "out": 10,
+        "daiso": 3
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "daiso-1079336",
+      "cat": "립",
+      "expected": "pass",
+      "name": "후시덤 큐어 립 마스크",
+      "url": "https://www.daisomall.co.kr/pd/pdr/SCR_PDR_0001?pdNo=1079336",
+      "source": "daiso",
+      "reason": "향 성분 없음, 감점 성분 없음",
+      "price": 3000
+    },
+    {
+      "id": "daiso-31386",
+      "cat": "립",
+      "expected": "pass",
+      "name": "뉴트로지나 립모이스춰",
+      "url": "https://www.daisomall.co.kr/pd/pdr/SCR_PDR_0001?pdNo=31386",
+      "source": "daiso",
+      "reason": "향 성분 없음, 감점 성분 없음",
+      "price": 3000
+    },
+    {
+      "id": "A000000259578",
+      "cat": "립",
+      "expected": "pass",
+      "name": "러브플레르 — [단독 선런칭] 러브플레르 글리머 샤인 글로스",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000259578",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음",
+      "price": 19000
+    },
+    {
+      "id": "A000000215685",
+      "cat": "립",
+      "expected": "pass",
+      "name": "브레이 — [립브러쉬 증정] 브레이 립슬릭 기획 세트",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000215685",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음",
+      "price": 24000
+    },
+    {
+      "id": "A000000251006",
+      "cat": "립",
+      "expected": "pass",
+      "name": "캔메이크 — [영롱주얼광] 캔메이크 트윙클 주얼리 플럼퍼 3종",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000251006",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음",
+      "price": 14400
+    },
+    {
+      "id": "A000000246318",
+      "cat": "립",
+      "expected": "pass",
+      "name": "앤드바이롬앤 — [NEW미니/올영단독] 앤드바이롬앤 글래시 밤 틴트",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000246318",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음",
+      "price": 5900
+    },
+    {
+      "id": "A000000200585",
+      "cat": "립",
+      "expected": "pass",
+      "name": "케이트 — [포근착색매트] 케이트 립 몬스터 수플레 매트 틴트 7g 10종",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000200585",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음",
+      "price": 24000
+    },
+    {
+      "id": "A000000225815",
+      "cat": "립",
+      "expected": "pass",
+      "name": "케이트 — [한정/크리미] 케이트 립 몬스터 립스틱 크리미 몬스터 3g 3종",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000225815",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음",
+      "price": 19920
+    },
+    {
+      "id": "daiso-1044404",
+      "cat": "립",
+      "expected": "cut",
+      "name": "NEW 스타일리쉬 오토 립 라이너 펜슬 베리쉬폰",
+      "url": "https://www.daisomall.co.kr/pd/pdr/SCR_PDR_0001?pdNo=1044404",
+      "source": "daiso",
+      "reason": "면포 감점: 라놀린",
+      "price": 1000
+    },
+    {
+      "id": "daiso-1035214",
+      "cat": "립",
+      "expected": "cut",
+      "name": "오릭스 모이스처 립밤 4.8 g 무향",
+      "url": "https://www.daisomall.co.kr/pd/pdr/SCR_PDR_0001?pdNo=1035214",
+      "source": "daiso",
+      "reason": "면포 감점: 미리스틸미리스테이트",
+      "price": 1000
+    },
+    {
+      "id": "A000000214586",
+      "cat": "립",
+      "expected": "cut",
+      "name": "시미헤이즈뷰티 — 시미헤이즈뷰티 루나 립 젤 2.6ml 4COLOR",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000214586",
+      "source": "oliveyoung",
+      "reason": "면포 감점: 아이소세틸스테아레이트",
+      "price": 42000
+    },
+    {
+      "id": "A000000235269",
+      "cat": "립",
+      "expected": "cut",
+      "name": "다슈 — [1차완판/보습립밤] 다슈 맨즈 워터 스냅 컬러 립밤 4g",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000235269",
+      "source": "oliveyoung",
+      "reason": "면포 감점: 아이소프로필미리스테이트·에틸헥실팔미테이트",
+      "price": 12400
+    },
+    {
+      "id": "A000000189058",
+      "cat": "립",
+      "expected": "cut",
+      "name": "다슈 — [누적판매 69만개] 다슈 맨즈 컬러 체인지 립밤 쿨톤/웜톤 4g",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000189058",
+      "source": "oliveyoung",
+      "reason": "쿨링: 멘톨 / 면포 감점: 에틸헥실팔미테이트",
+      "price": 8820
+    },
+    {
+      "id": "A000000183716",
+      "cat": "립",
+      "expected": "cut",
+      "name": "3CE — 3CE 블러 매트 립스틱 4g 10종",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000183716",
+      "source": "oliveyoung",
+      "reason": "면포 감점: 아이소프로필미리스테이트·에틸헥실팔미테이트",
+      "price": 24000
+    },
+    {
+      "id": "A000000228800",
+      "cat": "립",
+      "expected": "cut",
+      "name": "브레이 — 브레이 멜팅 립스윗 11 colors",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000228800",
+      "source": "oliveyoung",
+      "reason": "쿨링: 멘톨 / 면포 감점: 아이소프로필미리스테이트·에틸헥실팔미테이트",
+      "price": 17000
+    },
+    {
+      "id": "A000000144067",
+      "cat": "립",
+      "expected": "cut",
+      "name": "YNM — [쌩얼 치트키] YNM 허니 컬러 립밤 5종 단품/기획",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000144067",
+      "source": "oliveyoung",
+      "reason": "면포 감점: 아이소프로필미리스테이트·에틸헥실팔미테이트",
+      "price": 8400
+    },
+    {
+      "id": "daiso-1060658",
+      "cat": "립",
+      "expected": "out",
+      "name": "투에딧 바이 루나 볼류밍 글레이즈 빔(03 클리어베리)",
+      "url": "https://www.daisomall.co.kr/pd/pdr/SCR_PDR_0001?pdNo=1060658",
+      "source": "daiso",
+      "reason": "향 성분: 리날룰·시트로넬올·향료 / 쿨링: 멘틸락테이트",
+      "price": 5000
+    },
+    {
+      "id": "daiso-1050179",
+      "cat": "립",
+      "expected": "out",
+      "name": "립 슬리핑 마스크 베리",
+      "url": "https://www.daisomall.co.kr/pd/pdr/SCR_PDR_0001?pdNo=1050179",
+      "source": "daiso",
+      "reason": "향 성분: 향료",
+      "price": 3000
+    },
+    {
+      "id": "A000000263105",
+      "cat": "립",
+      "expected": "out",
+      "name": "클리오 — [NEW/한솔실장 공동개발] 클리오 크리스탈 글램 밤 베어 단품/기획 (+립 베이스 스틱 증정)",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000263105",
+      "source": "oliveyoung",
+      "reason": "향 성분: 리날룰·리모넨·향료·헥실신남알",
+      "price": 12600
+    },
+    {
+      "id": "A000000245917",
+      "cat": "립",
+      "expected": "out",
+      "name": "데이지크 — 데이지크 쥬시 듀이 글로우 틴트",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000245917",
+      "source": "oliveyoung",
+      "reason": "향 성분: 향료",
+      "price": 11900
+    },
+    {
+      "id": "A000000236130",
+      "cat": "립",
+      "expected": "out",
+      "name": "팁토우 — 팁토우 블러렛 소르베 틴트 6 Colors",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000236130",
+      "source": "oliveyoung",
+      "reason": "향 성분: 향료",
+      "price": 15390
+    },
+    {
+      "id": "A000000169711",
+      "cat": "립",
+      "expected": "out",
+      "name": "무지개맨션 — [NEW/미니틴트증정] 무지개맨션 오브제 리퀴드 틴트",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000169711",
+      "source": "oliveyoung",
+      "reason": "향 성분: 향료",
+      "price": 18000
+    },
+    {
+      "id": "A000000164124",
+      "cat": "립",
+      "expected": "out",
+      "name": "힌스 — 힌스 무드인핸서 워터 리퀴드 글로우",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000164124",
+      "source": "oliveyoung",
+      "reason": "향 성분: 향료",
+      "price": 19000
+    },
+    {
+      "id": "A000000263099",
+      "cat": "립",
+      "expected": "out",
+      "name": "페리페라 — 페리페라 무드 블러 틴트 9 Colors (+카라멜 미니틴트)",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000263099",
+      "source": "oliveyoung",
+      "reason": "향 성분: 향료 / 면포 감점: 아이소프로필미리스테이트·에틸헥실팔미테이트",
+      "price": 9700
+    },
+    {
+      "id": "A000000202912",
+      "cat": "립",
+      "expected": "out",
+      "name": "힌스 — [멀티유즈 펜슬 증정/FW 신규 컬러] 힌스 로 글로우 젤 틴트 29 Colors 한정 기획",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000202912",
+      "source": "oliveyoung",
+      "reason": "향 성분: 향료 / 에센셜오일: 다마스크장미꽃오일 / 쿨링: 멘톨",
+      "price": 13600
+    },
+    {
+      "id": "A000000259593",
+      "cat": "쿠션",
+      "expected": "pass",
+      "name": "어바웃톤 — [미니쿠션] 어바웃톤 스킨 레이어 핏 쿠션 미니 7g 8종",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000259593",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음 / 산화철 3종",
+      "price": 13600
+    },
+    {
+      "id": "A000000263779",
+      "cat": "쿠션",
+      "expected": "pass",
+      "name": "에스티로더 — [NEW] 에스티로더 더블웨어 스킨 핏 쿠션 SPF40/PA+++ 5 Colors",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000263779",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음 / 산화철 3종",
+      "price": 78000
+    },
+    {
+      "id": "A000000224810",
+      "cat": "쿠션",
+      "expected": "pass",
+      "name": "어바웃톤 — [밀착파데쿠션] 어바웃톤 스킨 레이어 핏 쿠션 13g 8종 (기획/단품)",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000224810",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음 / 산화철 3종",
+      "price": 26600
+    },
+    {
+      "id": "A000000257113",
+      "cat": "쿠션",
+      "expected": "pass",
+      "name": "투크 — [퍼프 증정 기획] 투크 더 퍼스트 결쿠션 15g",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000257113",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음 / 산화철 3종",
+      "price": 31000
+    },
+    {
+      "id": "A000000235162",
+      "cat": "쿠션",
+      "expected": "pass",
+      "name": "어바웃톤 — [촉촉블러쿠션] 어바웃톤 워터 레이어 핏 쿠션 14g 8종 (기획/단품)",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000235162",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음 / 산화철 3종",
+      "price": 26600
+    },
+    {
+      "id": "A000000185069",
+      "cat": "쿠션",
+      "expected": "pass",
+      "name": "피브 — 피브 베어 쿠션 15g 3color",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000185069",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음 / 산화철 3종",
+      "price": 32000
+    },
+    {
+      "id": "A000000233726",
+      "cat": "쿠션",
+      "expected": "pass",
+      "name": "브레이 — [수정화장/컬러코렉터] 브레이 나노 쿠션, 코렉터 14종 (기획/단품)",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000233726",
+      "source": "oliveyoung",
+      "reason": "향 성분 없음 / 산화철 3종",
+      "price": 16800
+    },
+    {
+      "id": "A000000223201",
+      "cat": "쿠션",
+      "expected": "cut",
+      "name": "인뮤 — [NEW] 인뮤 포어레스 듀얼핏 에그 쿠션 2 colors",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000223201",
+      "source": "oliveyoung",
+      "reason": "면포 감점: 아이소프로필미리스테이트 / 산화철 3종 / 탤크 / 필터 감점: 옥티녹세이트",
+      "price": 34000
+    },
+    {
+      "id": "A000000250316",
+      "cat": "쿠션",
+      "expected": "cut",
+      "name": "원정요 — [밀착매트쿠션] 원정요 프로 퍼펙팅 쿠션 커버 2colors*",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000250316",
+      "source": "oliveyoung",
+      "reason": "면포 감점: 아이소프로필미리스테이트·에틸헥실팔미테이트 / 산화철 3종 / 필터 감점: 옥티녹세이트",
+      "price": 36000
+    },
+    {
+      "id": "A000000231189",
+      "cat": "쿠션",
+      "expected": "cut",
+      "name": "이더앤 — [RIIZE원빈PICK] 이더앤 블러 픽셀 쿠션 12g 6종 (단품/기획)",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000231189",
+      "source": "oliveyoung",
+      "reason": "변성알코올 / 산화철 3종 / 필터 감점: 옥티녹세이트",
+      "price": 19500
+    },
+    {
+      "id": "A000000216951",
+      "cat": "쿠션",
+      "expected": "cut",
+      "name": "헤라 — [9월 올영픽/속투명광채] 헤라 리플렉션 스킨 글로우 쿠션 15g 7 Colors",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000216951",
+      "source": "oliveyoung",
+      "reason": "면포 감점: 아이소프로필팔미테이트·에틸헥실팔미테이트 / 변성알코올 / 산화철 3종 / 필터 감점: 호모살레이트",
+      "price": 54000
+    },
+    {
+      "id": "A000000231198",
+      "cat": "쿠션",
+      "expected": "cut",
+      "name": "이더앤 — 이더앤 글로우 픽셀 쿠션 미니 6g 2종",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000231198",
+      "source": "oliveyoung",
+      "reason": "면포 감점: 아이소프로필미리스테이트·에틸헥실팔미테이트 / 산화철 3종 / 필터 감점: 옥티녹세이트",
+      "price": 16000
+    },
+    {
+      "id": "A000000206573",
+      "cat": "쿠션",
+      "expected": "cut",
+      "name": "원오브뎀 — [바른티 안나는] 원오브뎀 드 뗑 쿠션 12g(1호, 2호)",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000206573",
+      "source": "oliveyoung",
+      "reason": "면포 감점: 아이소프로필미리스테이트·에틸헥실팔미테이트 / 산화철 3종",
+      "price": 26500
+    },
+    {
+      "id": "A000000231193",
+      "cat": "쿠션",
+      "expected": "cut",
+      "name": "이더앤 — 이더앤 블러 픽셀 쿠션 미니 6g 2종",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000231193",
+      "source": "oliveyoung",
+      "reason": "변성알코올 / 산화철 3종 / 필터 감점: 옥티녹세이트",
+      "price": 12800
+    },
+    {
+      "id": "A000000216956",
+      "cat": "쿠션",
+      "expected": "cut",
+      "name": "헤라 — 헤라 리플렉션 스킨 글로우 쿠션 파운데이션 리필 15g",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000216956",
+      "source": "oliveyoung",
+      "reason": "면포 감점: 아이소프로필팔미테이트·에틸헥실팔미테이트 / 변성알코올 / 산화철 3종 / 필터 감점: 호모살레이트",
+      "price": 39600
+    },
+    {
+      "id": "daiso-1052415",
+      "cat": "쿠션",
+      "expected": "out",
+      "name": "입큰 퍼스널 톤 커버 쿠션 15g (21·23호)",
+      "url": "https://www.daisomall.co.kr/pd/pdr/SCR_PDR_0001?pdNo=1052415",
+      "source": "daiso",
+      "reason": "향료 / 산화철 3종 / SPF30 PA++",
+      "price": 5000
+    },
+    {
+      "id": "daiso-1062567",
+      "cat": "쿠션",
+      "expected": "out",
+      "name": "파넬 피치마누 세럼 쿠션 파운데이션 (21·23호)",
+      "url": "https://www.daisomall.co.kr/pd/pdr/SCR_PDR_0001?pdNo=1062567",
+      "source": "daiso",
+      "reason": "향료 / 산화철 3종 / 필터 감점: 옥티녹세이트",
+      "price": 5000
+    },
+    {
+      "id": "daiso-1072509",
+      "cat": "쿠션",
+      "expected": "out",
+      "name": "투에딧 반질 커버 쿠션 13g (01·02)",
+      "url": "https://www.daisomall.co.kr/pd/pdr/SCR_PDR_0001?pdNo=1072509",
+      "source": "daiso",
+      "reason": "향료 / 산화철 3종 / 필터 감점: 옥티녹세이트",
+      "price": 5000
+    },
+    {
+      "id": "A000000229913",
+      "cat": "쿠션",
+      "expected": "out",
+      "name": "힌스 — 힌스 커버 마스터 핑크 쿠션 5 Colors 기획 (본품+리필)",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000229913",
+      "source": "oliveyoung",
+      "reason": "향 성분: 리날룰·리모넨·향료",
+      "price": 25900
+    },
+    {
+      "id": "A000000255147",
+      "cat": "쿠션",
+      "expected": "out",
+      "name": "라네즈 — [리필] 라네즈 네오 쿠션 더 매트 15g",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000255147",
+      "source": "oliveyoung",
+      "reason": "향 성분: 리모넨·시트로넬올·제라니올·하이드록시시트로넬알·향료 / 변성알코올",
+      "price": 19200
+    },
+    {
+      "id": "A000000261522",
+      "cat": "쿠션",
+      "expected": "out",
+      "name": "웨이크메이크 — [레오파드 헬로키티/완성형 쿠션]웨이크메이크 스킨 퍼펙팅 커버 쿠션(단품/리필기획)",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000261522",
+      "source": "oliveyoung",
+      "reason": "향 성분: 향료",
+      "price": 21000
+    },
+    {
+      "id": "A000000249419",
+      "cat": "쿠션",
+      "expected": "out",
+      "name": "루나 — [프렙 미니 증정 기획] 루나 롱래스팅 컨실 쿠션(본품+리필)",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000249419",
+      "source": "oliveyoung",
+      "reason": "향 성분: 리날룰·리모넨·향료·헥실신남알",
+      "price": 27200
+    },
+    {
+      "id": "A000000202777",
+      "cat": "쿠션",
+      "expected": "out",
+      "name": "헤라 — [9월올영픽/NEW 로지 아이보리 단독 출시] 헤라 블랙 쿠션 파운데이션 전컬러 본품+리필 기획",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000202777",
+      "source": "oliveyoung",
+      "reason": "향 성분: 향료",
+      "price": 66600
+    },
+    {
+      "id": "A000000204615",
+      "cat": "쿠션",
+      "expected": "out",
+      "name": "설화수 — 설화수 퍼펙팅/에어리/ 쿠션 기획(본품15g+리필15g) / 단품 / 리필",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000204615",
+      "source": "oliveyoung",
+      "reason": "향 성분: 향료 / 면포 감점: 아이소프로필팔미테이트·에틸헥실팔미테이트 / 변성알코올",
+      "price": 36900
+    },
+    {
+      "id": "A000000224604",
+      "cat": "쿠션",
+      "expected": "out",
+      "name": "숨37 — 숨37 스킨스테이 쿠션 1호 헬리녹스 콜라보 기획",
+      "url": "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000224604",
+      "source": "oliveyoung",
+      "reason": "향 성분: 리날룰·리모넨·벤질벤조에이트·벤질살리실레이트·시트로넬올·제라니올·파네솔 / 에센셜오일: 다마스크장미꽃오일·베르가모트오일·일랑일랑꽃오일",
+      "price": 39000
+    }
+  ]
+}
