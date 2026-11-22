@@ -20,6 +20,14 @@ describe("SaveAccount", () => {
     expect(linkIdentity).toHaveBeenCalledTimes(1);
   });
 
+  it("지금 되는 것만 말한다: 이 브라우저 기록을 구글 계정에 묶는다, 다른 기기 약속은 없다", async () => {
+    getUser.mockResolvedValue({ data: { user: { is_anonymous: true } } });
+    const { container } = render(<SaveAccount />);
+    await screen.findByRole("button", { name: /구글 계정으로 저장하기/ });
+    expect(container.textContent).toContain("이 브라우저 기록을 구글 계정에 묶어 둬요");
+    expect(container.textContent).not.toMatch(/기기/);
+  });
+
   it("이미 다른 사용자에 연결된 계정이면 문장을 보이고 버튼을 다시 쓸 수 있다", async () => {
     getUser.mockResolvedValue({ data: { user: { is_anonymous: true } } });
     linkIdentity.mockResolvedValue({ error: { code: "identity_already_exists", message: "x" } });
@@ -34,5 +42,6 @@ describe("SaveAccount", () => {
     render(<SaveAccount />);
     expect(await screen.findByText("구글 계정으로 저장됨")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("status").textContent).not.toMatch(/기기/);
   });
 });
