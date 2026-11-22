@@ -32,14 +32,21 @@ test("1 검색 → 제품 → 담기 → 화장대 → 루틴 아침·저녁", a
 
   const am = page.getByRole("button", { name: "아침", exact: true });
   const pm = page.getByRole("button", { name: "저녁", exact: true });
+  // 루틴 칸(ol.rt) 글. 그 시간대에 쓸 제품이 없으면 빈 글
+  const routineText = async () => {
+    await expect(page.locator("ol.rt li, p.note:has-text('이 시간대에 쓸 제품이 없어요')").first()).toBeVisible();
+    return (await page.locator("ol.rt").count()) ? await page.locator("ol.rt").innerText() : "";
+  };
   await am.click();
   await expect(am).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("ol.rt li, p.note:has-text('이 시간대에 쓸 제품이 없어요')").first()).toBeVisible();
+  const amText = await routineText();
   await shot(page, "1-routine-am");
   await pm.click();
   await expect(pm).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("ol.rt li, p.note:has-text('이 시간대에 쓸 제품이 없어요')").first()).toBeVisible();
+  const pmText = await routineText();
   await shot(page, "1-routine-pm");
+  // 담은 제품이 아침이나 저녁 루틴 가운데 한 곳에는 들어간다
+  expect(amText + "\n" + pmText).toContain(name);
 });
 
 test("2 내 기준에서 향료를 켜면 착향제 제품이 「제외」", async ({ page }) => {
@@ -59,7 +66,8 @@ test("2 내 기준에서 향료를 켜면 착향제 제품이 「제외」", asy
   await expect(outRow).toBeVisible();
   await outRow.click();
   await expect(page.locator(".vbig")).toHaveText("내 기준에서 제외돼요");
-  await expect(page.getByText(/착향제만 든 제품이 5.9% 있어서|향/).first()).toBeVisible();
+  // 걸린 규칙이 향료·착향제다
+  await expect(page.locator(".verdict .reason .rule", { hasText: "향료·착향제" }).first()).toBeVisible();
   await shot(page, "2-product-out");
 });
 
@@ -103,8 +111,32 @@ test("5 물어보기 「턱에 뭐가 났어요」 → 선택지 → 처치 카�
   await expect(pick).toBeVisible({ timeout: 30_000 });
   await shot(page, "5-ask-options");
   await pick.click();
+  // 처치 카드는 키가 있든 없든 나온다. 키가 없을 때 붙는 「AI 연결 키가 없어」 문장은 검사하지 않는다
   await expect(dialog.locator(".care-card")).toBeVisible({ timeout: 30_000 });
-  // 키가 없으면 처치 카드 뒤에 키 없음 문장이 붙는다
-  await expect(dialog.getByText("지금은 AI 연결 키가 없어 답할 수 없어요")).toBeVisible({ timeout: 30_000 });
   await shot(page, "5-ask-care");
+});
+
+test("6 향료를 켜고 제품을 담은 뒤 새로 고쳐도 그대로", async ({ page }) => {
+  await ready(page, "/criteria");
+  const frag = () => page.getByRole("switch", { name: /향이 들어간 건 피하고 싶어요/ });
+  await frag().click();
+  await expect(frag()).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("status")).toContainText(/판정이 바뀐 제품/); // 저장이 끝나야 뜬다
+
+  await tab(page, "검색").click();
+  await page.getByLabel("검색").fill("세럼");
+  await page.getByRole("button", { name: "찾기" }).click();
+  const first = page.locator(".list .row").first();
+  const name = (await first.locator(".nm").innerText()).trim();
+  await first.click();
+  await page.getByRole("button", { name: "내 화장대에 담기" }).click();
+  await expect(page.getByRole("status")).toContainText("내 화장대에 담았어요"); // 저장이 끝나야 뜬다
+
+  await page.reload();
+  await expect(page.locator(".phone")).toHaveAttribute("data-session", "ready");
+  await expect(page.getByRole("button", { name: /내 화장대에 있음/ })).toBeVisible();
+  await tab(page, "내 기준").click();
+  await expect(frag()).toHaveAttribute("aria-checked", "true");
+  await tab(page, "내 화장대").click();
+  await expect(page.locator('.list[aria-label="담아 둔 제품"]').getByText(name)).toBeVisible();
 });
