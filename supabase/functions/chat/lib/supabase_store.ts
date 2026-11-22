@@ -1,54 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Product } from "../../_shared/core/mod.ts";
+import {
+  PRODUCT_COLS,
+  type ProductRow,
+  rowToProduct,
+} from "../../_shared/core/row.ts";
 import type { DocHit, Store } from "./store.ts";
 import { byId, goodsNoOf, matchByName, toRuleIds } from "./store.ts";
 
-const COLS =
-  "id,name,display_name,brand,price,ml,cat,kind,fn_any,fn,pa,pct,inci,tags,url";
+const COLS = PRODUCT_COLS;
 const PAGE = 1000;
-
-interface ProductRow {
-  id: string;
-  name: string;
-  display_name: string;
-  brand: string;
-  price: number;
-  ml: number | string | null;
-  cat: string;
-  kind: string;
-  fn_any: boolean;
-  fn: string | null;
-  pa: string | null;
-  pct: number | string | null;
-  inci: string[];
-  tags: string[];
-  url: string;
-}
-
-const num = (
-  x: number | string | null,
-): number | null => (x == null ? null : Number(x));
-
-/** DB 행 → Product. fn 은 다시 계산하지 않고 행 값을 쓴다 */
-function toProduct(r: ProductRow): Product {
-  return {
-    id: r.id,
-    name: r.name,
-    displayName: r.display_name,
-    brand: r.brand,
-    price: Number(r.price),
-    ml: num(r.ml),
-    cat: r.cat,
-    kind: r.kind,
-    fnAny: r.fn_any,
-    fn: r.fn,
-    pa: r.pa === "vc" || r.pa === "ret" || r.pa === "nia" ? r.pa : null,
-    pct: num(r.pct),
-    inci: r.inci ?? [],
-    tags: r.tags ?? [],
-    url: r.url,
-  };
-}
+const toProduct = rowToProduct;
 
 /**
  * 사용자 JWT 를 실은 클라이언트로 만든다. 개인 표(profiles·shelf_items)는 RLS 가 본인 행만 돌려준다
