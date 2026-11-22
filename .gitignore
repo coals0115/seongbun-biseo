@@ -6,7 +6,9 @@
 prototype/var-*.html
 .DS_Store
 
-# 함수 로컬 환경변수(키가 들어갈 수 있다)
+# 환경변수 파일(키가 들어갈 수 있다). `.env` 는 어느 폴더에 있든 막는다
+.env
+supabase/.env
 supabase/functions/.env
 
 # 다이소 상세 이미지·OCR 조각(136MB). 확인한 전성분은 scripts/eval/data/kr1_daiso_inci.json

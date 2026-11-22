@@ -278,7 +278,13 @@ curl -s -o /dev/null -D - "$SUPABASE_URL/rest/v1/documents?select=id&embedding=n
 gh repo create seongbun-biseo --private --source /Users/chaemin/IdealProjects/seongbun-biseo --remote origin --push
 ```
 
-확인: `git -C /Users/chaemin/IdealProjects/seongbun-biseo remote -v` 에 `origin` 이 보이고, GitHub 페이지에 `main` 이 있다. `.env`·`web/.env.local`·`supabase/functions/.env` 가 올라가지 않았는지 GitHub 에서 본다(`.gitignore` 에 들어 있다).
+확인: `git -C /Users/chaemin/IdealProjects/seongbun-biseo remote -v` 에 `origin` 이 보이고, GitHub 페이지에 `main` 이 있다. `.env`·`supabase/.env`·`supabase/functions/.env` 는 루트 `.gitignore`, `web/.env.local` 은 `web/.gitignore` 가 막는다. 올리기 전에 확인:
+
+```sh
+git -C /Users/chaemin/IdealProjects/seongbun-biseo check-ignore -v .env supabase/.env supabase/functions/.env web/.env.local
+```
+
+확인: 네 줄이 다 나온다(줄마다 막은 `.gitignore` 이름이 앞에 붙는다). 올린 뒤 GitHub 페이지에도 이 파일들이 없다.
 
 ### 9-2. Vercel 프로젝트
 
