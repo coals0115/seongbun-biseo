@@ -23,5 +23,5 @@ export type { Rule, RuleId } from "../data/rules.ts";
 export { COMBO, EV, SOLO } from "../data/combos.ts";
 export type { Combo, Evidence } from "../data/combos.ts";
 export { ALIASES } from "../data/ingredients.ts";
-export { CLAIM_RULES, SALES } from "../data/claims.ts";
-export type { ClaimResult, ClaimRule, ClaimVerdict } from "../data/claims.ts";
+export { CLAIM_RULES, CLAIM_TEXT, SALES } from "../data/claims.ts";
+export type { ClaimId, ClaimResult, ClaimRule, ClaimVerdict } from "../data/claims.ts";
