@@ -71,3 +71,8 @@ Deno.test("표기 변형은 이소↔아이소·에틸↔에칠·메틸↔메칠
   assertEquals(spellingVariants("아이소프로필미리스테이트").sort(), ["아이소프로필미리스테이트", "이소프로필미리스테이트"]);
   assertEquals(spellingVariants("메틸 2-옥티노에이트").includes("메칠2-옥티노에이트"), true);
 });
+Deno.test("향료 규칙 이름은 에센셜오일까지 말하고 「25종」만이라고 하지 않는다", () => {
+  const frag = RULES.find((r) => r.id === "frag")!;
+  assertEquals(frag.label, "향료·착향제·에센셜오일 제외");
+  assertEquals(frag.label.includes("25종"), false);
+});

@@ -13,7 +13,11 @@ export interface Rule {
 
 type RawRule = Omit<Rule, "locked"> & { on?: boolean };
 
-/** 「화장품 사용할 때의 주의사항 및 알레르기 유발성분 표시에 관한 규정」(식약처 고시 제2022-33호) 별표 2, 연번 순 */
+/**
+ * 「화장품 사용할 때의 주의사항 및 알레르기 유발성분 표시에 관한 규정」(식품의약품안전처고시 제2026-56호,
+ * 2026-08-05 일부개정·시행, 현행) 별표 2 「착향제의 구성 성분 중 알레르기 유발성분(제4조 관련)」, 연번 순.
+ * 원문: scripts/data/law.json 의 law-allergen-byl2(law.go.kr 2026-11-22 추출)
+ */
 export const FRAG_ALLERGENS: string[] = [
   "아밀신남알", "벤질알코올", "신나밀알코올", "시트랄", "유제놀", "하이드록시시트로넬알", "아이소유제놀", "아밀신나밀알코올",
   "벤질살리실레이트", "신남알", "쿠마린", "제라니올", "아니스알코올", "벤질신나메이트", "파네솔", "부틸페닐메틸프로피오날",
@@ -36,6 +40,11 @@ const COMEDOGENIC: string[] = [
   "에틸헥실스테아레이트", "에칠헥실스테아레이트", "부틸스테아레이트", "라놀린", "미리스틸미리스테이트", "아이소프로필아이소스테아레이트",
   "아이소세틸스테아레이트",
 ];
+
+/** prototype.json 의 label 을 바꾼다. 향료 규칙은 25종 말고 향료·에센셜오일도 잡으므로 이름도 그것을 말한다(화면에 들어가니 짧게) */
+const LABELS: Partial<Record<RuleId, string>> = {
+  frag: "향료·착향제·에센셜오일 제외",
+};
 
 /** prototype.json 의 hits 를 이 목록으로 바꾼다. prototype.json 은 프로토타입에서 뽑은 원본이라 손으로 고치지 않는다 */
 const HITS: Partial<Record<RuleId, string[]>> = {
@@ -73,7 +82,7 @@ export function spellingVariants(name: string): string[] {
 function toRules(raw: RawRule[], locked: boolean): Rule[] {
   return raw.map(({ id, label, sub, kind, hits }) => ({
     id,
-    label,
+    label: LABELS[id] ?? label,
     sub,
     kind,
     hits: [...new Set((HITS[id] ?? hits).flatMap(spellingVariants))],
