@@ -99,6 +99,24 @@ export function staleIds(existing: { id: string; kind: string }[], ingested: Set
   return existing.filter((r) => (r.kind === "paper" || r.kind === "law") && !ingested.has(r.id)).map((r) => r.id);
 }
 
+/** 한 번에 지울 수 있는 옛 조각의 비율 상한(기존 paper·law 행 대비). */
+export const PRUNE_MAX_RATIO = 0.3;
+
+/**
+ * 옛 조각을 지울지 정한다. 넣은 행이 0개이거나 기존 행의 30% 넘게 지우게 되면 멈춘다
+ * (입력 파일이 비거나 잘못됐을 때 근거 DB 를 통째로 날리지 않게). force 면 그대로 지운다.
+ */
+export function pruneDecision(
+  o: { ingested: number; existing: number; stale: number; force: boolean },
+): { prune: true } | { prune: false; reason: string } {
+  if (o.force) return { prune: true };
+  if (o.ingested === 0) return { prune: false, reason: "넣은 조각이 0개" };
+  if (o.stale > o.existing * PRUNE_MAX_RATIO) {
+    return { prune: false, reason: `지울 조각 ${o.stale}개가 기존 ${o.existing}개의 30% 를 넘음` };
+  }
+  return { prune: true };
+}
+
 /**
  * upsert 로 보낼 행. 벡터가 있으면 embedding 을 같이 보낸다.
  * 벡터가 없으면(--no-embed) embedding 열을 빼서 기존 벡터를 지키되, 본문이 바뀐 행은 옛 벡터가 틀리므로 null 로 보낸다.

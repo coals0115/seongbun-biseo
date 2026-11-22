@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { chunk, lawFrom, papersFrom, pmidsFromCsv, staleIds, withEmbedding } from "./docs.ts";
+import { chunk, lawFrom, papersFrom, pmidsFromCsv, pruneDecision, staleIds, withEmbedding } from "./docs.ts";
 
 Deno.test("초록 없는 논문은 건너뛴다", () => {
   const r = papersFrom({ "1": { title: "T", abstract: "A", journal: "J", year: "2020" }, "2": null, "3": { title: "T3", abstract: "", journal: "", year: "" } });
@@ -55,4 +55,22 @@ Deno.test("--no-embed 에서 본문이 같거나 새 행이면 embedding 을 보
 
 Deno.test("벡터가 있으면 embedding 으로 보낸다", () => {
   assertEquals(withEmbedding(row, [0.5, 1], new Map()).embedding, "[0.5,1]");
+});
+
+Deno.test("넣은 행이 없으면 지우지 않는다", () => {
+  const d = pruneDecision({ ingested: 0, existing: 10, stale: 10, force: false });
+  assertEquals(d, { prune: false, reason: "넣은 조각이 0개" });
+});
+
+Deno.test("기존 행의 30% 넘게 지우게 되면 멈춘다", () => {
+  assertEquals(pruneDecision({ ingested: 5, existing: 10, stale: 5, force: false }).prune, false);
+});
+
+Deno.test("10% 만 지우면 지운다", () => {
+  assertEquals(pruneDecision({ ingested: 9, existing: 10, stale: 1, force: false }), { prune: true });
+});
+
+Deno.test("--force-prune 이면 빈 입력·대량 삭제도 지운다", () => {
+  assertEquals(pruneDecision({ ingested: 5, existing: 10, stale: 5, force: true }), { prune: true });
+  assertEquals(pruneDecision({ ingested: 0, existing: 10, stale: 10, force: true }), { prune: true });
 });

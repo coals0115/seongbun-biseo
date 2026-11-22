@@ -1,8 +1,9 @@
-import { type Abstract, chunk, type DocRow, lawFrom, papersFrom, staleIds, withEmbedding } from "./lib/docs.ts";
+import { type Abstract, chunk, type DocRow, lawFrom, papersFrom, pruneDecision, staleIds, withEmbedding } from "./lib/docs.ts";
 import { embedBatches, nvidiaEmbed } from "./lib/embed.ts";
 import { supabaseAdmin } from "./lib/env.ts";
 
 const noEmbed = Deno.args.includes("--no-embed");
+const forcePrune = Deno.args.includes("--force-prune");
 const apiKey = Deno.env.get("NVIDIA_API_KEY");
 if (!apiKey && !noEmbed) {
   console.error("NVIDIA_API_KEY 가 없어요. 키를 넣거나 --no-embed 로 본문만 넣으세요");
@@ -56,14 +57,19 @@ for (const group of groups) {
 if (!vectors) reset = groups[0].length;
 
 const stale = staleIds(existing, new Set(rows.map((r) => r.id)));
-for (let s = 0; s < stale.length; s += BATCH) {
-  const { error } = await db.from("documents").delete().in("id", stale.slice(s, s + BATCH));
-  if (error) {
-    console.error(`옛 행 삭제 실패: ${error.message}`);
-    Deno.exit(1);
+const decision = pruneDecision({ ingested: rows.length, existing: existing.length, stale: stale.length, force: forcePrune });
+if (decision.prune) {
+  for (let s = 0; s < stale.length; s += BATCH) {
+    const { error } = await db.from("documents").delete().in("id", stale.slice(s, s + BATCH));
+    if (error) {
+      console.error(`옛 행 삭제 실패: ${error.message}`);
+      Deno.exit(1);
+    }
   }
+  console.log(`pruned ${stale.length}`);
+} else {
+  console.log(`prune skipped: ${decision.reason} (use --force-prune)`);
 }
-console.log(`pruned ${stale.length}`);
 if (reset) console.log(`본문이 바뀐 ${reset} 조각은 embedding 을 비웠다(다시 임베딩 필요).`);
 console.log(`documents: ${rows.length} chunks (${papers.length} papers, ${laws.length} law, skipped ${skipped.length})`);
 if (skipped.length) console.log(`skipped PMIDs: ${skipped.join(", ")}`);
