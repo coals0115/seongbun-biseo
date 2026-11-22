@@ -40,3 +40,22 @@ Deno.test("힐그리즈 레티노이드 0.1%: 다른 성분 범위를 붙이지 
   assertEquals(c.verdict, "none");
   assertEquals(c.title, "0.1%는 확인했지만, 이 성분(기타 레티노이드)은 근거 함량 범위를 정리하지 않았어요");
 });
+import { CONCERN } from "../data/concerns.ts";
+import type { ConcernId } from "../data/concerns.ts";
+
+Deno.test("고민 8개 키워드가 각각 예시 말을 알아듣는다", () => {
+  const sample: Record<ConcernId, string> = {
+    acne: "턱에 뾰루지", dry: "세안 후 당김", sens: "바르면 따가워요", tone: "기미가 있어요",
+    oil: "개기름이 많아요", red: "홍조가 심해요", pore: "모공이 커요", wrinkle: "눈가 주름",
+  };
+  for (const [id, text] of Object.entries(sample) as [ConcernId, string][]) {
+    assertEquals([id, CONCERN[id].kw.test(text)], [id, true]);
+  }
+});
+Deno.test("갈래 키워드: 고민마다 하나씩", () => {
+  const refOf = (text: string, id: ConcernId) => concernsFromText(text).find((c) => c.id === id)?.ref;
+  assertEquals(refOf("고름 잡힌 여드름", "acne"), "고름이 잡힘");
+  assertEquals(refOf("겉은 번들거리는데 속은 당겨요", "dry"), "겉은 번들, 속은 당김");
+  assertEquals(refOf("새 제품 쓰면 따가워요", "sens"), "새 제품 쓸 때만");
+  assertEquals(refOf("갈색 자국이 남아요", "tone"), "갈색 자국");
+});

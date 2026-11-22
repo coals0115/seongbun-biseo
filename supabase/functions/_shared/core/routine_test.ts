@@ -1,6 +1,6 @@
 import { assertEquals } from "jsr:@std/assert";
 import { loadProducts } from "./testdata/load.ts";
-import { slotOf, weekPlan } from "./routine.ts";
+import { routine, slotOf, weekPlan, whyOf } from "./routine.ts";
 import { combosFor } from "./combos.ts";
 
 const P = loadProducts();
@@ -26,4 +26,22 @@ Deno.test("조합의 제품 id는 입력 순서와 상관없이 id 순", () => {
   const b = combosFor([ret, ret2, vc]);
   assertEquals(a, b);
   for (const c of a) assertEquals(c.productIds, [...c.productIds].sort());
+});
+Deno.test("저녁 루틴: 종류 순서(토너→세럼→크림), 레티놀은 월·수·금만", () => {
+  const toner = { ...ret, id: "T", cat: "토너", inci: ["정제수"] };
+  const cream = { ...ret, id: "C", cat: "크림", inci: ["정제수"] };
+  const r = routine([cream, ret, toner], "pm");
+  assertEquals(r.map((x) => [x.product.id, x.days]), [["T", ""], [ret.id, "월·수·금만"], ["C", ""]]);
+});
+Deno.test("레티놀은 「빛에 분해돼서 저녁에」", () => assertEquals(whyOf(ret), "빛에 분해돼서 저녁에"));
+const aha = { ...ret, id: "AHA", inci: ["정제수", "글라이콜릭애씨드"] };
+Deno.test("서로 다른 제품의 레티놀+AHA는 두 제품 id로 ret-aha", () => {
+  const c = combosFor([aha, ret]).find((x) => x.id === "ret-aha")!;
+  assertEquals(c.productIds, ["A000000149966", "AHA"]);
+});
+Deno.test("focusId가 있으면 그 제품이 끼는 조합만", () => {
+  const cs = combosFor([ret, vc, aha], "AHA");
+  assertEquals(cs.some((c) => c.id === "ret-aha"), true);
+  assertEquals(cs.some((c) => c.id === "ret-vc"), false);
+  for (const c of cs) assertEquals(c.productIds.includes("AHA"), true);
 });

@@ -32,3 +32,9 @@ Deno.test("실데이터 표기 「레틴알」·「하이드록시피나콜론�
   assertEquals(formOf(P["A000000254656"], "ret"), { ing: "레틴알", form: "레티날" });
   assertEquals(formOf(P["A000000251856"], "ret"), { ing: "하이드록시피나콜론레티노에이트", form: "기타 레티노이드" });
 });
+Deno.test("함량은 모르지만 기능성 고시 원료면 고시 함량으로 근거 범위 안", () => {
+  const p = P["A000000268189"]; // 이니스프리 비타민C 그린티 엔자임 세럼, pct 없음
+  assertEquals(p.fn, "아스코빌테트라이소팔미테이트");
+  assertEquals(rangeOf(p, p.fn!), { inRange: true, label: "근거 범위 안" });
+  assertEquals(amountText(p, p.fn!), "기능성(2%)");
+});

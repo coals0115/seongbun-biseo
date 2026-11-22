@@ -21,3 +21,11 @@ Deno.test("같은 성분이 여러 번 나와도 한 번만 센다", () => {
   const p = { ...P["A000000246297"], inci: ["리날룰", "정제수", "리날룰"] };
   assertEquals(judge(p, ALL).found[0].items, ["리날룰"]);
 });
+Deno.test("제외와 감점이 같이 걸리면 제외", () => {
+  const j = judge({ ...P["A000000225217"], inci: ["변성알코올", "리날룰"] }, ALL);
+  assertEquals(j.level, "out");
+  assertEquals(j.found.map((f) => f.rule.id).sort(), ["alc", "frag"]);
+});
+Deno.test("통과 성분 목록(good)을 돌려준다", () => {
+  assertEquals(judge(P["A000000225217"], new Set()).good, ["나이아신아마이드"]);
+});
