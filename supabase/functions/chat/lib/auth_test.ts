@@ -73,13 +73,31 @@ Deno.test({
   },
 });
 
-Deno.test("supabaseEnv: SUPABASE_ANON_KEY 가 있으면 그것, 없으면 SUPABASE_PUBLISHABLE_KEYS 의 default", () => {
+Deno.test("supabaseEnv: SUPABASE_PUBLISHABLE_KEYS 의 default 가 먼저, 없으면 SUPABASE_ANON_KEY(옛 키)", () => {
   const from = (vars: Record<string, string>) => supabaseEnv((k) => vars[k]);
   const url = "https://abcdefghijklmnopqrst.supabase.co";
   assertEquals(from({ SUPABASE_URL: url, SUPABASE_ANON_KEY: "legacy" }), { url, anonKey: "legacy" });
   assertEquals(
     from({ SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: "sb_publishable_x" }) }),
     { url, anonKey: "sb_publishable_x" },
+  );
+  // 둘 다 있으면 새 키(publishable)를 쓴다. Supabase 문서는 SUPABASE_ANON_KEY 를 「Legacy keys」로 둔다
+  assertEquals(
+    from({
+      SUPABASE_URL: url,
+      SUPABASE_ANON_KEY: "legacy",
+      SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: "sb_publishable_x" }),
+    }),
+    { url, anonKey: "sb_publishable_x" },
+  );
+  // publishable 가 깨졌거나 default 가 없으면 옛 키로 간다
+  assertEquals(
+    from({ SUPABASE_URL: url, SUPABASE_ANON_KEY: "legacy", SUPABASE_PUBLISHABLE_KEYS: "깨진 JSON" }),
+    { url, anonKey: "legacy" },
+  );
+  assertEquals(
+    from({ SUPABASE_URL: url, SUPABASE_ANON_KEY: "legacy", SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ other: "y" }) }),
+    { url, anonKey: "legacy" },
   );
   assertEquals(from({ SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEYS: "깨진 JSON" }), null);
   assertEquals(from({ SUPABASE_URL: url }), null);

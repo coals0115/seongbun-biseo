@@ -10,22 +10,22 @@ export interface SupabaseEnv {
 
 /**
  * 함수 런타임이 넣어 주는 SUPABASE_URL 과 공개 키(`supabase functions serve`·배포 모두).
- * 공개 키는 SUPABASE_ANON_KEY(옛 JWT 키)를 먼저 보고, 없으면 SUPABASE_PUBLISHABLE_KEYS(JSON 사전)의 "default".
- * 새 클라우드 프로젝트에서 옛 키를 끄면 SUPABASE_ANON_KEY 가 비기 때문이다(Supabase 문서 「Environment variables」)
+ * 공개 키는 SUPABASE_PUBLISHABLE_KEYS(JSON 사전)의 "default" 를 먼저 보고, 없으면 SUPABASE_ANON_KEY.
+ * Supabase 문서 「Environment variables」(functions/secrets)는 publishable 사전을 기본 비밀값, SUPABASE_ANON_KEY 를
+ * 「Legacy keys」로 둔다. 새 프로젝트에서 옛 키를 끄면 SUPABASE_ANON_KEY 가 비거나 듣지 않는다
  */
 export function supabaseEnv(
   get: (name: string) => string | undefined = (n) => Deno.env.get(n),
 ): SupabaseEnv | null {
   const url = get("SUPABASE_URL");
-  let anonKey = get("SUPABASE_ANON_KEY");
-  if (!anonKey) {
-    try {
-      const keys = JSON.parse(get("SUPABASE_PUBLISHABLE_KEYS") ?? "null") as Record<string, unknown> | null;
-      if (typeof keys?.default === "string") anonKey = keys.default;
-    } catch {
-      // 깨진 값이면 없는 것으로 본다(userClient 가 500)
-    }
+  let anonKey: string | undefined;
+  try {
+    const keys = JSON.parse(get("SUPABASE_PUBLISHABLE_KEYS") ?? "null") as Record<string, unknown> | null;
+    if (typeof keys?.default === "string" && keys.default) anonKey = keys.default;
+  } catch {
+    // 깨진 값이면 없는 것으로 보고 옛 키로 간다
   }
+  anonKey ??= get("SUPABASE_ANON_KEY") || undefined;
   return url && anonKey ? { url, anonKey } : null;
 }
 

@@ -123,7 +123,7 @@ supabase secrets list --workdir /Users/chaemin/IdealProjects/seongbun-biseo
 
 `LANGSMITH_CONFIG_FILE`(키를 넣었으면 `NVIDIA_API_KEY` 도)이 이름과 digest 로 보인다. 값은 안 보인다. 비밀값은 바꾸면 바로 적용되고 함수를 다시 올릴 필요가 없다(Supabase 문서 「Environment variables」).
 
-`SUPABASE_URL`·`SUPABASE_ANON_KEY` 는 넣지 않는다. 함수 런타임이 넣어 주고, `SUPABASE_` 로 시작하는 이름은 쓸 수 없다. 새 프로젝트에서 옛 anon 키가 꺼져 있으면 함수가 `SUPABASE_PUBLISHABLE_KEYS` 의 `default` 를 대신 쓴다(`supabase/functions/chat/lib/auth.ts`).
+`SUPABASE_URL`·`SUPABASE_ANON_KEY` 는 넣지 않는다. 함수 런타임이 넣어 주고, `SUPABASE_` 로 시작하는 이름은 쓸 수 없다. 함수는 `SUPABASE_PUBLISHABLE_KEYS` 의 `default` 를 먼저 쓰고, 없을 때만 옛 `SUPABASE_ANON_KEY` 를 쓴다(`supabase/functions/chat/lib/auth.ts`. Supabase 문서는 anon 키를 「Legacy keys」로 둔다).
 
 ## 5. 로그인 설정(익명 로그인 · 수동 연결)
 
