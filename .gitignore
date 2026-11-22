@@ -5,3 +5,6 @@
 .impeccable/reference/
 prototype/var-*.html
 .DS_Store
+
+# 함수 로컬 환경변수(키가 들어갈 수 있다)
+supabase/functions/.env
