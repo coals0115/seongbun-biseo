@@ -312,10 +312,40 @@ Deno.test("scrubText: 맞는 문장이 없으면 고정 안내", () => {
   assertEquals(r, { text: SCRUB_FALLBACK, dropped: [], fallback: true });
 });
 
-Deno.test("scrubText: 짧은 조각은 포함 검사로 아무 문장이나 지우지 않는다", () => {
+Deno.test("scrubText: 짧은 조각은 포함 검사로 아무 문장이나 지우지 않는다(못 맞춘 조각이 있으니 고정 안내)", () => {
   const r = scrubText("근거를 못 찾았어요. 가짜예요.", ["요", "가짜예요"]);
-  assertEquals(r.text, "근거를 못 찾았어요.");
   assertEquals(r.dropped, ["가짜예요."]);
+  assertEquals([r.text, r.fallback], [SCRUB_FALLBACK, true]);
+});
+
+const PROBE = [
+  "나이아신아마이드 세럼은 A 제품이 ml당 가장 싸요.",
+  "B 세럼은 12,000원이에요. C 세럼은 9,900원이에요. D 크림은 피부 장벽에 좋아요.",
+  "E 토너도 추천해요.",
+].join("\n");
+
+Deno.test("scrubText: 여러 문장에 걸친 항목은 그 안의 문장을 모두 지운다(거꾸로 포함)", () => {
+  const r = scrubText(PROBE, [
+    "B 세럼은 12,000원이에요. C 세럼은 9,900원이에요. D 크림은 피부 장벽에 좋아요.",
+    "E 토너도 추천해요.",
+  ]);
+  assertEquals(r, {
+    text: "나이아신아마이드 세럼은 A 제품이 ml당 가장 싸요.",
+    dropped: ["B 세럼은 12,000원이에요.", "C 세럼은 9,900원이에요.", "D 크림은 피부 장벽에 좋아요.", "E 토너도 추천해요."],
+    fallback: false,
+  });
+});
+
+Deno.test("scrubText: 한 항목이라도 맞는 문장이 없으면(말 바꾼 항목) 다른 항목이 맞아도 고정 안내", () => {
+  const r = scrubText(PROBE, ["B세럼 가격은 12000원", "E 토너도 추천해요."]);
+  assertEquals([r.text, r.fallback], [SCRUB_FALLBACK, true]);
+  assert(!r.text.includes("12,000"));
+});
+
+Deno.test("scrubText: 짧은 항목(9,900원)도 포함 검사로 그 문장을 지운다", () => {
+  const r = scrubText(PROBE, ["9,900원", "E 토너도 추천해요."]);
+  assertEquals(r.fallback, false);
+  assertEquals(r.dropped, ["C 세럼은 9,900원이에요.", "E 토너도 추천해요."]);
 });
 
 Deno.test("근거 검사는 앞 턴의 도구 결과도 본다", async () => {

@@ -178,20 +178,30 @@ const MIN_CONTAINS = 4;
 export const SCRUB_DICE = 0.6;
 
 /**
- * 받쳐지지 않는 문장을 문장 단위로 지운다. 문장이 unsupported 글을 포함하거나(공백 무시),
- * 글자 bigram Dice 가 0.6 이상이면 그 문장을 통째로 뺀다.
- * 하나도 못 지웠거나(검사기 글과 답이 안 맞음) 다 지워지면 고정 안내(fallback)
+ * 받쳐지지 않는 문장을 문장 단위로 지운다. 문장이 unsupported 글을 포함하거나, unsupported 글이 문장을
+ * 포함하거나(여러 문장에 걸친 항목. 공백 무시), 글자 bigram Dice 가 0.6 이상이면 그 문장을 통째로 뺀다.
+ * unsupported 항목 하나라도 맞는 문장이 없으면(검사기 글과 답이 안 맞음, 말을 많이 바꿈) 그 내용이 남아 있을 수
+ * 있으므로 고정 안내(fallback). 다 지워져도 고정 안내
  */
 export function scrubText(
   text: string,
   unsupported: string[],
 ): { text: string; dropped: string[]; fallback: boolean } {
   const us = unsupported.map(squash).filter(Boolean);
+  const hits = us.map(() => 0);
   const bad = (sentence: string) => {
     const s = squash(sentence);
-    return us.some((u) =>
-      (u.length >= MIN_CONTAINS && s.includes(u)) || dice(s, u) >= SCRUB_DICE
-    );
+    let any = false;
+    us.forEach((u, i) => {
+      const hit = (u.length >= MIN_CONTAINS && s.includes(u)) ||
+        (s.length >= MIN_CONTAINS && u.includes(s)) ||
+        dice(s, u) >= SCRUB_DICE;
+      if (hit) {
+        hits[i]++;
+        any = true;
+      }
+    });
+    return any;
   };
   const dropped: string[] = [];
   const lines = text.normalize("NFC").split(/\r?\n/).map((line) => {
@@ -205,7 +215,7 @@ export function scrubText(
     return keep.join(" ");
   });
   const out = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  if (!dropped.length || !out) return { text: SCRUB_FALLBACK, dropped, fallback: true };
+  if (!dropped.length || !out || hits.some((n) => n === 0)) return { text: SCRUB_FALLBACK, dropped, fallback: true };
   return { text: out, dropped, fallback: false };
 }
 
