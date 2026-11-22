@@ -58,6 +58,46 @@ export function extractItems(resp: unknown): Item[] {
   return [];
 }
 
+/**
+ * 글에서 키를 가린다. 날것, encodeURIComponent, URLSearchParams(폼 인코딩) 세 모양을 다 본다.
+ * data.go.kr 일반 인증키(Decoding)에는 `+ / =` 가 들어 있어, 요청 주소에는 인코딩된 모양으로 나간다.
+ */
+export function maskKey(text: string, key: string): string {
+  if (!key) return text;
+  const forms = new Set([key, encodeURIComponent(key), new URLSearchParams({ k: key }).toString().slice(2)]);
+  let out = text;
+  for (const f of [...forms].sort((a, b) => b.length - a.length)) out = out.split(f).join("***");
+  return out;
+}
+
+/** 응답 본문을 JSON 으로 읽는다. 아니면(키 오류 때 data.go.kr 는 XML 을 준다) 앞 200자를 키를 가린 채 보인다. */
+export function parseApiBody(text: string, key: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    const head = maskKey(text, key).slice(0, 200);
+    throw new Error(`식약처 API 가 JSON 이 아닌 응답을 줬다(키 오류면 XML 이 온다). 앞 200자: ${head}`);
+  }
+}
+
+/**
+ * 쪽을 차례로 받는다. 빈 쪽이나 덜 찬 쪽이 오면 멈춘다.
+ * maxPages 번째 쪽까지 꽉 차 있으면 hitMaxPages = true(뒤에 더 있을 수 있다).
+ */
+export async function fetchAllPages(
+  get: (pageNo: number) => Promise<unknown>,
+  pageSize: number,
+  maxPages: number,
+): Promise<{ items: Item[]; hitMaxPages: boolean }> {
+  const items: Item[] = [];
+  for (let p = 1; p <= maxPages; p++) {
+    const got = extractItems(await get(p));
+    items.push(...got);
+    if (got.length < pageSize) return { items, hitMaxPages: false };
+  }
+  return { items, hitMaxPages: true };
+}
+
 /** XML 조각에서 태그를 걷어 글만 남긴다. */
 export function stripTags(s: string): string {
   return s.replace(/<[^>]*>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
