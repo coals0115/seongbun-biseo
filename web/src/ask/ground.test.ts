@@ -1,7 +1,7 @@
 // 근거 검사 약속(계획 3 graph.ts 맨 위 주석)을 가짜 UIMessage 로 확인한다
 import { describe, expect, it } from "vitest";
 import type { UIMessage } from "ai";
-import { visibleText } from "./ground";
+import { UNCONFIRMED_TEXT, visibleText } from "./ground";
 
 type Part = UIMessage["parts"][number];
 
@@ -93,5 +93,18 @@ describe("visibleText", () => {
   it("user 메시지는 글 그대로 ok", () => {
     const m: UIMessage = { id: "u1", role: "user", parts: [{ type: "text", text: "질문" }] };
     expect(visibleText(m)).toEqual([{ id: "u1-0", text: "질문", state: "ok" }]);
+  });
+  it("끝난 메시지(final)에서 ground 를 못 받은 초안은 숨기고, 남는 글이 없으면 고정 문장", () => {
+    const m = msg(text("d1", "검사 못 받은 답"));
+    expect(visibleText(m, { final: true })).toEqual([{ id: "a1-unconfirmed", text: UNCONFIRMED_TEXT, state: "ok" }]);
+  });
+
+  it("끝난 메시지에 확정 글이 있으면 그 글만 보이고 고정 문장은 없다", () => {
+    const m = msg(
+      text("d1", "답"),
+      ground({ draftId: "d1", pass: true, unsupported: [] }),
+      text("d2", "검사 못 받은 덧말"),
+    );
+    expect(visibleText(m, { final: true })).toEqual([{ id: "d1", text: "답", state: "ok" }]);
   });
 });

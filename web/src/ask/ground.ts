@@ -69,8 +69,15 @@ function hiddenOf(grounds: Map<string, GroundData>): Set<string> {
   return hidden;
 }
 
-/** 화면에 보일 글 파트. 숨긴 초안은 빠지고, 확정 전 초안은 state "checking" */
-export function visibleText(message: UIMessage): ShownText[] {
+/** 끝난 답에 보일 글이 하나도 남지 않았을 때 보이는 고정 문장 */
+export const UNCONFIRMED_TEXT = "답을 확인하지 못했어요. 다시 물어봐 주세요.";
+
+/**
+ * 화면에 보일 글 파트. 숨긴 초안은 빠지고, 확정 전 초안은 state "checking".
+ * final(스트림이 끝난 메시지): ground 를 끝내 받지 못한 초안은 확정하지 않고 숨긴다. 그래서 보일 글이 없으면
+ * 고정 문장(UNCONFIRMED_TEXT) 하나를 보인다
+ */
+export function visibleText(message: UIMessage, opts: { final?: boolean } = {}): ShownText[] {
   if (message.role === "user") {
     return message.parts.flatMap((p, i) =>
       p.type === "text" ? [{ id: `${message.id}-${i}`, text: p.text, state: "ok" as const }] : []
@@ -88,12 +95,13 @@ export function visibleText(message: UIMessage): ShownText[] {
     }
     const g = grounds.get(seal.id);
     if (!g) {
-      out.push({ id: seal.id, text: p.text, state: "checking" });
+      if (!opts.final) out.push({ id: seal.id, text: p.text, state: "checking" });
       continue;
     }
     const scrubbed = Array.isArray(g.scrubbed) && typeof g.text === "string";
     out.push({ id: seal.id, text: scrubbed ? g.text! : p.text, state: "ok" });
   }
+  if (opts.final && !out.length) return [{ id: `${message.id}-unconfirmed`, text: UNCONFIRMED_TEXT, state: "ok" }];
   return out;
 }
 

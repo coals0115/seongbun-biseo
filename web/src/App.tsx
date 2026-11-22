@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { matchPath, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { AskSheet } from "./ask/AskSheet";
-import type { AskContext } from "./ask/transport";
+import { contextOf } from "./ask/context";
 import { useSession } from "./lib/session";
 import { AppDataProvider } from "./state";
 import Home from "./screens/Home";
@@ -27,15 +27,6 @@ function Tab({ to, icon, children }: { to: string; icon: ReactNode; children: st
       {children}
     </NavLink>
   );
-}
-
-/** 지금 보는 화면을 물어보기 맥락으로: 제품 화면이면 제품 id, 주제 화면이면 주제 id */
-export function contextOf(pathname: string): AskContext {
-  const prod = matchPath("/product/:id", pathname);
-  if (prod?.params.id) return { productId: prod.params.id };
-  const topic = matchPath("/topic/:id", pathname);
-  if (topic?.params.id) return { topic: topic.params.id };
-  return {};
 }
 
 export default function App() {

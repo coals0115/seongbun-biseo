@@ -4,7 +4,9 @@ import { MemoryRouter } from "react-router-dom";
 import { APICallError, type ChatTransport, type UIMessage, type UIMessageChunk } from "ai";
 import { AppDataContext } from "../state";
 import { fakeData } from "../screens/testkit";
-import { AskSheet } from "./AskSheet";
+import { AskSheet, SessionError } from "./AskSheet";
+import { UNCONFIRMED_TEXT } from "./ground";
+import { TOOL_BROKEN, ToolBoundary } from "./parts";
 
 const OPTIONS = ["좁쌀처럼 올라옴", "빨갛게 올라옴 (고름 없음)", "노랗게 고름이 잡힘", "짜고 난 뒤", "깊고 아픈 덩어리"];
 
@@ -142,13 +144,41 @@ describe("AskSheet", () => {
     expect(JSON.stringify(saved)).toContain("고친 답");
   });
 
-  it("ground 가 오기 전의 초안은 「근거 확인 중」으로 보인다", async () => {
+  it("ground 를 끝내 못 받고 끝난 초안은 숨기고 고정 문장을 보인다", async () => {
     const { t } = fakeTransport([[{ type: "start" }, ...draftText("d1", "검사 전 답"), { type: "finish" }]]);
+    const save = renderSheet(t);
+    ask("질문");
+    await screen.findByText(UNCONFIRMED_TEXT);
+    expect(screen.queryByText("검사 전 답")).toBeNull();
+    expect(screen.queryByText("근거 확인 중")).toBeNull();
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(JSON.stringify((save.mock.calls[0] as unknown as [UIMessage[]])[0])).not.toContain("검사 전 답");
+  });
+
+  it("413 이면 새 대화 버튼을 보이고, 누르면 대화를 비운다", async () => {
+    const err = new APICallError({
+      message: "too large",
+      url: "http://x",
+      requestBodyValues: {},
+      statusCode: 413,
+      responseBody: '{"error":"요청이 너무 커요"}',
+    });
+    const { t } = fakeTransport([err]);
+    renderSheet(t);
+    ask("아주 긴 질문");
+    expect(await screen.findByRole("alert")).toHaveTextContent("대화가 너무 길어요. 새 대화를 시작해 주세요");
+    expect(screen.queryByRole("button", { name: "다시 보내기" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "새 대화" }));
+    await waitFor(() => expect(screen.queryByText("아주 긴 질문")).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "그중 2만 원 이하로 통과한 거?" })).toBeInTheDocument();
+  });
+
+  it("세션 준비 실패는 로그인 준비 문장", async () => {
+    const { t } = fakeTransport([new SessionError(new Error("auth down"))]);
     renderSheet(t);
     ask("질문");
-    const p = await screen.findByText("검사 전 답");
-    expect(p.closest(".msg")).toHaveClass("checking");
-    expect(screen.getByText("근거 확인 중")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("로그인을 준비하지 못했어요");
   });
 
   it("findProducts 도구 결과를 제품 카드로 그린다", async () => {
@@ -167,5 +197,40 @@ describe("AskSheet", () => {
     ask("나이아신 세럼");
     expect(await screen.findByRole("button", { name: /테스트 세럼/ })).toBeInTheDocument();
     expect(screen.getByText("통과")).toBeInTheDocument();
+  });
+  const toolReply = (toolName: string, output: string): UIMessageChunk[] => [
+    { type: "start" },
+    { type: "tool-input-available", toolCallId: "c1", toolName, input: {}, dynamic: true },
+    { type: "tool-output-available", toolCallId: "c1", output, dynamic: true },
+    { type: "finish" },
+  ] as UIMessageChunk[];
+
+  it("모양이 틀린 도구 결과는 앱을 죽이지 않고 안내 문장", async () => {
+    const { t } = fakeTransport([toolReply("getProduct", JSON.stringify({ product: { id: 3 } }))]);
+    renderSheet(t);
+    ask("이 제품");
+    expect(await screen.findByText(TOOL_BROKEN)).toBeInTheDocument();
+  });
+
+  it("그리다 실패한 도구 카드도 안내 문장(오류 경계)", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const Boom = () => {
+      throw new Error("bad shape");
+    };
+    render(<ToolBoundary><Boom /></ToolBoundary>);
+    expect(screen.getByText(TOOL_BROKEN)).toBeInTheDocument();
+    spy.mockRestore();
+  });
+
+  it("findCategory 의 근거 범위 밖 함량에 * 와 「이 함량 연구 없음」", async () => {
+    const row = {
+      id: "A1", name: "고함량 세럼", brand: "b", price: 9000, ml: 30, perMl: 300, amount: "20%",
+      outOfRange: true, level: "pass", found: [], url: "",
+    };
+    const { t } = fakeTransport([toolReply("findCategory", JSON.stringify({ cat: "세럼", pass: [row], cut: [], out: [] }))]);
+    renderSheet(t);
+    ask("세럼");
+    expect(await screen.findByText(/20%\*/)).toBeInTheDocument();
+    expect(screen.getByText("* 이 함량 연구 없음")).toBeInTheDocument();
   });
 });

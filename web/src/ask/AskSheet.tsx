@@ -14,18 +14,38 @@ import { HowFound, type Progress } from "./HowFound";
 import { AskPart, CarePart, TextBubble, ToolPart, type AskData, type CareData } from "./parts";
 import { forStorage, makeTransport, type AskContext } from "./transport";
 
-export const CHAT_URL = (import.meta.env.VITE_CHAT_URL as string | undefined) ??
-  "http://127.0.0.1:54321/functions/v1/chat";
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? "http://127.0.0.1:54321";
+export const CHAT_URL = (import.meta.env.VITE_CHAT_URL as string | undefined) || `${SUPABASE_URL}/functions/v1/chat`;
+
+/** 익명 로그인(세션 준비)이 실패했다. 요청은 나가지 않았다 */
+export class SessionError extends Error {
+  constructor(cause: unknown) {
+    super("세션을 준비하지 못했다", { cause });
+    this.name = "SessionError";
+  }
+}
+
+async function token(): Promise<string> {
+  try {
+    return (await ensureSession()).accessToken;
+  } catch (e) {
+    throw new SessionError(e);
+  }
+}
 
 function defaultTransport(): ChatTransport<UIMessage> {
-  return makeTransport(async () => (await ensureSession()).accessToken, CHAT_URL, {
+  return makeTransport(token, CHAT_URL, {
     apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
   });
 }
 
 /** 오류를 사용자 문장으로. 함수 오류 글(JSON { error })이 있으면 그 글 */
+export const TOO_LONG_TEXT = "대화가 너무 길어요. 새 대화를 시작해 주세요";
+
 export function errorText(e: Error): string {
   const { statusCode, responseBody } = e as { statusCode?: number; responseBody?: string };
+  if (e.name === "SessionError") return "로그인을 준비하지 못했어요. 다시 보내 주세요.";
+  if (statusCode === 413) return TOO_LONG_TEXT;
   if (statusCode === 401 || statusCode === 403) return "로그인 정보를 확인하지 못했어요. 다시 보내 주세요.";
   if (typeof statusCode === "number") {
     try {
@@ -58,7 +78,11 @@ export interface AskSheetProps {
 export function AskSheet({ context, initialText, onClose, transport, saver }: AskSheetProps) {
   const map = useProductMap();
   const t = useMemo(() => transport ?? defaultTransport(), [transport]);
-  const store = useMemo(() => saver ?? conversationStore(), [saver]);
+  // 「새 대화」를 누르면 저장소도 새로 만든다(대화 행이 새로 생긴다)
+  const [chatNo, setChatNo] = useState(0);
+  const store = useMemo(() => saver ?? conversationStore(), [saver, chatNo]);
+  const storeRef = useRef(store);
+  storeRef.current = store;
   const ctxRef = useRef(context);
   ctxRef.current = context;
   // data-progress 는 메시지에 안 남는다. 질문 차례(몇 번째 user 글인가)마다 모은다
@@ -67,7 +91,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
   const [, bump] = useState(0);
   const [saveFailed, setSaveFailed] = useState(false);
 
-  const { messages, sendMessage, regenerate, status, error } = useChat({
+  const { messages, sendMessage, regenerate, setMessages, clearError, status, error } = useChat({
     transport: t,
     onData: (part) => {
       if (part.type !== "data-progress") return;
@@ -81,7 +105,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
       if (isAbort || isDisconnect || isError) return;
       // 숨긴 초안·검사 중 글은 빼고 저장한다
       const keep = all.map(forStorage).filter((m): m is UIMessage => m !== null);
-      store.save(keep).then(() => setSaveFailed(false), () => setSaveFailed(true));
+      storeRef.current.save(keep).then(() => setSaveFailed(false), () => setSaveFailed(true));
     },
   });
 
@@ -102,6 +126,16 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
     progress.current.set(turn.current, []);
     void regenerate({ body: { context: ctxRef.current } });
   };
+
+  const newChat = () => {
+    clearError();
+    setMessages([]);
+    progress.current = new Map();
+    turn.current = 0;
+    setSaveFailed(false);
+    setChatNo((n) => n + 1);
+  };
+  const tooLong = (error as { statusCode?: number } | undefined)?.statusCode === 413;
 
   const sentInitial = useRef(false);
   useEffect(() => {
@@ -169,10 +203,13 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
           return visibleText(m).map((x) => <div key={x.id} className="msg me">{x.text}</div>);
         }
         if (m.role !== "assistant") return null;
-        const shown = new Map(visibleText(m).map((x) => [x.id, x]));
-        const drawn = new Set<string>();
         const live = i === lastAssistant && i === messages.length - 1;
+        // 스트림이 끝난 답(오류·중단 포함)은 ground 를 못 받은 초안을 숨긴다(final)
         const done = !(busy && live);
+        const texts = visibleText(m, { final: done });
+        const shown = new Map(texts.map((x) => [x.id, x]));
+        const unconfirmed = texts.find((x) => x.id === `${m.id}-unconfirmed`);
+        const drawn = new Set<string>();
         return (
           <div key={m.id} className="answer">
             {m.parts.map((p, j) => {
@@ -194,6 +231,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
               }
               return null;
             })}
+            {unconfirmed ? <TextBubble t={unconfirmed} /> : null}
             {done ? <HowFound progress={progress.current.get(userCount) ?? []} message={m} /> : null}
           </div>
         );
@@ -204,7 +242,9 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
           <div className="ask-err">
             <p className="live" role="alert">{errorText(error)}</p>
             <div className="pick">
-              <button type="button" onClick={() => void retry()}>다시 보내기</button>
+              {tooLong
+                ? <button type="button" onClick={newChat}>새 대화</button>
+                : <button type="button" onClick={() => void retry()}>다시 보내기</button>}
             </div>
           </div>
         )
