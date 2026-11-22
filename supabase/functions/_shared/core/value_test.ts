@@ -1,0 +1,30 @@
+import { assertEquals } from "jsr:@std/assert";
+import { loadProducts } from "./testdata/load.ts";
+import { compareValue } from "./value.ts";
+import type { RuleId } from "../data/rules.ts";
+
+const P = loadProducts();
+const ALL = new Set<RuleId>(["frag", "come", "alc", "talc"]);
+Deno.test("나이아신아마이드 세럼: 사용자 노트와 같은 순서", () => {
+  const r = compareValue(Object.values(P), "nia", { cat: "세럼", on: ALL, passOnly: true, inRangeOnly: false });
+  assertEquals(r.known.slice(0, 3).map(x => [x.product.id, x.perMl]),
+    [["A000000225217", 190], ["A000000188065", 241], ["A000000158615", 262]]);
+  assertEquals(r.known[0].outOfRange, true);
+});
+Deno.test("레티놀 세럼 상위 셋", () => {
+  const r = compareValue(Object.values(P), "ret", { cat: "세럼", form: "레티놀", on: ALL, passOnly: true, inRangeOnly: false });
+  assertEquals(r.known.slice(0, 3).map(x => x.product.id), ["A000000269535", "A000000258877", "A000000149966"]);
+});
+Deno.test("순수 비타민C 세럼 상위 셋", () => {
+  const r = compareValue(Object.values(P), "vc", { cat: "세럼", form: "순수 비타민C", on: ALL, passOnly: true, inRangeOnly: false });
+  assertEquals(r.known.slice(0, 3).map(x => x.product.id), ["A000000235050", "A000000235051", "A000000159468"]);
+});
+Deno.test("다른 종류(토너)는 섞이지 않는다", () => {
+  const r = compareValue(Object.values(P), "nia", { cat: "세럼", on: ALL, passOnly: false, inRangeOnly: false });
+  assertEquals(r.known.every(x => x.product.cat === "세럼"), true);
+});
+Deno.test("용량이 없는 제품은 함량 확인에서 빠지고 ml당 가격이 null", () => {
+  const p = { ...P["A000000225217"], id: "X", ml: null };
+  const r = compareValue([p], "nia", { cat: "세럼", on: ALL, passOnly: false, inRangeOnly: false });
+  assertEquals([r.known.length, r.unknown[0].perMl], [0, null]);
+});
