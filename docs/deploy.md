@@ -435,7 +435,7 @@ Edge Function(chat) 오류는 Sentry 로 가지 않는다. 대시보드 **Edge F
 | 10 | 근거 문서 임베딩 | 8-3 키 있는 명령 | 임베딩 행 `/138` | — |
 | 11 | 분류 임계값·차이(threshold 0.5, margin 0.03) | 길별 예시 질문(설계 5.7)으로 분류 결과를 본다. Logs 의 `classify_error` 도 본다 | 트러블 질문은 되묻기, 성분 질문은 근거 | `router.ts` 164-165행. 예시 일부로 맞추고 나머지로 잰다(설계 5.7) |
 | 12 | 지우기 기준 Dice 0.6 | 근거 검사가 문장을 지운 답(data-ground `scrubbed`)을 몇 개 읽어 본다 | 근거 없는 문장만 빠졌다 | `graph.ts` 218행 `SCRUB_DICE` |
-| 13 | KR1 모델 단독 비교 | `NVIDIA_API_KEY` 를 넣은 셸에서 `deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/eval/kr1.ts --model` | 결과 JSON `model` 칸이 `{skipped}` 가 아님 | 모델 호출 코드는 한 번도 돌려 보지 않았다(`scripts/eval/kr1.ts` 84행). 실패하면 Claude 에게 |
+| 13 | KR1 모델 단독 비교 | `NVIDIA_API_KEY` 를 넣은 셸에서 `deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/eval/kr1.ts --model` | 결과 JSON `model` 칸이 `{skipped}` 가 아님 | 모델 호출 코드는 한 번도 돌려 보지 않았다(`scripts/eval/kr1.ts` 121행 `modelVerdict`). 실패하면 Claude 에게 |
 
 ### DATA_GO_KR_KEY (식약처 의약품 API)
 

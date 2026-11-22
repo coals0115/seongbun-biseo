@@ -38,6 +38,27 @@ export function idOf(it: JudgedItem): string {
   return it.source === "daiso" ? `daiso-${u.searchParams.get("pdNo")}` : u.searchParams.get("goodsNo")!;
 }
 
+export type LevelCount = Record<Level, number>;
+
+/**
+ * 판정표 전체(all)와 표본 후보(eligible: 제외 규칙·같은 제품 중복을 뺀 것)의 판정 수.
+ * 표본은 판정별로 고르게 뽑으므로 표본 비율이 판정표 비율과 다르다. 그 차이를 결과에 같이 적으려고 센다
+ */
+export function tableDistribution(items: JudgedItem[]): { all: LevelCount; eligible: LevelCount } {
+  const zero = (): LevelCount => ({ pass: 0, cut: 0, out: 0 });
+  const all = zero();
+  const eligible = zero();
+  const seen = new Set<string>();
+  for (const it of items) {
+    all[it.verdict]++;
+    const id = idOf(it);
+    if (seen.has(id) || exclusionOf(it)) continue;
+    seen.add(id);
+    eligible[it.verdict]++;
+  }
+  return { all, eligible };
+}
+
 /** mulberry32: 시드가 같으면 같은 표본 */
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -137,6 +158,7 @@ async function main() {
       table: t.file,
       parsed: all.length,
       excluded,
+      tableDist: tableDistribution(all),
       sample: {
         pass: count((x) => x.expected === "pass"),
         cut: count((x) => x.expected === "cut"),

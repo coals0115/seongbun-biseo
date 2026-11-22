@@ -57,7 +57,44 @@ export function reasonEvidence(reason: string, inci: string[]): { name: string; 
   return names.map((name) => ({ name, inInci: inci.includes(name) }));
 }
 
+/**
+ * 이 점수를 읽는 법. 사용자 판정표는 product-research 스킬의 판정 모듈(judge_ingredients.py)이 만든 것이고,
+ * 코어 규칙 데이터(rules.ts)도 그 모듈의 목록을 옮겼다. 그래서 100% 는 「코어가 사용자 규칙을 그대로 재현한다」는 뜻이지,
+ * 사람이 따로 매긴 정답과 견준 독립 정확도가 아니다.
+ */
+export const KR1_CAVEAT =
+  "판정표는 사용자의 판정 모듈(product-research 스킬 judge_ingredients.py)이 만든 것이고, 코어 규칙 목록도 그 모듈에서 옮겼다. " +
+  "그래서 일치율 100% 는 코어가 사용자 규칙을 그대로 재현한다는 뜻이지, 사람이 따로 매긴 정답과 견준 독립 정확도가 아니다. " +
+  "표본은 판정별로 고르게 뽑아서 판정 비율이 판정표 전체와 다르다(classRatio).";
+
+type LevelCount = Record<Level, number>;
+type CatStats = Record<string, { tableDist?: { all: LevelCount; eligible: LevelCount } }>;
+
+function countLevels(xs: { expected: Level }[]): { n: number } & LevelCount {
+  const c = { n: xs.length, pass: 0, cut: 0, out: 0 };
+  for (const x of xs) c[x.expected]++;
+  return c;
+}
+
+/** 채점한 표본의 정답 판정 수(전체·묶음별)와 판정표 전체 판정 수(sample_kr1.ts 가 stats.tableDist 에 적은 것) */
+export function classRatio(rows: { cat: string; expected: Level }[], stats: CatStats) {
+  const cats = [...new Set([...rows.map((r) => r.cat), ...Object.keys(stats)])];
+  return {
+    sample: {
+      all: countLevels(rows),
+      byCat: Object.fromEntries(cats.map((c) => [c, countLevels(rows.filter((r) => r.cat === c))])),
+    },
+    table: Object.fromEntries(
+      Object.entries(stats).filter(([, st]) => st.tableDist).map(([c, st]) => [c, st.tableDist!]),
+    ),
+  };
+}
+
 const fmtPct = (x: number) => `${(x * 100).toFixed(1)}%`;
+const fmtDist = (c: LevelCount) => {
+  const n = c.pass + c.cut + c.out;
+  return LEVELS.map((l) => `${l} ${c[l]}(${n ? fmtPct(c[l] / n) : "-"})`).join(" · ");
+};
 
 function confusionTable(s: Kr1Score): string {
   const head = "| 정답 \\ 판정 | " + LEVELS.join(" | ") + " |\n|---|" + LEVELS.map(() => "--:").join("|") + "|";
@@ -68,16 +105,21 @@ function confusionTable(s: Kr1Score): string {
 const MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b";
 const BASE_URL = "https://integrate.api.nvidia.com/v1";
 
-/** 모델 단독: 전성분을 주고 기준만 말로 설명한다. 코어·RAG 없이 */
-async function modelVerdict(apiKey: string, name: string, inci: string[]): Promise<Level | null> {
-  const prompt = [
+/** 모델 단독 프롬프트. 면포 예시는 코어 면포 목록(rules.ts COMEDOGENIC)에 있는 이름만 쓴다 */
+export function modelPrompt(name: string, inci: string[]): string {
+  return [
     "화장품 전성분을 보고 아래 기준으로 판정해. 답은 pass, cut, out 중 한 단어만.",
     "- out: 향료, 향료 알레르기 표시 성분(리모넨·리날룰 등 25종), 에센셜오일 중 하나라도 있음",
-    "- cut: out 은 아니지만 면포 유발 성분(라놀린·미리스틸미리스테이트·이소프로필미리스테이트·코코넛오일 등)이나 변성알코올이 있음",
+    "- cut: out 은 아니지만 면포 유발 성분(라놀린·미리스틸미리스테이트·아이소프로필미리스테이트·에틸헥실팔미테이트 등)이나 변성알코올이 있음",
     "- pass: 둘 다 없음",
     `제품: ${name}`,
     `전성분: ${inci.join(", ")}`,
   ].join("\n");
+}
+
+/** 모델 단독: 전성분을 주고 기준만 말로 설명한다. 코어·RAG 없이 */
+async function modelVerdict(apiKey: string, name: string, inci: string[]): Promise<Level | null> {
+  const prompt = modelPrompt(name, inci);
   const r = await fetch(`${BASE_URL}/chat/completions`, {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -117,6 +159,7 @@ async function main() {
   const mismatches = rows.filter((r) => r.expected !== r.actual);
 
   const transcribed = rows.filter((r) => r.source === "daiso").map((r) => r.id);
+  const ratio = classRatio(rows, sampleDoc.stats ?? {});
   console.log(`표본: ${sampleFile} — ${sampleDoc.description ?? ""}`);
   for (const [c, st] of Object.entries(sampleDoc.stats ?? {}) as [string, { parsed: number; excluded: Record<string, number> }][]) {
     console.log(`  ${c}: 판정표 ${st.parsed}줄 중 코어에 규칙이 없는 기준이라 뺀 줄 ` + JSON.stringify(st.excluded));
@@ -126,6 +169,14 @@ async function main() {
   console.log(`KR1 판정 코어 vs 사용자 판정표: ${all.correct}/${all.n} = ${fmtPct(all.accuracy)}`);
   for (const [c, s] of Object.entries(byCat)) console.log(`  ${c}: ${s.correct}/${s.n} = ${fmtPct(s.accuracy)}`);
   console.log("\n" + confusionTable(all));
+  console.log(`\n판정 비율(정답 기준)`);
+  console.log(`  표본 전체 ${ratio.sample.all.n}개: ${fmtDist(ratio.sample.all)}`);
+  for (const [c, st] of Object.entries(ratio.sample.byCat)) {
+    const t = ratio.table[c];
+    console.log(`  ${c} 표본 ${st.n}개: ${fmtDist(st)}`);
+    if (t) console.log(`  ${c} 판정표 전체: ${fmtDist(t.all)} / 표본 후보(제외 뒤): ${fmtDist(t.eligible)}`);
+  }
+  console.log(`\n주의: ${KR1_CAVEAT}`);
   if (missing.length) {
     console.log(`\n수집 못 해 뺀 표본 ${missing.length}개: ` + missing.map((m) => `${m.id}(${m.name})`).join(", "));
   }
@@ -168,6 +219,8 @@ async function main() {
         date,
         sample: { file: sampleFile, description: sampleDoc.description, stats: sampleDoc.stats },
         scoreLabel: "accuracy over table rows the core has a rule for (balanced sample)",
+        caveat: KR1_CAVEAT,
+        classRatio: ratio,
         humanTranscribedInci: { ids: transcribed, how: "다이소 상세 이미지 OCR 원문을 사람이 옮겨 적음. data/ocr_text/" },
         score: all,
         byCat,

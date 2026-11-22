@@ -9,6 +9,18 @@
         "cut-not-core": 12,
         "no-inci-label": 6
       },
+      "tableDist": {
+        "all": {
+          "pass": 90,
+          "cut": 46,
+          "out": 573
+        },
+        "eligible": {
+          "pass": 90,
+          "cut": 34,
+          "out": 567
+        }
+      },
       "sample": {
         "pass": 8,
         "cut": 8,
@@ -22,6 +34,18 @@
       "excluded": {
         "cut-not-core": 7,
         "sun": 53
+      },
+      "tableDist": {
+        "all": {
+          "pass": 8,
+          "cut": 36,
+          "out": 232
+        },
+        "eligible": {
+          "pass": 7,
+          "cut": 11,
+          "out": 198
+        }
       },
       "sample": {
         "pass": 7,

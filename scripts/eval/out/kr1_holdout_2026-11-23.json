@@ -11,6 +11,18 @@
           "cut-not-core": 12,
           "no-inci-label": 6
         },
+        "tableDist": {
+          "all": {
+            "pass": 90,
+            "cut": 46,
+            "out": 573
+          },
+          "eligible": {
+            "pass": 90,
+            "cut": 34,
+            "out": 567
+          }
+        },
         "sample": {
           "pass": 8,
           "cut": 8,
@@ -25,6 +37,18 @@
           "cut-not-core": 7,
           "sun": 53
         },
+        "tableDist": {
+          "all": {
+            "pass": 8,
+            "cut": 36,
+            "out": 232
+          },
+          "eligible": {
+            "pass": 7,
+            "cut": 11,
+            "out": 198
+          }
+        },
         "sample": {
           "pass": 0,
           "cut": 3,
@@ -35,6 +59,57 @@
     }
   },
   "scoreLabel": "accuracy over table rows the core has a rule for (balanced sample)",
+  "caveat": "판정표는 사용자의 판정 모듈(product-research 스킬 judge_ingredients.py)이 만든 것이고, 코어 규칙 목록도 그 모듈에서 옮겼다. 그래서 일치율 100% 는 코어가 사용자 규칙을 그대로 재현한다는 뜻이지, 사람이 따로 매긴 정답과 견준 독립 정확도가 아니다. 표본은 판정별로 고르게 뽑아서 판정 비율이 판정표 전체와 다르다(classRatio).",
+  "classRatio": {
+    "sample": {
+      "all": {
+        "n": 49,
+        "pass": 7,
+        "cut": 11,
+        "out": 31
+      },
+      "byCat": {
+        "립": {
+          "n": 24,
+          "pass": 7,
+          "cut": 8,
+          "out": 9
+        },
+        "쿠션": {
+          "n": 25,
+          "pass": 0,
+          "cut": 3,
+          "out": 22
+        }
+      }
+    },
+    "table": {
+      "립": {
+        "all": {
+          "pass": 90,
+          "cut": 46,
+          "out": 573
+        },
+        "eligible": {
+          "pass": 90,
+          "cut": 34,
+          "out": 567
+        }
+      },
+      "쿠션": {
+        "all": {
+          "pass": 8,
+          "cut": 36,
+          "out": 232
+        },
+        "eligible": {
+          "pass": 7,
+          "cut": 11,
+          "out": 198
+        }
+      }
+    }
+  },
   "humanTranscribedInci": {
     "ids": [
       "daiso-1078722",
