@@ -1,0 +1,23 @@
+import { assertEquals } from "jsr:@std/assert";
+import { loadProducts } from "./testdata/load.ts";
+import { amountText, formOf, pctFor, rangeOf } from "./amount.ts";
+
+const P = loadProducts();
+
+Deno.test("더마팩토리 20%는 함량 확인, 근거 범위 밖", () => {
+  const p = P["A000000225217"];
+  assertEquals(pctFor(p, "나이아신아마이드"), 20);
+  assertEquals(rangeOf(p, "나이아신아마이드"), { inRange: false, label: "이 함량 연구 없음" });
+  assertEquals(amountText(p, "나이아신아마이드"), "20%");
+});
+Deno.test("디오디너리 레티놀 0.5%는 레티놀 형태, 범위(0.025-0.25%) 밖", () => {
+  const p = P["A000000149966"];
+  assertEquals(formOf(p, "ret"), { ing: "레티놀", form: "레티놀" });
+  assertEquals(rangeOf(p, "레티놀")?.inRange, false);
+});
+Deno.test("0.01% 미만 함량은 깨진 값으로 보고 함량 모름", () => {
+  const p = P["A000000254661"]; // pct 0.001
+  const ing = formOf(p, "vc")!.ing;
+  assertEquals(pctFor(p, ing), null);
+  assertEquals(amountText(p, ing), "함량 모름");
+});
