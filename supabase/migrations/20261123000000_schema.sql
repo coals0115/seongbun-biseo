@@ -99,8 +99,16 @@ create policy shelf_items_own on public.shelf_items for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy conversations_own on public.conversations for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+-- FK 검사는 RLS 를 건너뛰므로 대화 소유까지 정책에서 확인한다
 create policy messages_own on public.messages for all to authenticated
-  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+  using (
+    user_id = (select auth.uid())
+    and exists (select 1 from public.conversations c where c.id = conversation_id and c.user_id = (select auth.uid()))
+  )
+  with check (
+    user_id = (select auth.uid())
+    and exists (select 1 from public.conversations c where c.id = conversation_id and c.user_id = (select auth.uid()))
+  );
 
 -- 근거 검색 RPC: 벡터 검색만(키워드 검색을 섞지 않는다)
 create function public.match_documents(
