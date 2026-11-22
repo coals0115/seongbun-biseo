@@ -72,4 +72,82 @@ describe("useProfile", () => {
     const [arg] = upsert.mock.calls[0] as unknown as [Record<string, unknown>];
     expect(arg.rules).toEqual(["alc"]);
   });
+
+  it("첫 저장이 느려도 연달아 켠 frag·alc 가 서버에 둘 다 남는다(저장은 순서대로)", async () => {
+    const { client, upsert } = fakeClient(null);
+    let release!: () => void;
+    upsert.mockImplementationOnce(
+      () => new Promise((r) => (release = () => r({ error: null }))) as never,
+    );
+    const { result } = renderHook(() => useProfile(deps(client)));
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    let p1!: Promise<void>, p2!: Promise<void>;
+    act(() => {
+      p1 = result.current.setRule("frag", true);
+      p2 = result.current.setRule("alc", true);
+    });
+    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(upsert).toHaveBeenCalledTimes(1); // 둘째는 첫째가 끝날 때까지 기다린다
+    await act(async () => {
+      release();
+      await Promise.all([p1, p2]);
+    });
+    expect(upsert).toHaveBeenCalledTimes(2);
+    const last = upsert.mock.calls[1] as unknown as [Record<string, unknown>];
+    expect(last[0].rules).toEqual(["frag", "alc"]);
+    expect([...result.current.rules].sort()).toEqual(["alc", "frag"]);
+  });
+
+  it("첫 저장이 실패해도 뒤에 켠 토글은 남는다", async () => {
+    const { client, upsert } = fakeClient(null);
+    let fail!: () => void;
+    upsert.mockImplementationOnce(
+      () => new Promise((r) => (fail = () => r({ error: { message: "boom" } }))) as never,
+    );
+    const { result } = renderHook(() => useProfile(deps(client)));
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    let p1!: Promise<void>, p2!: Promise<void>;
+    let err: unknown;
+    act(() => {
+      p1 = result.current.setRule("frag", true).catch((e) => (err = e));
+      p2 = result.current.setRule("alc", true);
+    });
+    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      fail();
+      await Promise.all([p1, p2]);
+    });
+    expect(err).toBeInstanceOf(Error);
+    expect(result.current.rules.has("alc")).toBe(true);
+    const last = upsert.mock.calls.at(-1) as unknown as [Record<string, unknown>];
+    expect(last[0].rules).toContain("alc");
+  });
+
+  it("첫 읽기가 끝나기 전의 setRule 은 읽기를 기다린 뒤 그 위에 적용한다", async () => {
+    const { client, upsert } = fakeClient({ rules: ["alc"], concerns: [] });
+    const { result } = renderHook(() => useProfile(deps(client)));
+    await act(async () => {
+      await result.current.setRule("frag", true);
+    });
+    const [arg] = upsert.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(arg.rules).toEqual(["frag", "alc"]);
+  });
+
+  it("첫 읽기가 실패하면 error 를 보이고 setRule 은 저장하지 않고 던진다", async () => {
+    const { client, upsert } = fakeClient(null);
+    (client.from as ReturnType<typeof vi.fn>).mockImplementation(() => ({
+      select: () => ({ maybeSingle: async () => ({ data: null, error: { message: "down" } }) }),
+      upsert,
+    }));
+    const { result } = renderHook(() => useProfile(deps(client)));
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    let err: unknown;
+    await act(async () => {
+      await result.current.setRule("frag", true).catch((e) => (err = e));
+    });
+    expect(err).toBeInstanceOf(Error);
+    expect(upsert).not.toHaveBeenCalled();
+    expect(result.current.rules.size).toBe(0);
+  });
 });

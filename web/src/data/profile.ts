@@ -41,6 +41,17 @@ export function profileApi(deps: ProfileDeps = defaultDeps) {
       const row = data as { rules: string[]; concerns: string[] } | null;
       return { rules: cleanRules(row?.rules), concerns: cleanConcerns(row?.concerns) };
     },
+    /** 두 칸을 한 번에 저장한다(가장 최근 전체 상태) */
+    async save(p: ProfileData): Promise<void> {
+      const user_id = await deps.getUserId();
+      const { error } = await deps.client.from("profiles").upsert({
+        user_id,
+        rules: p.rules,
+        concerns: p.concerns,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) throw new Error(`profiles 저장 실패: ${error.message}`);
+    },
     async saveRules(rules: RuleId[]): Promise<void> {
       const user_id = await deps.getUserId();
       const { error } = await deps.client.from("profiles").upsert({
@@ -66,12 +77,19 @@ export function useProfile(deps: ProfileDeps = defaultDeps): {
   rules: Set<RuleId>;
   concerns: ConcernId[];
   ready: boolean;
+  error: string | null;
   setRule(id: RuleId, on: boolean): Promise<void>;
   setConcerns(ids: ConcernId[]): Promise<void>;
 } {
   const [state, setState] = useState<ProfileData>({ rules: [], concerns: [] });
   const [ready, setReady] = useState(false);
-  const latest = useRef(state); // 연속 호출에서도 가장 최근 값을 기준으로 한다
+  const [error, setError] = useState<string | null>(null);
+  const latest = useRef(state); // 화면에 보이는(낙관적) 값
+  const confirmed = useRef<ProfileData>({ rules: [], concerns: [] }); // 서버가 받은 마지막 값
+  const loaded = useRef(false);
+  const failed = useRef<string | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const pending = useRef(0);
   const api = useRef(profileApi(deps));
 
   const commit = (next: ProfileData) => {
@@ -79,46 +97,70 @@ export function useProfile(deps: ProfileDeps = defaultDeps): {
     setState(next);
   };
 
+  const readP = useRef<Promise<void>>(undefined as unknown as Promise<void>);
   useEffect(() => {
     let alive = true;
-    api.current.read().then((p) => {
-      if (!alive) return;
-      commit(p);
-      setReady(true);
-    }).catch(() => {
-      if (alive) setReady(true); // 못 읽으면 모두 꺼진 채로 둔다
+    readP.current = api.current.read().then((p) => {
+      loaded.current = true;
+      confirmed.current = p;
+      if (alive) {
+        commit(p);
+        setReady(true);
+      }
+    }).catch((e: Error) => {
+      failed.current = e.message;
+      if (alive) {
+        setError(e.message);
+        setReady(true);
+      }
     });
     return () => {
       alive = false;
     };
   }, []);
 
+  /** 첫 읽기를 기다린다. 못 읽었으면 던진다(빈 상태로 덮어쓰지 않는다) */
+  const guard = async () => {
+    if (!loaded.current && !failed.current) await readP.current;
+    if (failed.current) throw new Error(failed.current);
+  };
+
+  const mutate = async (field: "rules" | "concerns", value: RuleId[] | ConcernId[]) => {
+    commit({ ...latest.current, [field]: value } as ProfileData);
+    pending.current += 1;
+    const run = queue.current.then(async () => {
+      const snapshot = latest.current; // 저장 시점의 가장 최근 전체 상태
+      await api.current.save(snapshot);
+      confirmed.current = snapshot;
+    });
+    queue.current = run.catch(() => {});
+    try {
+      await run;
+    } catch (e) {
+      // 뒤에 저장이 더 남아 있으면 그 저장이 최신 상태를 다시 쓴다. 마지막 저장이 실패했을 때만 이 칸을 되돌린다.
+      if (pending.current === 1) {
+        commit({ ...latest.current, [field]: confirmed.current[field] } as ProfileData);
+      }
+      throw e;
+    } finally {
+      pending.current -= 1;
+    }
+  };
+
   const setRule = useCallback(async (id: RuleId, on: boolean) => {
-    const before = latest.current;
-    const set = new Set(before.rules);
+    if (!loaded.current) await guard();
+    else if (failed.current) throw new Error(failed.current);
+    const set = new Set(latest.current.rules);
     if (on) set.add(id);
     else set.delete(id);
-    const rules = cleanRules([...set]);
-    commit({ ...before, rules });
-    try {
-      await api.current.saveRules(rules);
-    } catch (e) {
-      commit({ ...latest.current, rules: before.rules });
-      throw e;
-    }
+    await mutate("rules", cleanRules([...set]));
   }, []);
 
   const setConcerns = useCallback(async (ids: ConcernId[]) => {
-    const before = latest.current;
-    const concerns = cleanConcerns(ids);
-    commit({ ...before, concerns });
-    try {
-      await api.current.saveConcerns(concerns);
-    } catch (e) {
-      commit({ ...latest.current, concerns: before.concerns });
-      throw e;
-    }
+    if (!loaded.current) await guard();
+    else if (failed.current) throw new Error(failed.current);
+    await mutate("concerns", cleanConcerns(ids));
   }, []);
 
-  return { rules: new Set(state.rules), concerns: state.concerns, ready, setRule, setConcerns };
+  return { rules: new Set(state.rules), concerns: state.concerns, ready, error, setRule, setConcerns };
 }

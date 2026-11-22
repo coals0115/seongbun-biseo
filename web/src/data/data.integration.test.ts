@@ -9,6 +9,12 @@ import { loadProducts, searchProducts } from "./products";
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const reachable = await (async () => {
   if (!url || !import.meta.env.VITE_SUPABASE_ANON_KEY) return false;
+  // 진짜 서비스에 쓰지 않도록 로컬 주소일 때만 돌린다
+  try {
+    if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) return false;
+  } catch {
+    return false;
+  }
   try {
     const r = await fetch(`${url}/auth/v1/health`, {
       headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string },
