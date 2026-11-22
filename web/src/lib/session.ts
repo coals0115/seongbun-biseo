@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 
 export type AppSession = { userId: string; accessToken: string };
@@ -28,15 +28,30 @@ export function ensureSession(): Promise<AppSession> {
   return pending;
 }
 
-/** 세션이 준비되기 전에는 null. */
-export function useSession(): AppSession | null {
+/** session 은 준비되기 전에는 null. 로그인이 실패하면 error 에 이유를 두고, retry 로 다시 한다 */
+export function useSession(): {
+  session: AppSession | null;
+  error: string | null;
+  retry(): Promise<void>;
+} {
   const [session, setSession] = useState<AppSession | null>(null);
-  useEffect(() => {
-    let alive = true;
-    ensureSession().then((s) => alive && setSession(s)).catch(() => {});
-    return () => {
-      alive = false;
-    };
+  const [error, setError] = useState<string | null>(null);
+  const alive = useRef(true);
+  const start = useCallback(async () => {
+    setError(null);
+    try {
+      const s = await ensureSession();
+      if (alive.current) setSession(s);
+    } catch (e) {
+      if (alive.current) setError(e instanceof Error ? e.message : String(e));
+    }
   }, []);
-  return session;
+  useEffect(() => {
+    alive.current = true;
+    void start();
+    return () => {
+      alive.current = false;
+    };
+  }, [start]);
+  return { session, error, retry: start };
 }

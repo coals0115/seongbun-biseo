@@ -50,7 +50,18 @@ describe.skipIf(!reachable)("데이터 훅 통합(로컬 Supabase)", () => {
     expect((await profile.read()).rules).toEqual(["frag"]);
     await profile.saveConcerns(["acne"]);
     const p = await profile.read();
-    expect(p).toEqual({ rules: ["frag"], concerns: ["acne"] }); // 한 칸만 바꿔도 다른 칸이 남는다
+    expect(p).toEqual({ rules: ["frag"], concerns: ["acne"], skin: null, answers: {} }); // 한 칸만 바꿔도 다른 칸이 남는다
+  });
+
+  it("피부 타입과 되묻기 답을 저장하고 다시 읽는다", async () => {
+    const before = await profile.read();
+    await profile.save({ ...before, skin: "지성", answers: { acne: "고름이 잡힘" } });
+    expect(await profile.read()).toEqual({
+      rules: ["frag"],
+      concerns: ["acne"],
+      skin: "지성",
+      answers: { acne: "고름이 잡힘" },
+    });
   });
 
   it("화장대 담기·빼기 왕복", async () => {

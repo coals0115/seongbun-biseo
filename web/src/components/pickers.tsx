@@ -15,8 +15,8 @@ export function useConcernToggle() {
   const { concerns, setConcerns, setRule, setRef } = useAppData();
   return async (c: ConcernId, on: boolean, base: ConcernId[] = concerns) => {
     const next = on ? [...new Set([...base, c])] : base.filter((x) => x !== c);
-    if (!on) setRef(c, null);
     const jobs: Promise<void>[] = [setConcerns(CONCERN_IDS.filter((x) => next.includes(x)))];
+    if (!on) jobs.push(setRef(c, null));
     if (c === "acne") jobs.push(setRule("come", on));
     await Promise.all(jobs);
   };
@@ -64,7 +64,7 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
                   key={lab}
                   type="button"
                   aria-pressed={refs[c] === lab}
-                  onClick={() => setRef(c, refs[c] === lab ? null : lab)}
+                  onClick={() => void setRef(c, refs[c] === lab ? null : lab).catch(fail)}
                 >
                   {lab}
                 </button>
@@ -86,14 +86,14 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
           }
           const ids = got.map((g) => g.id);
           const nextRefs = { ...refs };
+          const next = CONCERN_IDS.filter((x) => concerns.includes(x) || ids.includes(x));
+          const jobs = [setConcerns(next)];
           for (const g of got) {
             if (g.ref) {
               nextRefs[g.id] = g.ref;
-              setRef(g.id, g.ref);
+              jobs.push(setRef(g.id, g.ref));
             }
           }
-          const next = CONCERN_IDS.filter((x) => concerns.includes(x) || ids.includes(x));
-          const jobs = [setConcerns(next)];
           if (ids.includes("acne")) jobs.push(setRule("come", true));
           setMsg(`「${t}」를 ${ids.map((c) => concernName(c, nextRefs)).join(", ")}(으)로 이해했어요.`);
           setV("");

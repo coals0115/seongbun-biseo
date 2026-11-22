@@ -2,16 +2,18 @@ import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useProfile } from "./profile";
 
-function fakeClient(row: { rules: string[]; concerns: string[] } | null) {
+type Row = { rules: string[]; concerns: string[]; skin?: string | null; answers?: unknown };
+function fakeClient(row: Row | null) {
   const upsert = vi.fn(async () => ({ error: null }));
   const maybeSingle = vi.fn(async () => ({ data: row, error: null }));
+  const eq = vi.fn(() => ({ maybeSingle }));
   const client = {
     from: vi.fn(() => ({
-      select: vi.fn(() => ({ maybeSingle })),
+      select: vi.fn(() => ({ eq })),
       upsert,
     })),
   };
-  return { client, upsert };
+  return { client, upsert, maybeSingle, eq };
 }
 
 const userId = "u-1";
@@ -137,7 +139,7 @@ describe("useProfile", () => {
   it("첫 읽기가 실패하면 error 를 보이고 setRule 은 저장하지 않고 던진다", async () => {
     const { client, upsert } = fakeClient(null);
     (client.from as ReturnType<typeof vi.fn>).mockImplementation(() => ({
-      select: () => ({ maybeSingle: async () => ({ data: null, error: { message: "down" } }) }),
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: "down" } }) }) }),
       upsert,
     }));
     const { result } = renderHook(() => useProfile(deps(client)));
@@ -149,5 +151,80 @@ describe("useProfile", () => {
     expect(err).toBeInstanceOf(Error);
     expect(upsert).not.toHaveBeenCalled();
     expect(result.current.rules.size).toBe(0);
+  });
+
+  it("읽기는 본인 user_id 로 거른다", async () => {
+    const { client, eq } = fakeClient(null);
+    const { result } = renderHook(() => useProfile(deps(client)));
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(eq).toHaveBeenCalledWith("user_id", userId);
+  });
+
+  it("피부 타입과 되묻기 답을 읽고, 바꾸면 다른 칸과 함께 저장한다", async () => {
+    const { client, upsert } = fakeClient({
+      rules: ["frag"], concerns: ["acne"], skin: "건성", answers: { acne: "고름이 잡힘", x: 1 },
+    });
+    const { result } = renderHook(() => useProfile(deps(client)));
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(result.current.skin).toBe("건성");
+    expect(result.current.answers).toEqual({ acne: "고름이 잡힘" });
+    await act(async () => {
+      await result.current.setSkin("지성");
+    });
+    await act(async () => {
+      await result.current.setAnswer("acne", null);
+    });
+    await act(async () => {
+      await result.current.setAnswer("red", "볼이 자주 빨개짐");
+    });
+    const last = upsert.mock.calls.at(-1) as unknown as [Record<string, unknown>];
+    expect(last[0]).toMatchObject({
+      user_id: userId,
+      rules: ["frag"],
+      concerns: ["acne"],
+      skin: "지성",
+      answers: { red: "볼이 자주 빨개짐" },
+    });
+    expect(result.current.answers).toEqual({ red: "볼이 자주 빨개짐" });
+  });
+
+  it("flush 는 줄 선 저장이 끝난 뒤 풀린다", async () => {
+    const { client, upsert } = fakeClient(null);
+    let release!: () => void;
+    upsert.mockImplementationOnce(
+      () => new Promise((r) => (release = () => r({ error: null }))) as never,
+    );
+    const { result } = renderHook(() => useProfile(deps(client)));
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    let flushed = false;
+    act(() => {
+      void result.current.setRule("frag", true);
+      void result.current.flush().then(() => (flushed = true));
+    });
+    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(flushed).toBe(false);
+    await act(async () => {
+      release();
+      await result.current.flush();
+    });
+    expect(flushed).toBe(true);
+  });
+
+  it("첫 읽기가 실패해도 reload 하면 다시 읽고 저장할 수 있다", async () => {
+    const { client, upsert, maybeSingle } = fakeClient({ rules: ["alc"], concerns: [] });
+    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "down" } } as never);
+    const { result } = renderHook(() => useProfile(deps(client)));
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    await act(async () => {
+      await result.current.reload();
+    });
+    expect(result.current.error).toBeNull();
+    expect([...result.current.rules]).toEqual(["alc"]);
+    await act(async () => {
+      await result.current.setRule("frag", true);
+    });
+    const [arg] = upsert.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(arg.rules).toEqual(["frag", "alc"]);
   });
 });

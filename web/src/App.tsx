@@ -2,8 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { AskSheet } from "./ask/AskSheet";
 import { contextOf } from "./ask/context";
-import { useSession } from "./lib/session";
-import { AppDataProvider } from "./state";
+import { LoadBanner } from "./components/LoadBanner";
+import { AppDataProvider, useAppData } from "./state";
 import Home from "./screens/Home";
 import Search, { ASK_EVENT } from "./screens/Search";
 import Topic from "./screens/Topic";
@@ -30,7 +30,15 @@ function Tab({ to, icon, children }: { to: string; icon: ReactNode; children: st
 }
 
 export default function App() {
-  const session = useSession();
+  return (
+    <AppDataProvider>
+      <Shell />
+    </AppDataProvider>
+  );
+}
+
+function Shell() {
+  const { sessionReady } = useAppData();
   const { pathname } = useLocation();
   // 열 때마다 새 대화(key). text 가 있으면 열자마자 그 질문을 보낸다
   const [ask, setAsk] = useState<{ key: number; text?: string } | null>(null);
@@ -43,8 +51,8 @@ export default function App() {
     return () => window.removeEventListener(ASK_EVENT, open);
   }, []);
   return (
-    <AppDataProvider>
-    <div className="phone" data-session={session ? "ready" : "loading"}>
+    <div className="phone" data-session={sessionReady ? "ready" : "loading"}>
+      <LoadBanner />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/search" element={<Search />} />
@@ -77,6 +85,5 @@ export default function App() {
         )
         : null}
     </div>
-    </AppDataProvider>
   );
 }

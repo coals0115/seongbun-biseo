@@ -359,3 +359,6 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .care-card .dont,.care-card .doctor{padding:10px 12px;border-radius:12px;background:var(--card)}
 .ask-err{display:flex;flex-direction:column;gap:8px}
 .howfound .steps{margin-top:6px}
+.loadbanner{display:flex;align-items:center;gap:12px;margin:8px 16px 0;padding:10px 14px;border-radius:14px;background:var(--out-soft);color:var(--t1);font-size:14px}
+.loadbanner p{flex:1;margin:0;line-height:1.45}.loadbanner small{display:block;color:var(--t3);font-size:12px;margin-top:2px}
+.loadbanner button{border:0;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:0 14px;min-height:38px;font-size:14px;font-weight:600}

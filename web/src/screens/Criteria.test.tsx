@@ -14,6 +14,17 @@ describe("내 기준 /criteria", () => {
     expect(setRule).toHaveBeenCalledWith("frag", true);
   });
 
+  it("피부 타입을 누르면 setSkin 으로 저장하고, 고른 타입을 다시 누르면 지운다", () => {
+    const setSkin = vi.fn(async () => {});
+    const a = renderAt("/criteria", "/criteria", <Criteria />, fakeData({ setSkin }));
+    fireEvent.click(a.getByRole("button", { name: "건성" }));
+    expect(setSkin).toHaveBeenLastCalledWith("건성");
+    a.rerenderWith(fakeData({ setSkin, skin: "건성" }));
+    expect(a.getByRole("button", { name: "건성" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(a.getByRole("button", { name: "건성" }));
+    expect(setSkin).toHaveBeenLastCalledWith(null);
+  });
+
   it("선택지는 4개, 안전 규칙 칸은 스위치가 없고 잠금 표시", () => {
     const { getAllByRole, getByText } = renderAt("/criteria", "/criteria", <Criteria />, fakeData());
     expect(getAllByRole("switch")).toHaveLength(4);

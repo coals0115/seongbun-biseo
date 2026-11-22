@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Product } from "@core/mod.ts";
 import { PRODUCT_COLS, rowToProduct, type ProductRow } from "./rowToProduct";
 import { supabase } from "../lib/supabase";
@@ -42,8 +42,11 @@ export function useProducts(filter?: { cat?: string }): {
   products: Product[];
   loading: boolean;
   error: string | null;
+  /** 실패한 읽기를 다시 한다(실패한 읽기는 캐시에 남지 않는다) */
+  reload(): void;
 } {
   const cat = filter?.cat;
+  const [nonce, setNonce] = useState(0);
   const [state, setState] = useState<{ products: Product[]; loading: boolean; error: string | null }>({
     products: [],
     loading: true,
@@ -59,8 +62,9 @@ export function useProducts(filter?: { cat?: string }): {
     return () => {
       alive = false;
     };
-  }, [cat]);
-  return state;
+  }, [cat, nonce]);
+  const reload = useCallback(() => setNonce((n) => n + 1), []);
+  return { ...state, reload };
 }
 
 export function useProduct(id: string): {

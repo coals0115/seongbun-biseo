@@ -5,9 +5,9 @@ import { defaultDeps, type ProfileDeps } from "./profile";
 export function shelfApi(deps: ProfileDeps = defaultDeps) {
   return {
     async list(): Promise<string[]> {
-      await deps.getUserId();
+      const user_id = await deps.getUserId();
       const { data, error } = await deps.client.from("shelf_items").select("product_id")
-        .order("added_at");
+        .eq("user_id", user_id).order("added_at");
       if (error) throw new Error(`shelf_items 읽기 실패: ${error.message}`);
       return ((data ?? []) as { product_id: string }[]).map((r) => r.product_id);
     },
@@ -28,12 +28,23 @@ export function shelfApi(deps: ProfileDeps = defaultDeps) {
 export function useShelf(deps: ProfileDeps = defaultDeps): {
   ids: string[];
   ready: boolean;
+  error: string | null;
   add(id: string): Promise<void>;
   remove(id: string): Promise<void>;
+  /** 못 읽었으면 실패 표시를 지우고 다시 읽는다 */
+  reload(): Promise<void>;
 } {
   const [ids, setIds] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
-  const latest = useRef(ids);
+  const [error, setError] = useState<string | null>(null);
+  const latest = useRef(ids); // 화면에 보이는(낙관적) 값
+  const confirmed = useRef<string[]>([]); // 서버가 받은 마지막 값
+  const loaded = useRef(false);
+  const failed = useRef<string | null>(null);
+  const readP = useRef<Promise<void>>(Promise.resolve());
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const pendingById = useRef(new Map<string, number>());
+  const alive = useRef(true);
   const api = useRef(shelfApi(deps));
 
   const commit = (next: string[]) => {
@@ -41,43 +52,83 @@ export function useShelf(deps: ProfileDeps = defaultDeps): {
     setIds(next);
   };
 
-  useEffect(() => {
-    let alive = true;
-    api.current.list().then((l) => {
-      if (!alive) return;
+  const startRead = () => {
+    readP.current = api.current.list().then((l) => {
+      loaded.current = true;
+      failed.current = null;
+      confirmed.current = l;
+      if (!alive.current) return;
       commit(l);
+      setError(null);
       setReady(true);
-    }).catch(() => {
-      if (alive) setReady(true);
+    }).catch((e: Error) => {
+      failed.current = e.message;
+      if (!alive.current) return;
+      setError(e.message);
+      setReady(true);
     });
+    return readP.current;
+  };
+
+  useEffect(() => {
+    alive.current = true;
+    if (!loaded.current) void startRead();
     return () => {
-      alive = false;
+      alive.current = false;
     };
   }, []);
 
-  const add = useCallback(async (id: string) => {
-    const before = latest.current;
-    if (before.includes(id)) return;
-    commit([...before, id]);
-    try {
-      await api.current.add(id);
-    } catch (e) {
-      commit(latest.current.filter((x) => x !== id));
-      throw e;
-    }
+  const reload = useCallback(async () => {
+    if (loaded.current) return;
+    failed.current = null;
+    setError(null);
+    setReady(false);
+    await startRead();
   }, []);
 
-  const remove = useCallback(async (id: string) => {
-    const before = latest.current;
-    if (!before.includes(id)) return;
-    commit(before.filter((x) => x !== id));
-    try {
-      await api.current.remove(id);
-    } catch (e) {
-      if (!latest.current.includes(id)) commit([...latest.current, id]);
-      throw e;
-    }
-  }, []);
+  /** 첫 읽기를 기다린다. 못 읽었으면 던진다(서버 상태를 모르고 쓰지 않는다) */
+  const guard = async () => {
+    if (!loaded.current && !failed.current) await readP.current;
+    if (failed.current) throw new Error(failed.current);
+  };
 
-  return { ids, ready, add, remove };
+  /** 화면을 먼저 바꾸고, 서버 저장은 앞 저장이 끝난 뒤 하나씩 한다 */
+  const run = async (id: string, on: boolean) => {
+    if (!(loaded.current && !failed.current)) await guard();
+    const has = latest.current.includes(id);
+    if (has === on) return;
+    commit(on ? [...latest.current, id] : latest.current.filter((x) => x !== id));
+    const counts = pendingById.current;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+    const job = queue.current.then(async () => {
+      if (on) await api.current.add(id);
+      else await api.current.remove(id);
+      confirmed.current = on
+        ? [...confirmed.current.filter((x) => x !== id), id]
+        : confirmed.current.filter((x) => x !== id);
+    });
+    queue.current = job.catch(() => {});
+    try {
+      await job;
+    } catch (e) {
+      // 같은 제품에 뒤따르는 저장이 없을 때만 서버 상태로 되돌린다
+      if (counts.get(id) === 1) {
+        const server = confirmed.current.includes(id);
+        const shown = latest.current.includes(id);
+        if (server !== shown) {
+          commit(server ? [...latest.current, id] : latest.current.filter((x) => x !== id));
+        }
+      }
+      throw e;
+    } finally {
+      const n = (counts.get(id) ?? 1) - 1;
+      if (n) counts.set(id, n);
+      else counts.delete(id);
+    }
+  };
+
+  const add = useCallback((id: string) => run(id, true), []);
+  const remove = useCallback((id: string) => run(id, false), []);
+
+  return { ids, ready, error, add, remove, reload };
 }

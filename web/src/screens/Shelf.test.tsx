@@ -21,8 +21,19 @@ describe("내 화장대 /shelf", () => {
     expect(container.querySelector(".rt")).toBeNull();
   });
 
+  it("화장대를 못 읽으면 빈 상태 대신 못 읽었다고 알린다", () => {
+    const { queryByText, getByText } = renderAt(
+      "/shelf",
+      "/shelf",
+      <Shelf />,
+      fakeData({ shelfError: "shelf_items 읽기 실패: down" }),
+    );
+    expect(queryByText("내 루틴 점검하기")).toBeNull();
+    getByText(/화장대를 불러오지 못했어요/);
+  });
+
   it("고른 고민에 되묻기 갈래가 나온다", () => {
-    const setRef = vi.fn();
+    const setRef = vi.fn(async () => {});
     const { getByText, getByRole } = renderAt(
       "/shelf",
       "/shelf",

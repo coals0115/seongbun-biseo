@@ -46,7 +46,7 @@ export default function Criteria() {
           <Sec label="피부 타입" />
           <div className="seg">
             {SKINS.map((t) => (
-              <button key={t} type="button" aria-pressed={skin === t} onClick={() => setSkin(skin === t ? null : t)}>{t}</button>
+              <button key={t} type="button" aria-pressed={skin === t} onClick={() => void setSkin(skin === t ? null : t).catch(() => setToast(SAVE_FAIL))}>{t}</button>
             ))}
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
 const { getSession, signInAnonymously } = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -9,7 +10,7 @@ vi.mock("./supabase", () => ({
   supabase: { auth: { getSession, signInAnonymously } },
 }));
 
-import { ensureSession } from "./session";
+import { ensureSession, useSession } from "./session";
 
 describe("ensureSession", () => {
   beforeEach(() => {
@@ -35,5 +36,29 @@ describe("ensureSession", () => {
     const s = await ensureSession();
     expect(signInAnonymously).not.toHaveBeenCalled();
     expect(s).toEqual({ userId: "u2", accessToken: "t2" });
+  });
+});
+
+describe("useSession", () => {
+  beforeEach(() => {
+    getSession.mockReset();
+    signInAnonymously.mockReset();
+  });
+
+  it("익명 로그인이 실패하면 error 를 보이고, retry 로 다시 로그인한다", async () => {
+    getSession.mockResolvedValue({ data: { session: null } });
+    signInAnonymously.mockResolvedValueOnce({ data: { session: null }, error: new Error("막힘") });
+    signInAnonymously.mockResolvedValueOnce({
+      data: { session: { user: { id: "u3" }, access_token: "t3" } },
+      error: null,
+    });
+    const { result } = renderHook(() => useSession());
+    await waitFor(() => expect(result.current.error).toBe("막힘"));
+    expect(result.current.session).toBeNull();
+    await act(async () => {
+      await result.current.retry();
+    });
+    expect(result.current.error).toBeNull();
+    expect(result.current.session).toEqual({ userId: "u3", accessToken: "t3" });
   });
 });

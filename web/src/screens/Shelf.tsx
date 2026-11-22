@@ -24,7 +24,7 @@ const CHECK = (
 
 export default function Shelf() {
   const navigate = useNavigate();
-  const { products, shelf: ids, shelfReady, concerns, refs, loading, removeFromShelf, addToShelf } = useAppData();
+  const { products, shelf: ids, shelfReady, shelfError, concerns, refs, loading, removeFromShelf, addToShelf } = useAppData();
   const byId = useProductMap();
   const [rt, setRt] = useState<"am" | "pm">("am");
   const [edit, setEdit] = useState(false);
@@ -48,6 +48,19 @@ export default function Shelf() {
     )
     : null;
   const toastEl = toast ? <Toast msg={toast.msg} undo={toast.undo} onDone={clearToast} /> : null;
+
+  if (shelfError) {
+    // 못 읽은 채로 빈 화장대 안내를 보이면 담아 둔 제품이 사라진 것처럼 보인다
+    return (
+      <>
+        <TopBar />
+        <main className="screen">
+          <h1 className="hello">내 화장대</h1>
+          <p className="note">화장대를 불러오지 못했어요. 위의 「다시 시도」를 눌러 주세요.</p>
+        </main>
+      </>
+    );
+  }
 
   if (!shelfReady || (ids.length && loading)) {
     return (

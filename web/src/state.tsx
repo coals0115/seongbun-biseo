@@ -5,6 +5,7 @@ import type { ConcernId, Product, RuleId } from "@core/mod.ts";
 import { useProducts } from "./data/products";
 import { useProfile } from "./data/profile";
 import { useShelf } from "./data/shelf";
+import { useSession } from "./lib/session";
 
 export interface AppData {
   products: Product[];
@@ -14,14 +15,24 @@ export interface AppData {
   setRule(id: RuleId, on: boolean): Promise<void>;
   concerns: ConcernId[];
   setConcerns(ids: ConcernId[]): Promise<void>;
-  /** 고민마다 되물은 갈래(REFKW 라벨). 아직 저장하지 않고 이번 방문 동안만 쓴다 */
+  /** 고민마다 되물은 갈래(REFKW 라벨). profiles.answers 에 저장한다 */
   refs: Partial<Record<ConcernId, string>>;
-  setRef(c: ConcernId, label: string | null): void;
-  /** 피부 타입. 아직 저장하지 않는다 */
+  setRef(c: ConcernId, label: string | null): Promise<void>;
+  /** 피부 타입. profiles.skin 에 저장한다 */
   skin: string | null;
-  setSkin(t: string | null): void;
+  setSkin(t: string | null): Promise<void>;
+  /** 내 기준 저장 줄이 비면 풀린다(서버가 최신 기준을 읽게 물어보기 전에 기다린다) */
+  flush(): Promise<void>;
   shelf: string[];
   shelfReady: boolean;
+  /** 화장대를 못 읽었으면 이유 */
+  shelfError: string | null;
+  /** 익명 로그인이 끝났나 */
+  sessionReady: boolean;
+  /** 로그인·내 기준·화장대·제품 중 못 읽은 것이 있으면 첫 이유. 배너 하나로 보여 준다 */
+  loadError: string | null;
+  /** 못 읽은 것을 모두 다시 읽는다 */
+  retry(): Promise<void>;
   addToShelf(id: string): Promise<void>;
   removeFromShelf(id: string): Promise<void>;
   recent: string[];
@@ -42,20 +53,21 @@ function readRecent(): string[] {
 }
 
 export function AppDataProvider({ children }: { children: ReactNode }) {
-  const { products, loading, error } = useProducts();
+  const session = useSession();
+  const { products, loading, error, reload: reloadProducts } = useProducts();
   const profile = useProfile();
   const shelf = useShelf();
   const [recent, setRecent] = useState<string[]>(readRecent);
-  const [refs, setRefs] = useState<Partial<Record<ConcernId, string>>>({});
-  const [skin, setSkin] = useState<string | null>(null);
-  const setRef = useCallback((c: ConcernId, label: string | null) => {
-    setRefs((r) => {
-      const next = { ...r };
-      if (label) next[c] = label;
-      else delete next[c];
-      return next;
-    });
-  }, []);
+  const loadError = session.error ?? profile.error ?? shelf.error ?? error;
+  const { retry: retrySession } = session;
+  const { reload: reloadProfile } = profile;
+  const { reload: reloadShelf } = shelf;
+  const retry = useCallback(async () => {
+    // 로그인부터 다시 하고, 못 읽은 것만 다시 읽는다(이미 읽은 것은 그대로 둔다)
+    await retrySession();
+    reloadProducts();
+    await Promise.all([reloadProfile(), reloadShelf()]);
+  }, [retrySession, reloadProducts, reloadProfile, reloadShelf]);
   const markRecent = useCallback((id: string) => {
     setRecent((r) => {
       const next = [id, ...r.filter((x) => x !== id)].slice(0, 10);
@@ -75,12 +87,17 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     setRule: profile.setRule,
     concerns: profile.concerns,
     setConcerns: profile.setConcerns,
-    refs,
-    setRef,
-    skin,
-    setSkin,
+    refs: profile.answers,
+    setRef: profile.setAnswer,
+    skin: profile.skin,
+    setSkin: profile.setSkin,
+    flush: profile.flush,
     shelf: shelf.ids,
     shelfReady: shelf.ready,
+    shelfError: shelf.error,
+    sessionReady: !!session.session,
+    loadError,
+    retry,
     addToShelf: shelf.add,
     removeFromShelf: shelf.remove,
     recent,
