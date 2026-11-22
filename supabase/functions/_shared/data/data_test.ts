@@ -51,3 +51,23 @@ Deno.test("ING 리날룰 설명의 출처는 고시 별표2", async () => {
   assertEquals(ING["리날룰"].source, "고시 별표2");
   assertEquals(ING["나이아신아마이드"].grade, 3);
 });
+Deno.test("향료 규칙은 고시 별표 2의 알레르기 유발성분 25종과 향료를 다 가진다", async () => {
+  const { FRAG_ALLERGENS } = await import("./rules.ts");
+  assertEquals(FRAG_ALLERGENS.length, 25);
+  for (const n of ["향료", ...FRAG_ALLERGENS]) assertEquals(RULES[0].hits.includes(n), true, n);
+  assertEquals(RULES[0].hits.includes("메틸2-옥티노에이트"), true);
+});
+Deno.test("향료 규칙은 판정표가 에센셜오일로 적은 이름을 가진다", () => {
+  for (const n of ["라벤더오일", "다마스크장미꽃오일", "베르가모트오일"]) assertEquals(RULES[0].hits.includes(n), true, n);
+});
+Deno.test("면포 규칙은 이소·아이소, 에틸·에칠 표기를 둘 다 찾는다", () => {
+  const come = RULES.find((r) => r.id === "come")!.hits;
+  for (const n of ["아이소프로필미리스테이트", "이소프로필미리스테이트", "에틸헥실팔미테이트", "에칠헥실팔미테이트", "아이소세틸스테아레이트", "라놀린"]) {
+    assertEquals(come.includes(n), true, n);
+  }
+});
+Deno.test("표기 변형은 이소↔아이소·에틸↔에칠·메틸↔메칠·띄어쓰기를 만든다", async () => {
+  const { spellingVariants } = await import("./rules.ts");
+  assertEquals(spellingVariants("아이소프로필미리스테이트").sort(), ["아이소프로필미리스테이트", "이소프로필미리스테이트"]);
+  assertEquals(spellingVariants("메틸 2-옥티노에이트").includes("메칠2-옥티노에이트"), true);
+});

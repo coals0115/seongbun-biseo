@@ -28,9 +28,9 @@ Deno.test("입력 순서를 뒤집어도 결과가 같다", () => {
     assertEquals(ids(rev, a, cat, form), ids(ps, a, cat, form));
   }
 });
-Deno.test("순수 비타민C 세럼 상위 셋", () => {
+Deno.test("순수 비타민C 세럼 통과 제품은 코스알엑스 둘뿐(닥터디퍼런트 CEQ는 살비아오일로 제외)", () => {
   const r = compareValue(Object.values(P), "vc", { cat: "세럼", form: "순수 비타민C", on: ALL, passOnly: true, inRangeOnly: false });
-  assertEquals(r.known.slice(0, 3).map(x => x.product.id), ["A000000235050", "A000000235051", "A000000159468"]);
+  assertEquals(r.known.map(x => x.product.id), ["A000000235050", "A000000235051"]);
 });
 Deno.test("다른 종류(토너)는 섞이지 않는다", () => {
   const r = compareValue(Object.values(P), "nia", { cat: "세럼", on: ALL, passOnly: false, inRangeOnly: false });

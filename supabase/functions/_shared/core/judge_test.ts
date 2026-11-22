@@ -6,11 +6,11 @@ import type { RuleId } from "../data/rules.ts";
 const P = loadProducts();
 const ALL = new Set<RuleId>(["frag", "come", "alc", "talc"]);
 Deno.test("착향제가 있으면 제외", () => {
-  const j = judge(P["A000000246297"], ALL); // 리날룰
+  const j = judge(P["A000000246297"], ALL); // 라벤더오일(에센셜오일)·리날룰
   assertEquals(j.level, "out");
-  assertEquals(j.found.map((f) => [f.rule.id, f.items]), [["frag", ["리날룰"]]]);
+  assertEquals(j.found.map((f) => [f.rule.id, f.items]), [["frag", ["라벤더오일", "리날룰"]]]);
 });
-Deno.test("변성알코올은 감점", () => assertEquals(judge(P["A000000263542"], ALL).level, "cut"));
+Deno.test("변성알코올은 감점", () => assertEquals(judge(P["A000000239660"], ALL).level, "cut"));
 Deno.test("걸린 성분이 없으면 통과", () => assertEquals(judge(P["A000000225217"], ALL).level, "pass"));
 Deno.test("규칙을 다 끄면 착향제 제품도 통과", () => assertEquals(judge(P["A000000246297"], new Set()).level, "pass"));
 Deno.test("스테로이드는 규칙을 다 꺼도 제외", () => {
