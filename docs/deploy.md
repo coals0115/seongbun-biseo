@@ -27,6 +27,7 @@ git -C /Users/chaemin/IdealProjects/seongbun-biseo log --oneline -1
 ```sh
 deno test /Users/chaemin/IdealProjects/seongbun-biseo/supabase/functions/_shared/
 deno test -A --config /Users/chaemin/IdealProjects/seongbun-biseo/supabase/functions/chat/deno.json /Users/chaemin/IdealProjects/seongbun-biseo/supabase/functions/chat/
+deno test -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/
 npm --prefix /Users/chaemin/IdealProjects/seongbun-biseo/web test -- --run --root /Users/chaemin/IdealProjects/seongbun-biseo/web
 npm --prefix /Users/chaemin/IdealProjects/seongbun-biseo/web run build
 ```
@@ -232,7 +233,7 @@ deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/ingest-products.
 deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/ingest-products.ts /Users/chaemin/IdealProjects/seongbun-biseo/scripts/eval/data/kr1_products.json --collected-at 2026-11-23T04:35:00+09:00
 ```
 
-확인: `products: 99 upserted`. 두 파일에 같은 제품이 1개 있어서 표 전체는 381행이다:
+확인: `products: 99 upserted`. 두 파일에 같은 제품이 1개 있어서 표 전체는 381행이다. 그 제품 `A000000230390`(에스쁘아 베어 글로우 립밤)은 8-1 파일에서 `cat` 이 `기타`, 이 파일에서 `립` 이다. 8-2 가 나중에 돌므로 클라우드 표에는 `립` 으로 남는다(KR1 판정표 분류와 같다). 순서를 바꾸면 `기타` 로 남는다:
 
 ```sh
 curl -s -o /dev/null -D - "$SUPABASE_URL/rest/v1/products?select=id" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Prefer: count=exact" -H "Range: 0-0" | grep -i content-range
@@ -264,7 +265,7 @@ curl -s -o /dev/null -D - "$SUPABASE_URL/rest/v1/documents?select=id&embedding=n
 
 ### 8-4. 약 데이터
 
-`scripts/ingest-drugs.ts`(계획 5 Task 4)가 합쳐져 있고 `DATA_GO_KR_KEY` 가 있을 때만 한다. 「키가 오면 확인할 것」을 본다.
+`DATA_GO_KR_KEY` 가 있을 때만 한다. 없으면 건너뛰고, 키가 오면 14단계 「DATA_GO_KR_KEY」 표를 위에서부터 한다(`--probe` 먼저 → 필드 이름 비교 → 실제 넣기).
 
 다 넣었으면 이 터미널 창을 닫는다(service role 키를 지운다).
 
@@ -438,10 +439,22 @@ Edge Function(chat) 오류는 Sentry 로 가지 않는다. 대시보드 **Edge F
 
 ### DATA_GO_KR_KEY (식약처 의약품 API)
 
-| # | 확인할 것 | 명령 | 기대 |
-|---|---|---|---|
-| 1 | 약 데이터 넣기 | 계획 5 Task 4 가 합쳐진 뒤, 8단계처럼 `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY` 를 넣은 창에서 `printf 'DATA_GO_KR_KEY: '; read -rs DATA_GO_KR_KEY; echo; export DATA_GO_KR_KEY` 후 `deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/ingest-drugs.ts` | 0건이 아닌 행 수. 0건이면 스크립트가 종료 코드 1 로 끝난다 |
-| 2 | 처치 화면의 약 | 화면 트러블 처치(`/care/...`)에서 연고·패치가 일반의약품·의약외품 표시와 함께 보이는가 | 보인다 |
+응답 필드 이름은 아직 확인하지 못했다. 공식 페이지(https://www.data.go.kr/data/15095677/openapi.do)에 요청 값만 있고 응답 필드 목록이 없어서, `scripts/lib/drugs.ts` 의 `FIELD` 는 과제 지시서가 준 이름이다. 그래서 실제 넣기 전에 반드시 `--probe` 로 필드 이름부터 본다.
+
+8단계처럼 `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY` 를 넣은 창에서 키를 넣는다:
+
+```sh
+printf 'DATA_GO_KR_KEY: '; read -rs DATA_GO_KR_KEY; echo; export DATA_GO_KR_KEY
+```
+
+| # | 확인할 것 | 명령 | 기대 | 다르면 |
+|---|---|---|---|---|
+| 1 | 필드 이름 보기(DB 에 안 쓴다) | `deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/ingest-drugs.ts --probe` | `필드: …` 한 줄 | `JSON 이 아닌 응답` 오류면 키가 아직 등록 전이거나(신청 뒤 1-2시간 걸릴 수 있다) Decoding 키가 아니다. 출력의 앞 200자를 본다(키는 `***` 로 가려져 있다) |
+| 2 | 필드 이름 비교 | 1번 출력에 `ITEM_SEQ`, `ITEM_NAME`, `ENTP_NAME`, `ETC_OTC_CODE`, `CHART`, `MAIN_ITEM_INGR`, `EE_DOC_DATA` 가 다 있는가(`scripts/lib/drugs.ts` 의 `FIELD`) | 다 있다 | 하나라도 없거나 이름이 다르면 **여기서 멈추고** 1번 출력 전체를 Claude 에게 넘긴다(`FIELD` 를 고친다). 3번은 그 뒤에 한다 |
+| 3 | 실제 넣기 | `deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/ingest-drugs.ts` | `drugs: N upserted (받은 품목 M건)`, N 은 0 이 아니다 | 0건이면 종료 코드 1 로 끝난다(필드 이름 문제일 가능성이 크다 → 2번). `경고: 쪽 한도 MAX_PAGES…` 가 나오면 뒤 품목이 잘렸다. 출력을 Claude 에게 넘긴다 |
+| 4 | 처치 화면의 약 | 화면 트러블 처치(`/care/...`)에서 연고·패치가 일반의약품 표시와 함께 보이는가 | 보인다 | — |
+
+키 없이 거르기 흐름만 보려면 `deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/ingest-drugs.ts --fixture` (가짜 응답으로 행 수만 출력하고 DB 에는 쓰지 않는다).
 
 ### Google OAuth 비밀값(로컬에서 구글 왕복을 시험할 때만)
 
