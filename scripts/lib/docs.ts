@@ -10,6 +10,8 @@ export interface SourceDoc {
 /** Task 1 `documents` 열 중 embedding 을 뺀 것. */
 export interface DocRow {
   id: string;
+  /** 조각 id 의 `#` 앞, 문서 단위 id */
+  doc_id: string;
   kind: "paper" | "law";
   title: string;
   url: string;
@@ -82,6 +84,7 @@ export function chunk(doc: SourceDoc, maxChars = 1200): DocRow[] {
   if (cur) contents.push(cur);
   return contents.map((content, i) => ({
     id: `${doc.id}#${i}`,
+    doc_id: doc.id,
     kind: doc.kind,
     title: doc.title,
     url: doc.url,
@@ -89,6 +92,26 @@ export function chunk(doc: SourceDoc, maxChars = 1200): DocRow[] {
     chunk: i,
     content,
   }));
+}
+
+/** 이미 있는 paper·law 조각 중 이번에 넣지 않은 id. service 조각은 건드리지 않는다. */
+export function staleIds(existing: { id: string; kind: string }[], ingested: Set<string>): string[] {
+  return existing.filter((r) => (r.kind === "paper" || r.kind === "law") && !ingested.has(r.id)).map((r) => r.id);
+}
+
+/**
+ * upsert 로 보낼 행. 벡터가 있으면 embedding 을 같이 보낸다.
+ * 벡터가 없으면(--no-embed) embedding 열을 빼서 기존 벡터를 지키되, 본문이 바뀐 행은 옛 벡터가 틀리므로 null 로 보낸다.
+ */
+export function withEmbedding(
+  row: DocRow,
+  vector: number[] | null,
+  existingContent: Map<string, string>,
+): DocRow & { embedding?: string | null } {
+  if (vector) return { ...row, embedding: JSON.stringify(vector) };
+  const old = existingContent.get(row.id);
+  if (old !== undefined && old !== row.content) return { ...row, embedding: null };
+  return row;
 }
 
 function parseCsv(text: string): string[][] {

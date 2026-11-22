@@ -1,4 +1,4 @@
-import { type Abstract, chunk, type DocRow, lawFrom, papersFrom } from "./lib/docs.ts";
+import { type Abstract, chunk, type DocRow, lawFrom, papersFrom, staleIds, withEmbedding } from "./lib/docs.ts";
 import { embedBatches, nvidiaEmbed } from "./lib/embed.ts";
 import { supabaseAdmin } from "./lib/env.ts";
 
@@ -24,17 +24,47 @@ if (apiKey && !noEmbed) {
 
 const db = supabaseAdmin();
 const BATCH = 100;
-for (let s = 0; s < rows.length; s += BATCH) {
-  const part = rows.slice(s, s + BATCH).map((r, i) =>
-    // --no-embed 이면 embedding 열을 보내지 않아 기존 벡터를 지우지 않는다
-    vectors ? { ...r, embedding: JSON.stringify(vectors[s + i]) } : r
-  );
-  const { error } = await db.from("documents").upsert(part, { onConflict: "id" });
+
+// 기존 paper·law 행(id·kind·본문). 본문이 바뀐 행의 옛 벡터를 지우고, 이번에 없는 행을 지우는 데 쓴다
+const existing: { id: string; kind: string; content: string }[] = [];
+for (let from = 0; ; from += 1000) {
+  const { data, error } = await db.from("documents").select("id, kind, content").in("kind", ["paper", "law"])
+    .order("id").range(from, from + 999);
   if (error) {
-    console.error(`upsert 실패 (행 ${s}부터): ${error.message}`);
+    console.error(`기존 행 조회 실패: ${error.message}`);
+    Deno.exit(1);
+  }
+  existing.push(...data);
+  if (data.length < 1000) break;
+}
+const existingContent = new Map(existing.map((r) => [r.id, r.content]));
+
+// 한 번의 bulk upsert 안에서 열 구성이 다르면 PostgREST 가 빠진 열을 null 로 채운다.
+// embedding 을 보내는 행과 안 보내는 행을 나눠서 보내야 본문이 같은 행의 벡터가 지워지지 않는다.
+const outgoing = rows.map((r, i) => withEmbedding(r, vectors ? vectors[i] : null, existingContent));
+const groups = [outgoing.filter((r) => "embedding" in r), outgoing.filter((r) => !("embedding" in r))];
+let reset = 0;
+for (const group of groups) {
+  for (let s = 0; s < group.length; s += BATCH) {
+    const { error } = await db.from("documents").upsert(group.slice(s, s + BATCH), { onConflict: "id" });
+    if (error) {
+      console.error(`upsert 실패: ${error.message}`);
+      Deno.exit(1);
+    }
+  }
+}
+if (!vectors) reset = groups[0].length;
+
+const stale = staleIds(existing, new Set(rows.map((r) => r.id)));
+for (let s = 0; s < stale.length; s += BATCH) {
+  const { error } = await db.from("documents").delete().in("id", stale.slice(s, s + BATCH));
+  if (error) {
+    console.error(`옛 행 삭제 실패: ${error.message}`);
     Deno.exit(1);
   }
 }
+console.log(`pruned ${stale.length}`);
+if (reset) console.log(`본문이 바뀐 ${reset} 조각은 embedding 을 비웠다(다시 임베딩 필요).`);
 console.log(`documents: ${rows.length} chunks (${papers.length} papers, ${laws.length} law, skipped ${skipped.length})`);
 if (skipped.length) console.log(`skipped PMIDs: ${skipped.join(", ")}`);
 if (!vectors) console.log("임베딩은 넣지 않았다(--no-embed). match_documents 는 embedding 이 있는 행만 찾는다.");
