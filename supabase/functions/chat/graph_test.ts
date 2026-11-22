@@ -8,7 +8,7 @@ import type { CareState, RuleId } from "../_shared/core/mod.ts";
 import { memoryStore } from "./lib/store.ts";
 import { fakeEmbedder } from "./lib/embed.ts";
 import { ScriptedChatModel } from "./lib/scripted_model.ts";
-import { buildGraph, SCRUB_FALLBACK } from "./graph.ts";
+import { buildGraph, dice, SCRUB_DICE, SCRUB_FALLBACK, scrubText } from "./graph.ts";
 import type { GraphDeps } from "./graph.ts";
 import type { Route } from "./router.ts";
 import type { ToolCtx } from "./tools.ts";
@@ -120,7 +120,7 @@ Deno.test("분류가 실패하면 근거 길로 가서 에이전트가 답한다
     model: [new AIMessage("PDRN 근거는 이래요")],
     checker: [json({ unsupported: [] })],
   });
-  assertEquals(r.custom[0], { type: "progress", data: { step: "classify", error: true } });
+  assertEquals(r.custom[0], { type: "progress", data: { step: "classify", error: true, layer: 0 } });
   assertEquals(r.model.calls, 1);
   assertEquals(r.last.content, "PDRN 근거는 이래요");
 });
@@ -231,7 +231,8 @@ Deno.test("두 번째 검사도 실패하면 LLM 없이 그 문장을 지운다"
     ],
     checker: [
       json({ unsupported: ["가짜제품이 1등이에요"] }),
-      json({ unsupported: ["가짜 가격은 1000원이에요."] }),
+      // 검사기가 문장 일부만 돌려줘도 그 문장을 통째로 지운다
+      json({ unsupported: ["가짜 가격은 1000원"] }),
     ],
   });
   assertEquals(r.model.calls, 2);
@@ -267,6 +268,54 @@ Deno.test("문장을 다 지워 빈 답이면 고정 안내로 바꾼다", async
   });
   assertEquals(r.last.content, SCRUB_FALLBACK);
   assertEquals(r.grounds.at(-1)!.data.text, SCRUB_FALLBACK);
+  assertEquals(r.grounds.at(-1)!.data.fallback, true);
+  assertEquals(r.grounds.at(-1)!.data.scrubbed, ["가짜제품이 2등이에요"]);
+});
+
+Deno.test("지울 문장을 못 찾으면 통과시키지 않고 고정 안내로 바꾼다", async () => {
+  const r = await run({
+    route: fixed("products"),
+    model: [new AIMessage("가짜제품이 1등이에요"), new AIMessage("이 세럼은 ml당 300원이에요.")],
+    checker: [
+      json({ unsupported: ["가짜제품이 1등이에요"] }),
+      json({ unsupported: ["전혀 상관없는 다른 말"] }),
+    ],
+  });
+  assertEquals(r.last.content, SCRUB_FALLBACK);
+  const g = r.grounds.at(-1)!.data;
+  assertEquals([g.pass, g.fallback, g.scrubbed, g.text], [true, true, [], SCRUB_FALLBACK]);
+});
+
+Deno.test("scrubText: 조각이면 그 문장을 통째로 지운다(「이에요」 같은 찌꺼기 없음)", () => {
+  const r = scrubText("PDRN 은 근거가 약해요. 가짜제품이 1등이에요. 다른 건 몰라요.", ["가짜제품이 1등"]);
+  assertEquals(r, {
+    text: "PDRN 은 근거가 약해요. 다른 건 몰라요.",
+    dropped: ["가짜제품이 1등이에요."],
+    fallback: false,
+  });
+});
+
+Deno.test("scrubText: 말을 조금 바꿔 돌려줘도 비슷하면 지운다", () => {
+  const r = scrubText("근거를 못 찾았어요.\n가짜 세럼은 ml당 1000원이라서 제일 싸요.", [
+    "가짜 세럼이 ml당 1000원이어서 가장 싸요",
+  ]);
+  assertEquals(r, {
+    text: "근거를 못 찾았어요.",
+    dropped: ["가짜 세럼은 ml당 1000원이라서 제일 싸요."],
+    fallback: false,
+  });
+  assert(dice("가짜 세럼은 ml당 1000원이라서 제일 싸요.", "가짜 세럼이 ml당 1000원이어서 가장 싸요") >= SCRUB_DICE);
+});
+
+Deno.test("scrubText: 맞는 문장이 없으면 고정 안내", () => {
+  const r = scrubText("이 세럼은 ml당 300원이에요.", ["전혀 상관없는 다른 말"]);
+  assertEquals(r, { text: SCRUB_FALLBACK, dropped: [], fallback: true });
+});
+
+Deno.test("scrubText: 짧은 조각은 포함 검사로 아무 문장이나 지우지 않는다", () => {
+  const r = scrubText("근거를 못 찾았어요. 가짜예요.", ["요", "가짜예요"]);
+  assertEquals(r.text, "근거를 못 찾았어요.");
+  assertEquals(r.dropped, ["가짜예요."]);
 });
 
 Deno.test("근거 검사는 앞 턴의 도구 결과도 본다", async () => {

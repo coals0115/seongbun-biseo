@@ -9,7 +9,8 @@
 //   - pass=true: draftId 글 파트를 그대로 확정한다.
 //   - pass=false: draftId 글 파트를 숨긴다. 뒤이어 다시 쓴 답이 새 id 의 글 파트로 흐르고, 그 답의 data-ground 는
 //     draftId=<새 id>, replaces=<숨긴 초안 id> 를 가진다. 화면은 새 id 의 글 파트를 보여 준다.
-//   - scrubbed 가 있으면(두 번째 검사도 실패해 문장을 지운 경우) draftId 글 파트의 글을 data.text 로 바꿔 보여 준다.
+//   - scrubbed 가 있으면(두 번째 검사도 실패해 문장 단위로 지운 경우) draftId 글 파트의 글을 data.text 로 바꿔 보여 준다.
+//     scrubbed 는 지운 문장 목록. 못 지웠거나 다 지워져 고정 안내로 바꾼 경우 fallback: true.
 //     지운 글은 같은 id 라 messages 스트림으로 다시 흐르지 않는다.
 // - 대화 기록(values 의 messages)에는 마지막 답 하나만 남는다(초안은 RemoveMessage 로 뺀다).
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
@@ -142,17 +143,66 @@ async function invokeWithId(
   return out;
 }
 
-/** 받쳐지지 않는 문장을 글에서 그대로 지운다. 다 지워지면 고정 안내 */
-export function scrubText(text: string, unsupported: string[]): string {
-  let out = text;
-  for (const u of unsupported) if (u.trim()) out = out.split(u).join("");
-  out = out
-    .split("\n")
-    .map((l) => l.replace(/[ \t]{2,}/g, " ").trim())
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  return out ? out : SCRUB_FALLBACK;
+/** 비교용: NFC, 공백 전부 제거 */
+const squash = (s: string) => s.normalize("NFC").replace(/\s+/g, "");
+
+/** 글자 두 개씩 묶은 조각(bigram)의 Dice 계수. 0-1 */
+export function dice(a: string, b: string): number {
+  const grams = (s: string) => {
+    const m = new Map<string, number>();
+    for (let i = 0; i < s.length - 1; i++) {
+      const g = s.slice(i, i + 2);
+      m.set(g, (m.get(g) ?? 0) + 1);
+    }
+    return m;
+  };
+  const [x, y] = [squash(a), squash(b)];
+  if (x.length < 2 || y.length < 2) return x === y && x.length > 0 ? 1 : 0;
+  const ga = grams(x);
+  const gb = grams(y);
+  let common = 0;
+  for (const [g, n] of ga) common += Math.min(n, gb.get(g) ?? 0);
+  return (2 * common) / (x.length - 1 + (y.length - 1));
+}
+
+/** 문장 경계: 마침표·물음표·느낌표·。 뒤 공백. 줄은 따로 나눈다 */
+const splitSentences = (line: string): string[] =>
+  line.split(/(?<=[.!?。])\s+/).map((s) => s.trim()).filter(Boolean);
+
+/** 짧은 조각(예: 「요」)이 아무 문장이나 지우지 않게, 포함 검사는 이 길이 이상만 */
+const MIN_CONTAINS = 4;
+export const SCRUB_DICE = 0.6;
+
+/**
+ * 받쳐지지 않는 문장을 문장 단위로 지운다. 문장이 unsupported 글을 포함하거나(공백 무시),
+ * 글자 bigram Dice 가 0.6 이상이면 그 문장을 통째로 뺀다.
+ * 하나도 못 지웠거나(검사기 글과 답이 안 맞음) 다 지워지면 고정 안내(fallback)
+ */
+export function scrubText(
+  text: string,
+  unsupported: string[],
+): { text: string; dropped: string[]; fallback: boolean } {
+  const us = unsupported.map(squash).filter(Boolean);
+  const bad = (sentence: string) => {
+    const s = squash(sentence);
+    return us.some((u) =>
+      (u.length >= MIN_CONTAINS && s.includes(u)) || dice(s, u) >= SCRUB_DICE
+    );
+  };
+  const dropped: string[] = [];
+  const lines = text.normalize("NFC").split(/\r?\n/).map((line) => {
+    const keep = splitSentences(line).filter((s) => {
+      if (bad(s)) {
+        dropped.push(s);
+        return false;
+      }
+      return true;
+    });
+    return keep.join(" ");
+  });
+  const out = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  if (!dropped.length || !out) return { text: SCRUB_FALLBACK, dropped, fallback: true };
+  return { text: out, dropped, fallback: false };
 }
 
 export function buildGraph(deps: GraphDeps) {
@@ -172,7 +222,7 @@ export function buildGraph(deps: GraphDeps) {
     } catch {
       // 임베딩·LLM 분류가 실패해도 안전 규칙은 다시 본다. 아니면 근거 길(에이전트)로
       const lastUser = [...msgs].reverse().find((m) => m.role === "user")?.text ?? "";
-      config.writer?.({ type: "progress", data: { step: "classify", error: true } });
+      config.writer?.({ type: "progress", data: { step: "classify", error: true, layer: 0 } });
       if (safetyRoute(lastUser)) return { route: "derm" as Route, state: undefined };
       return { route: "evidence" as Route, state: undefined };
     }
@@ -269,7 +319,7 @@ export function buildGraph(deps: GraphDeps) {
 
   function scrub(s: S, config: Cfg) {
     const answer = lastAI(s.messages)!;
-    const text = scrubText(textOf(answer), s.unsupported);
+    const { text, dropped, fallback } = scrubText(textOf(answer), s.unsupported);
     config.writer?.({
       type: "ground",
       id: `ground-${answer.id}`,
@@ -278,8 +328,9 @@ export function buildGraph(deps: GraphDeps) {
         ...(s.replaces ? { replaces: s.replaces } : {}),
         pass: true,
         unsupported: [],
-        scrubbed: s.unsupported,
+        scrubbed: dropped,
         text,
+        ...(fallback ? { fallback: true } : {}),
       },
     });
     // 같은 id 라 대화 기록에서 다시 쓴 답을 바꾼다
