@@ -35,6 +35,7 @@ create table public.drugs (
 
 create table public.documents (
   id text primary key,
+  doc_id text not null, -- 조각 id(`pmid-123#0`)의 `#` 앞, 문서 단위 id
   kind text not null check (kind in ('paper','law','service')),
   title text not null,
   url text not null,
@@ -111,22 +112,35 @@ create policy messages_own on public.messages for all to authenticated
   );
 
 -- 근거 검색 RPC: 벡터 검색만(키워드 검색을 섞지 않는다)
+-- kinds 로 거르면 HNSW 가 후보를 ef_search 개만 보고 끝나 k 개를 못 채울 수 있어 반복 탐색(iterative scan)을 켠다.
+-- relaxed_order 는 순서가 조금 어긋날 수 있어 바깥 쿼리에서 거리로 다시 정렬한다.
 create function public.match_documents(
   query_embedding extensions.halfvec(2048),
   k int,
   kinds text[] default null
 )
-returns table (id text, kind text, title text, url text, content text, similarity float)
+returns table (id text, doc_id text, kind text, title text, url text, content text, similarity float)
 language sql
 stable
 security invoker
 set search_path = public, extensions
+set hnsw.iterative_scan = relaxed_order
 as $$
-  select d.id, d.kind, d.title, d.url, d.content,
-         (1 - (d.embedding <=> query_embedding))::float as similarity
-  from public.documents d
-  where d.embedding is not null
-    and (kinds is null or d.kind = any(kinds))
-  order by d.embedding <=> query_embedding
-  limit k;
+  with hits as materialized (
+    select d.id, d.doc_id, d.kind, d.title, d.url, d.content,
+           d.embedding <=> query_embedding as distance
+    from public.documents d
+    where d.embedding is not null
+      and (kinds is null or d.kind = any(kinds))
+    order by d.embedding <=> query_embedding
+    limit k
+  )
+  select h.id, h.doc_id, h.kind, h.title, h.url, h.content, (1 - h.distance)::float as similarity
+  from hits h
+  order by h.distance;
 $$;
+
+-- 권한: 기본 권한에 기대지 않고 적는다. 행은 RLS 가 거른다
+grant select on public.products, public.drugs, public.documents to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.shelf_items, public.conversations, public.messages to authenticated;
+grant execute on function public.match_documents(extensions.halfvec, int, text[]) to anon, authenticated;
