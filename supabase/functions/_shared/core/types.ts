@@ -28,7 +28,7 @@ export interface Product {
   kind: string;
   fnAny: boolean;
   fn: string | null;
-  pa: Act | null;
+  pa: "vc" | "ret" | "nia" | null;
   pct: number | null;
   inci: string[];
   tags: string[];

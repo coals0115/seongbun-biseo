@@ -21,3 +21,10 @@ Deno.test("0.01% 미만 함량은 깨진 값으로 보고 함량 모름", () => 
   assertEquals(pctFor(p, ing), null);
   assertEquals(amountText(p, ing), "함량 모름");
 });
+Deno.test("제품명 성분(pa)과 다른 성분으로 넘어가면 그 함량을 붙이지 않는다", () => {
+  // 이름은 레티노이드 0.1%인데 전성분에 레티노이드 형태가 없으면, 나이아신아마이드에 0.1%를 붙이면 안 된다
+  const p = { ...P["A000000251856"], inci: ["정제수", "나이아신아마이드"] };
+  assertEquals(pctFor(p, "나이아신아마이드"), null);
+  assertEquals(amountText(p, "나이아신아마이드"), "함량 모름");
+  assertEquals(rangeOf(p, "나이아신아마이드"), null);
+});

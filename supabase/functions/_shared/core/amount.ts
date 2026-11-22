@@ -15,15 +15,17 @@ export function formOf(p: Product, a: FormAct): { ing: string; form: string } | 
 
 /** 주 성분: 제품명에 나온 성분(p.pa)을 먼저, 그 형태가 전성분에 없으면 전성분에서 찾는다 */
 export function primaryAct(p: Product): FormAct | null {
-  const pa = p.pa as FormAct | null;
-  if (pa && formOf(p, pa)) return pa;
+  if (p.pa && formOf(p, p.pa)) return p.pa;
   return FORM_ACTS.find((a) => formOf(p, a)) ?? null;
 }
 
-/** 표시 함량(pct)은 주 성분 함량이다. 0.01% 미만은 깨진 값으로 보고 null */
+/**
+ * 표시 함량(pct)은 제품명에 나온 성분(p.pa)의 함량이다. 주 성분이 다른 성분으로 넘어가면
+ * 그 함량이 아니므로 null. 0.01% 미만은 깨진 값으로 보고 null
+ */
 export function pctFor(p: Product, ing: string): number | null {
   const pa = primaryAct(p);
-  if (!pa || formOf(p, pa)!.ing !== ing) return null;
+  if (!pa || pa !== p.pa || formOf(p, pa)!.ing !== ing) return null;
   if (p.pct != null && p.pct < 0.01) return null;
   return p.pct;
 }
