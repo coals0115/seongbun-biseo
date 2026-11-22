@@ -1,0 +1,46 @@
+import data from "./prototype.json" with { type: "json" };
+
+export type ConcernId = "acne" | "dry" | "sens" | "tone" | "oil" | "red" | "pore" | "wrinkle";
+
+export interface Concern {
+  t: string;
+  kw: RegExp;
+  ings: string[];
+  q?: string;
+  ref?: string[];
+  sun?: boolean;
+}
+
+// 정규식은 JSON에 못 담아 키워드만 여기에 둔다. 나머지 필드는 prototype.json에서 온다
+const KW: Record<ConcernId, RegExp> = {
+  acne: /여드름|트러블|뾰루지|좁쌀|화농|고름|올라|블랙헤드|뭐가 나|자꾸 나/,
+  dry: /건조|당김|당기|당겨|각질|푸석/,
+  sens: /민감|따가|따끔|자극|가려|뒤집|예민|장벽/,
+  tone: /자국|색소|잡티|기미|톤|칙칙|미백|흔적|하얘/,
+  oil: /유분|개기름|번들|피지|기름/,
+  red: /붉은기|홍조|빨개|얼굴이 붉/,
+  pore: /모공/,
+  wrinkle: /주름|탄력|노화|처짐/,
+};
+
+const raw = data.CONCERN as Record<ConcernId, Omit<Concern, "kw">>;
+
+export const CONCERN = Object.fromEntries(
+  (Object.keys(KW) as ConcernId[]).map((id) => [id, { ...raw[id], kw: KW[id] }]),
+) as Record<ConcernId, Concern>;
+
+export const REFKW: Partial<Record<ConcernId, Record<string, RegExp>>> = {
+  acne: {
+    "턱·입가에 반복": /턱|입가|생리/,
+    "고름이 잡힘": /고름|화농|노랗/,
+    "좁쌀·블랙헤드": /좁쌀|블랙헤드/,
+    "빨갛게 올라옴": /빨갛|붉게/,
+  },
+  dry: { "겉은 번들, 속은 당김": /번들|기름/ },
+  sens: { "새 제품 쓸 때만": /새 제품|바꾸면|새로/ },
+  tone: {
+    "갈색 자국": /갈색/,
+    "붉은 자국": /붉은 자국|빨간 자국/,
+    "전체적으로 칙칙함": /칙칙|하얘|미백/,
+  },
+};

@@ -1,0 +1,4 @@
+{
+  "tasks": { "test": "deno test supabase/functions/_shared/" },
+  "compilerOptions": { "strict": true }
+}
