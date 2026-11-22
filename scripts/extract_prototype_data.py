@@ -3,7 +3,7 @@ import subprocess
 import sys
 
 html = open(sys.argv[1], encoding="utf-8").read()
-names = ["RULES", "SAFETY", "GOOD", "FORM", "GOSI", "RANGE", "ACT", "ACTN", "EV", "COMBO", "SOLO", "CONCERN", "AVOID", "ORD", "DAYS"]
+names = ["RULES", "SAFETY", "GOOD", "FORM", "GOSI", "RANGE", "ACT", "ACTN", "EV", "COMBO", "SOLO", "CONCERN", "AVOID", "ORD", "DAYS", "TOPIC", "ING", "CARE"]
 
 
 def literal(name):
@@ -35,8 +35,9 @@ def literal(name):
         j += 1
 
 
-js = "const o={};" + "".join(f"o.{n}=({literal(n)});" for n in names)
-js += "for(const k in o.CONCERN){delete o.CONCERN[k].kw;}console.log(JSON.stringify(o));"
+# TOPIC.*.prods 는 프로토타입 상수 이름(PDRN, NIA)을 가리킨다. 평가만 되게 빈 배열로 두고, 꺼낸 뒤 버린다
+js = "const PDRN=[],NIA=[];const o={};" + "".join(f"o.{n}=({literal(n)});" for n in names)
+js += "for(const k in o.CONCERN){delete o.CONCERN[k].kw;}for(const k in o.TOPIC){delete o.TOPIC[k].prods;}for(const k in o.CARE){delete o.CARE[k].prods;delete o.CARE[k].sk;}console.log(JSON.stringify(o));"
 out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
 open(sys.argv[2], "w", encoding="utf-8").write(out)
 print({k: len(v) for k, v in json.loads(out).items()})

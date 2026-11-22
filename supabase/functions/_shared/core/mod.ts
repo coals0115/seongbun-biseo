@@ -26,3 +26,8 @@ export type { Combo, Evidence } from "../data/combos.ts";
 export { ALIASES } from "../data/ingredients.ts";
 export { CLAIM_RULES, CLAIM_TEXT, SALES } from "../data/claims.ts";
 export type { ClaimId, ClaimResult, ClaimRule, ClaimVerdict } from "../data/claims.ts";
+export { TOPIC } from "../data/topics.ts";
+export type { Grade, Topic } from "../data/topics.ts";
+export { ING } from "../data/ings.ts";
+export { ASK_OPTIONS, CARE } from "../data/care.ts";
+export type { Care, CareState } from "../data/care.ts";

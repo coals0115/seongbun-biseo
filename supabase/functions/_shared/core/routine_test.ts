@@ -45,3 +45,11 @@ Deno.test("focusId가 있으면 그 제품이 끼는 조합만", () => {
   assertEquals(cs.some((c) => c.id === "ret-vc"), false);
   for (const c of cs) assertEquals(c.productIds.includes("AHA"), true);
 });
+
+Deno.test("같은 종류 둘은 입력 순서와 상관없이 id 순", () => {
+  const s1 = { ...ret, id: "S1", cat: "세럼", inci: ["정제수"] };
+  const s2 = { ...ret, id: "S2", cat: "세럼", inci: ["정제수"] };
+  const ids = (ps: typeof P[string][]) => routine(ps, "pm").map((r) => r.product.id);
+  assertEquals(ids([s2, s1]), ["S1", "S2"]);
+  assertEquals(ids([s1, s2]), ["S1", "S2"]);
+});

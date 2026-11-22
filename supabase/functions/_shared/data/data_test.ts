@@ -27,3 +27,27 @@ Deno.test("성분 별칭 값은 모두 표에 있는 전성분 표기다", async
   const missing = Object.entries(ALIASES).flatMap(([k, vs]) => vs.filter((v) => !known.has(v)).map((v) => `${k}→${v}`));
   assertEquals(missing, []);
 });
+
+Deno.test("TOPIC 은 PDRN·나이아신아마이드를 가지고 예시 제품 목록을 갖지 않는다", async () => {
+  const { TOPIC } = await import("./topics.ts");
+  assertEquals(TOPIC.pdrn.name, "PDRN");
+  assertEquals("prods" in TOPIC.nia, false);
+  assertEquals(TOPIC.nia.id, "nia");
+});
+Deno.test("CARE 상태마다 되묻기 선택지가 하나씩", async () => {
+  const { ASK_OPTIONS, CARE } = await import("./care.ts");
+  assertEquals(ASK_OPTIONS.map((o) => o.state), Object.keys(CARE));
+  assertEquals(ASK_OPTIONS.map((o) => o.label), Object.values(CARE).map((c) => c.t));
+  assertEquals("sk" in CARE.red, false);
+  assertEquals("prods" in CARE.red, false);
+});
+Deno.test("CARE 깊고 아픔 상태는 피부과 안내를 가진다", async () => {
+  const { CARE } = await import("./care.ts");
+  assertEquals(CARE.deep.t, "깊고 단단하고 아픔");
+  assertEquals(typeof CARE.deep.doctor, "string");
+});
+Deno.test("ING 리날룰 설명의 출처는 고시 별표2", async () => {
+  const { ING } = await import("./ings.ts");
+  assertEquals(ING["리날룰"].source, "고시 별표2");
+  assertEquals(ING["나이아신아마이드"].grade, 3);
+});

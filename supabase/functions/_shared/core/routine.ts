@@ -53,7 +53,9 @@ export function routine(
       const s = slotOf(p);
       return s === slot || s === "both";
     })
-    .sort((x, y) => (ORD[x.cat] ?? 9) - (ORD[y.cat] ?? 9))
+    .sort((x, y) =>
+      (ORD[x.cat] ?? 9) - (ORD[y.cat] ?? 9) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)
+    )
     .map((p) => {
       const a = actsOf(p);
       const d = slot === "pm" && w
