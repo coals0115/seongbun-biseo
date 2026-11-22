@@ -1,5 +1,5 @@
 // 화면 틀: 위 막대, 구역 제목, 검색 칸, 시트, 알림 (프로토타입 setTop·sec·searchBox·sheet·toast)
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 
@@ -71,6 +71,7 @@ export function SearchBox({ value, onQuery }: { value?: string; onQuery: (q: str
   );
 }
 
+const FOCUSABLE = 'a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])';
 const phoneEl = () => document.querySelector(".phone") ?? document.body;
 
 export function Sheet(
@@ -82,16 +83,37 @@ export function Sheet(
   },
 ) {
   const close = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    // 연 자리로 초점을 돌려준다
+    const opener = document.activeElement as HTMLElement | null;
     close.current?.focus();
+    return () => opener?.focus?.();
+  }, []);
+  useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
+  /** Tab 이 시트 밖으로 나가지 않게 처음과 끝을 잇는다 */
+  const trap = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab" || !box.current) return;
+    const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => !x.hasAttribute("disabled"));
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || !box.current.contains(at))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (at === last || !box.current.contains(at))) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
   return createPortal(
     <>
       <div className="shade" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-label={title}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} onKeyDown={trap}>
         <div className="grab" />
         <div className="sh">
           <b>{title}</b>

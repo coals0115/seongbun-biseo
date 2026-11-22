@@ -157,7 +157,9 @@ export default function Product() {
             </p>
             <div className="pprice">
               {won(p.price)}{" "}
-              {p.url ? <a className="olink" href={p.url} target="_blank" rel="noopener">올리브영에서 보기</a> : null}
+              {p.url.startsWith("https://")
+                ? <a className="olink" href={p.url} target="_blank" rel="noreferrer noopener">올리브영에서 보기</a>
+                : null}
             </div>
           </div>
         </div>

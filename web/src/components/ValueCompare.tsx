@@ -91,7 +91,7 @@ export function ValueCompare(
           <div style={{ marginTop: 18 }}>
             <Sec label={`함량 모름 ${r.unknown.length}`} />
             <p className="note" style={{ margin: "-4px 0 8px" }}>
-              함량 표시도, 고시 원료 기능성도 없어서 가성비를 계산하지 않아요. 한국 제품은 함량을 거의 안 적어요(올리브영 160개 중 17%).
+              함량 표시도, 고시 원료 기능성도 없어서 가성비를 계산하지 않아요. 이 {r.form} {cat} {r.known.length + r.hidden + r.unknown.length}개 중 {r.unknown.length}개가 그래요.
             </p>
             <ProductList products={r.unknown.map((x) => x.product)} why={whyUnknown} dim label="함량 모름" />
           </div>

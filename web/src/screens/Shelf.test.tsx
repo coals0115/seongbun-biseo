@@ -94,4 +94,11 @@ describe("내 화장대 /shelf", () => {
     rerenderWith(fakeData({ shelf: [frag.id], rules: new Set(["frag"]) }));
     expect(stamp()).toBe("제외");
   });
+
+  it("예시 표시 「(예시 기준)」「(예시 문구)」가 없다", () => {
+    const nia = TEST_PRODUCTS.filter((p) => p.inci.includes("나이아신아마이드")).slice(0, 2).map((p) => p.id);
+    const { container, getByRole } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelf: [RET, VC, ...nia] }));
+    fireEvent.click(getByRole("button", { name: "저녁", exact: true } as never));
+    expect(container.textContent).not.toMatch(/\(예시 (기준|문구)\)/);
+  });
 });

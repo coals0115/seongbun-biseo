@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RuleId } from "@core/mod.ts";
 import Product from "./Product";
-import { ALL_RULES, fakeData, renderAt } from "./testkit";
+import { ALL_RULES, fakeData, renderAt, TEST_PRODUCTS } from "./testkit";
 
 // 착향제(리날룰)만 든 제품
 const ID = "A000000246297";
@@ -42,5 +42,17 @@ describe("제품 화면", () => {
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.length).toBeLessThanOrEqual(3);
     expect(rows[0].querySelector(".nm")!.textContent).toMatch(/^더마팩토리/);
+  });
+
+  it("올리브영 링크는 https 주소일 때만, rel 은 noreferrer noopener", () => {
+    const base = TEST_PRODUCTS.find((p) => p.id === ID)!;
+    const withUrl = (url: string) => fakeData({ products: TEST_PRODUCTS.map((p) => (p.id === ID ? { ...base, url } : p)) });
+    const a = renderAt(`/product/${ID}`, "/product/:id", <Product />, withUrl("https://www.oliveyoung.co.kr/x"));
+    const link = a.getByRole("link", { name: "올리브영에서 보기" });
+    expect(link.getAttribute("rel")).toBe("noreferrer noopener");
+    a.rerenderWith(withUrl("javascript:alert(1)"));
+    expect(a.queryByRole("link", { name: "올리브영에서 보기" })).toBeNull();
+    a.rerenderWith(withUrl("http://www.oliveyoung.co.kr/x"));
+    expect(a.queryByRole("link", { name: "올리브영에서 보기" })).toBeNull();
   });
 });

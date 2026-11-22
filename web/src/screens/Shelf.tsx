@@ -211,7 +211,7 @@ export default function Shelf() {
                   ))}
                 </div>
                 <p className="note" style={{ marginTop: 8 }}>
-                  레티놀과 AHA는 다른 날 저녁에 나눠요. 처음 2주는 이틀에 한 번으로 시작해요(예시 기준).
+                  레티놀과 AHA는 다른 날 저녁에 나눠요. 처음 2주는 이틀에 한 번으로 시작해요.
                 </p>
               </>
             )
@@ -243,7 +243,7 @@ export default function Shelf() {
           ? (
             <div className="callout">
               <b>나이아신아마이드가 {nia.length}개 제품에 겹쳐요.</b>{" "}
-              {nia.map((p) => p.displayName).join(", ")}. 한 단계로 충분하면 하나는 빼도 돼요(예시 문구).
+              {nia.map((p) => p.displayName).join(", ")}. 한 단계로 충분하면 하나는 빼도 돼요.
             </div>
           )
           : null}

@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { AskSheet } from "./ask/AskSheet";
+// 물어보기(ai SDK 포함)는 열 때 읽는다
+const AskSheet = lazy(() => import("./ask/AskSheet").then((m) => ({ default: m.AskSheet })));
 import { contextOf } from "./ask/context";
 import { LoadBanner } from "./components/LoadBanner";
 import { AppDataProvider, useAppData } from "./state";
@@ -76,12 +77,14 @@ function Shell() {
       </nav>
       {ask
         ? (
-          <AskSheet
-            key={ask.key}
-            context={contextOf(pathname)}
-            initialText={ask.text}
-            onClose={() => setAsk(null)}
-          />
+          <Suspense fallback={null}>
+            <AskSheet
+              key={ask.key}
+              context={contextOf(pathname)}
+              initialText={ask.text}
+              onClose={() => setAsk(null)}
+            />
+          </Suspense>
         )
         : null}
     </div>
