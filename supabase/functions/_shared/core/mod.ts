@@ -8,6 +8,7 @@ export type { Judgement } from "./judge.ts";
 export { compareValue } from "./value.ts";
 export type { ValueOpts, ValueRow } from "./value.ts";
 export { normalizeIngredient } from "./normalize.ts";
+export { formIndex, productsWith } from "./lookup.ts";
 export { actsOf, routine, slotOf, weekPlan, whyOf } from "./routine.ts";
 export type { Slot } from "./routine.ts";
 export { combosFor } from "./combos.ts";
