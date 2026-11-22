@@ -1,0 +1,24 @@
+begin;
+select plan(12);
+select has_table('public','products','products 표');
+select has_table('public','documents','documents 표');
+select col_type_is('public','documents','embedding','halfvec(2048)','embedding 은 halfvec(2048)');
+select has_function('public','match_documents', array['halfvec','integer','text[]'], '근거 검색 RPC');
+select is((select count(*)::int from pg_indexes where tablename='documents' and indexdef ilike '%hnsw%halfvec_cosine_ops%'), 1, 'HNSW 인덱스');
+-- 두 사용자
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000000a','a@t'),('00000000-0000-0000-0000-00000000000b','b@t');
+insert into products(id,name,display_name,brand,price,cat,kind,fn_any,inci,inci_pct,tags,url,collected_at) values ('T1','n','n','b',1000,'세럼','k',false,'{}','{}','{}','u',now());
+insert into shelf_items(user_id,product_id) values ('00000000-0000-0000-0000-00000000000b','T1');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}';
+select is((select count(*)::int from products), 1, '로그인 사용자는 제품을 읽는다');
+select is((select count(*)::int from shelf_items), 0, 'A 는 B 의 화장대를 못 본다');
+select throws_ok($$insert into shelf_items(user_id,product_id) values ('00000000-0000-0000-0000-00000000000b','T1')$$, '42501', null, 'A 는 B 이름으로 못 담는다');
+select lives_ok($$insert into shelf_items(user_id,product_id) values ('00000000-0000-0000-0000-00000000000a','T1')$$, 'A 는 자기 화장대에 담는다');
+select throws_ok($$insert into products(id,name,display_name,brand,price,cat,kind,fn_any,inci,inci_pct,tags,url,collected_at) values ('T2','n','n','b',1,'세럼','k',false,'{}','{}','{}','u',now())$$, '42501', null, '로그인 사용자는 제품을 못 쓴다');
+reset role;
+set local role anon;
+select is((select count(*)::int from products), 1, 'anon 은 제품을 읽는다');
+select throws_ok($$insert into profiles(user_id) values ('00000000-0000-0000-0000-00000000000a')$$, '42501', null, 'anon 은 profiles 에 못 쓴다');
+select * from finish();
+rollback;
