@@ -47,9 +47,14 @@ interface Body {
   context?: { productId?: unknown; topic?: unknown };
 }
 
-const ROLES = new Set(["user", "assistant", "system"]);
+// system 글은 요청에서 받지 않는다(시스템 프롬프트를 덮어쓰지 못하게)
+const ROLES = new Set(["user", "assistant"]);
 
-/** 요청 본문 모양만 본다. messages 는 비어 있지 않은 배열이고 각 항목은 role·parts 배열을 가진다 */
+/** 요청 한도. 넘으면 413 */
+export const MAX_MESSAGES = 40;
+export const MAX_BODY_BYTES = 200 * 1024;
+
+/** 요청 본문 모양만 본다. messages 는 비어 있지 않은 배열이고 각 항목은 role(user·assistant)·parts 배열을 가진다 */
 function parseBody(raw: unknown): Body | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const { messages, context } = raw as Record<string, unknown>;
@@ -63,6 +68,38 @@ function parseBody(raw: unknown): Body | null {
     ? context as Body["context"]
     : undefined;
   return { messages: messages as UIMessage[], context: ctx };
+}
+
+interface AnyPart {
+  type?: unknown;
+  text?: unknown;
+  data?: { data?: { text?: unknown; scrubbed?: unknown } };
+}
+
+/**
+ * 대화 기록을 믿지 않는다(화면이 보낸 기록은 고칠 수 있다). 모델·근거 검사에 가는 기록을 글만 남긴다:
+ * - user: text 파트만
+ * - assistant: 글 파트 하나로 다시 만든다. 지운 결과(data-ground 의 scrubbed·text)가 있으면 그 글, 없으면 마지막
+ *   text 파트(숨긴 초안·머리말은 앞쪽 파트라 빠진다). 도구·reasoning·파일·data 파트는 버린다
+ * 그래서 기록 속 가짜 도구 결과가 ToolMessage 가 되어 근거 검사의 증거로 들어가지 못한다
+ */
+export function sanitizeHistory(messages: UIMessage[]): UIMessage[] {
+  const out: UIMessage[] = [];
+  for (const m of messages) {
+    const parts = (m.parts ?? []) as AnyPart[];
+    const texts = parts.filter((p) => p?.type === "text" && typeof p.text === "string").map((p) => p.text as string);
+    if (m.role === "user") {
+      if (texts.length) out.push({ id: m.id, role: "user", parts: texts.map((text) => ({ type: "text", text })) });
+      continue;
+    }
+    if (m.role !== "assistant") continue;
+    const scrubbed = [...parts].reverse().find((p) =>
+      p?.type === "data-ground" && typeof p.data?.data?.text === "string" && p.data.data.scrubbed !== undefined
+    );
+    const text = scrubbed ? scrubbed.data!.data!.text as string : texts.at(-1);
+    if (text?.trim()) out.push({ id: m.id, role: "assistant", parts: [{ type: "text", text }] });
+  }
+  return out;
 }
 
 /**
@@ -137,6 +174,36 @@ export async function* guarded(open: () => Promise<AsyncIterable<unknown>>): Asy
   }
 }
 
+/** 본문을 최대 limit 바이트까지 읽는다. Content-Length 가 크거나 읽다가 넘으면 null */
+async function readLimited(req: Request, limit: number): Promise<string | null> {
+  const declared = Number(req.headers.get("content-length") ?? "0");
+  if (declared > limit) {
+    await req.body?.cancel();
+    return null;
+  }
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
+
 function routeFor(llm: Llm | null): GraphDeps["route"] {
   // 분류는 user 글만 본다(대화 기록의 assistant·tool 글은 믿지 않는다)
   const users = (msgs: { role: string; text: string }[]) => msgs.filter((m) => m.role === "user");
@@ -161,17 +228,22 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
     const who = await deps.auth(req);
     if (who instanceof Response) return who;
 
+    const text = await readLimited(req, MAX_BODY_BYTES);
+    if (text === null) return errorResponse(413, "요청이 너무 커요");
     let raw: unknown;
     try {
-      raw = await req.json();
+      raw = JSON.parse(text);
     } catch {
       return errorResponse(400, "요청 본문이 JSON 이 아니에요");
     }
     const body = parseBody(raw);
     if (!body) return errorResponse(400, "messages 배열이 필요해요");
+    if (body.messages.length > MAX_MESSAGES) return errorResponse(413, "대화가 너무 길어요. 새 대화로 물어봐 주세요");
+    const history = sanitizeHistory(body.messages);
+    if (!history.some((m) => m.role === "user")) return errorResponse(400, "user 글이 필요해요");
     let messages: BaseMessage[];
     try {
-      messages = await toBaseMessages(body.messages);
+      messages = await toBaseMessages(history);
     } catch {
       return errorResponse(400, "messages 모양이 맞지 않아요");
     }

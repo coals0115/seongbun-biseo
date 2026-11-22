@@ -12,6 +12,10 @@
 //   - scrubbed 가 있으면(두 번째 검사도 실패해 문장 단위로 지운 경우) draftId 글 파트의 글을 data.text 로 바꿔 보여 준다.
 //     scrubbed 는 지운 문장 목록. 못 지웠거나 다 지워져 고정 안내로 바꾼 경우 fallback: true.
 //     지운 글은 같은 id 라 messages 스트림으로 다시 흐르지 않는다.
+//   - preamble=true(pass=false): 에이전트가 도구 호출과 같이 낸 머리말 글. 근거 검사를 안 거치므로 화면은 숨긴다.
+//     replaces 는 없고, 뒤따르는 답이 새 id 로 따로 흐른다.
+// - 다음 요청에 화면이 대화 기록을 보내면 함수(handler.ts sanitizeHistory)가 assistant 메시지를 글 파트 하나로 줄인다:
+//   scrubbed·text 가 있는 data-ground 가 있으면 그 글, 없으면 마지막 text 파트. 도구·reasoning·data 파트는 버린다.
 // - 대화 기록(values 의 messages)에는 마지막 답 하나만 남는다(초안은 RemoveMessage 로 뺀다).
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import {
@@ -262,6 +266,14 @@ export function buildGraph(deps: GraphDeps) {
     // 빈 답이고 도구 호출도 없으면 한 번 더 부른다
     if (!textOf(out).trim() && !out.tool_calls?.length) {
       out = await invokeWithId(bound, prompt, config);
+    }
+    // 도구 호출과 같이 낸 글(「찾아볼게요」 같은 머리말)은 근거 검사를 안 거친다. 화면에서 숨기게 알린다
+    if (out.tool_calls?.length && textOf(out).trim()) {
+      config.writer?.({
+        type: "ground",
+        id: `ground-${out.id}`,
+        data: { draftId: out.id, pass: false, unsupported: [], preamble: true },
+      });
     }
     return { messages: [out] };
   }

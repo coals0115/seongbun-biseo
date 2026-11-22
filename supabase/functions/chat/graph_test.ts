@@ -419,3 +419,31 @@ Deno.test("wrapData: 블록 여닫는 글은 띄어 쓰거나 대문자·전각�
   assert(!/[＜＞]/.test(inner), inner);
   assertEquals(out.match(/<\s*\/?\s*data/gi)!.length, 2);
 });
+
+Deno.test("도구 호출과 같이 낸 머리말 글은 preamble 근거 결과(pass=false)로 숨긴다", async () => {
+  const r = await run({
+    route: fixed("products"),
+    model: [
+      new AIMessage({
+        content: "찾아볼게요",
+        tool_calls: [{
+          id: "call-1",
+          name: "findProducts",
+          args: { ingredient: "나이아신아마이드", category: "세럼" },
+          type: "tool_call",
+        }],
+      }),
+      new AIMessage("더마팩토리가 ml당 190원으로 가장 싸요"),
+    ],
+    checker: [json({ unsupported: [] })],
+  });
+  const preId = idOfText(r.aiById, "찾아볼게요");
+  assert(preId, JSON.stringify([...r.aiById]));
+  const pre = r.grounds.find((g) => g.data.draftId === preId)!;
+  assert(pre, JSON.stringify(r.grounds));
+  assertEquals(pre.id, `ground-${preId}`);
+  assertEquals(pre.data, { draftId: preId, pass: false, unsupported: [], preamble: true });
+  // 답의 근거 결과는 따로 온다
+  const ansId = idOfText(r.aiById, "더마팩토리가 ml당 190원으로 가장 싸요");
+  assert(r.grounds.some((g) => g.data.draftId === ansId && g.data.pass === true));
+});

@@ -20,6 +20,10 @@ function llmFromEnv(): Llm | null {
   const chat = (temperature: number) =>
     new ChatOpenAI({ model: CHAT_MODEL, apiKey, temperature, configuration: { baseURL: BASE_URL } });
   const model = chat(0.3);
+  // checker 는 근거 검사(graph.ts)와 3층 분류(makeLlmRoute)에서 withStructuredOutput 으로 쓴다.
+  // @langchain/openai 는 gpt 가 아닌 모델에 기본으로 method "jsonSchema"(response_format json_schema)를 고른다.
+  // NVIDIA NIM 에서 아직 확인하지 못했다. 키가 생겨 구조화 출력이 깨지면 withStructuredOutput(schema,
+  // { method: "functionCalling" }) 다음 "jsonMode" 순서로 바꿔 본다
   const checker = chat(0);
   return { model, checker, embed: nvidiaEmbedder(apiKey), llmRoute: makeLlmRoute(checker) };
 }
