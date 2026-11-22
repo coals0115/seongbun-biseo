@@ -76,18 +76,18 @@ Deno.test({
 });
 
 Deno.test({
-  name: "products({ cat }) 개수가 메모리 저장소와 같고, 행이 Product 로 바뀐다",
+  name: "테스트 데이터 제품은 products({ cat })·전체 모두 메모리 저장소와 같고, 행이 Product 로 바뀐다",
   ...opts,
   fn: async () => {
     const c = await anonUser();
     const db = supabaseStore(c);
-    const mem = memoryStore(Object.values(loadProducts()));
-    const [dbSerum, memSerum] = [
-      await db.products({ cat: "세럼" }),
-      await mem.products({ cat: "세럼" }),
-    ];
-    assertEquals(dbSerum.length, memSerum.length);
-    assertEquals((await db.products()).length, (await mem.products()).length);
+    const fixture = loadProducts();
+    const mem = memoryStore(Object.values(fixture));
+    // 로컬 DB 에는 평가(KR1)용 립·쿠션 제품도 들어 있어서 전체 개수가 아니라 테스트 데이터 id 만 비교한다
+    const ids = (ps: { id: string }[]) => ps.map((p) => p.id).filter((id) => id in fixture).sort();
+    assertEquals(ids(await db.products({ cat: "세럼" })), ids(await mem.products({ cat: "세럼" })));
+    assertEquals(ids(await db.products()), ids(await mem.products()));
+    assertEquals(ids(await mem.products()).length, Object.keys(fixture).length);
     const [p] = await db.productsByIds(["A000000225217"]);
     const [q] = await mem.productsByIds(["A000000225217"]);
     assertEquals(p, q);
