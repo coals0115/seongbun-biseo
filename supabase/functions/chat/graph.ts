@@ -1,9 +1,23 @@
-// 성분 비서 그래프: 분류 → 되묻기 / 처치 / 피부과 안내 / 에이전트 ⇄ 도구 → 근거 검사 → (다시 쓰기 최대 1번)
+// 성분 비서 그래프: 분류 → 되묻기 / 처치 / 피부과 안내 / 에이전트 ⇄ 도구 → 근거 검사
+//   → (받쳐지지 않는 문장 있음) 다시 쓰기 1번 → 근거 검사 → (그래도 있음) 문장 지우기(LLM 없음)
+//
+// 화면 약속(UI contract). 답 글은 토큰 단위로 바로 흐른다(수업 요구). 그래서 근거 검사 결과는 뒤따라온다.
+// - 에이전트 답 글 파트(text 파트, id = AI 메시지 id)는 같은 id 를 draftId 로 가진 data-ground 가 올 때까지
+//   「근거 확인 중」으로 보인다.
+// - data-ground: 파트 id 는 `ground-<draftId>`. @ai-sdk/langchain 이 writer 객체 전체를 파트 data 에 넣으므로
+//   화면은 `part.data.data` 에서 { draftId, pass, unsupported, replaces?, scrubbed?, text? } 를 읽는다.
+//   - pass=true: draftId 글 파트를 그대로 확정한다.
+//   - pass=false: draftId 글 파트를 숨긴다. 뒤이어 다시 쓴 답이 새 id 의 글 파트로 흐르고, 그 답의 data-ground 는
+//     draftId=<새 id>, replaces=<숨긴 초안 id> 를 가진다. 화면은 새 id 의 글 파트를 보여 준다.
+//   - scrubbed 가 있으면(두 번째 검사도 실패해 문장을 지운 경우) draftId 글 파트의 글을 data.text 로 바꿔 보여 준다.
+//     지운 글은 같은 id 라 messages 스트림으로 다시 흐르지 않는다.
+// - 대화 기록(values 의 messages)에는 마지막 답 하나만 남는다(초안은 RemoveMessage 로 뺀다).
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import {
   AIMessage,
   AIMessageChunk,
   HumanMessage,
+  RemoveMessage,
   SystemMessage,
   ToolMessage,
 } from "@langchain/core/messages";
@@ -14,6 +28,7 @@ import { ToolNode } from "@langchain/langgraph/prebuilt";
 import { z } from "zod";
 import { ASK_OPTIONS } from "../_shared/core/mod.ts";
 import type { CareState } from "../_shared/core/mod.ts";
+import { safetyRoute } from "./router.ts";
 import type { Route } from "./router.ts";
 import { careFor, makeTools } from "./tools.ts";
 import type { ToolCtx } from "./tools.ts";
@@ -28,6 +43,7 @@ import {
 } from "./prompts.ts";
 
 export const RECURSION_LIMIT = 12;
+export const SCRUB_FALLBACK = "근거를 찾지 못했어요. 질문을 조금 바꿔 다시 물어봐 주세요.";
 
 export interface GraphDeps {
   model: BaseChatModel;
@@ -46,6 +62,8 @@ export const GraphState = Annotation.Root({
   toolResults: Annotation<string[]>({ reducer: (a, b) => a.concat(b), default: () => [] }),
   /** 마지막 근거 검사가 찾은, 받쳐지지 않는 문장 */
   unsupported: Annotation<string[]>({ reducer: (_a, b) => b, default: () => [] }),
+  /** 다시 쓰기가 바꾼 초안의 id */
+  replaces: Annotation<string | undefined>(),
 });
 type S = typeof GraphState.State;
 type Cfg = LangGraphRunnableConfig;
@@ -97,6 +115,46 @@ function forModel(messages: BaseMessage[]): BaseMessage[] {
 const lastAI = (messages: BaseMessage[]): BaseMessage | undefined =>
   [...messages].reverse().find((m) => m.getType() === "ai");
 
+/** 근거 검사·다시 쓰기에 넘길 도구 결과: 이번 턴 toolResults + 대화 기록의 모든 ToolMessage(앞 턴 포함) */
+function evidenceOf(s: S): string {
+  const all = new Set<string>([
+    ...s.messages.filter((m) => m.getType() === "tool").map(textOf),
+    ...s.toolResults,
+  ]);
+  return wrapData("도구 결과", [...all].join("\n\n") || "(없음)");
+}
+
+/**
+ * 모델을 부르고 답에 id 를 보장한다. LangGraph messages 스트림은 id 없는 청크에 `run-<runId>` 를 붙이므로
+ * runId 를 정해 넘기면 화면 글 파트 id 와 상태의 메시지 id 가 같아진다
+ */
+async function invokeWithId(
+  // deno-lint-ignore no-explicit-any
+  runnable: { invoke: (input: BaseMessage[], config: any) => Promise<any> },
+  input: BaseMessage[],
+  config: Cfg,
+): Promise<AIMessage> {
+  const runId = crypto.randomUUID();
+  const out = await runnable.invoke(input, { ...config, runId }) as AIMessage;
+  if (!out.id) {
+    return new AIMessage({ content: out.content, tool_calls: out.tool_calls, id: `run-${runId}` });
+  }
+  return out;
+}
+
+/** 받쳐지지 않는 문장을 글에서 그대로 지운다. 다 지워지면 고정 안내 */
+export function scrubText(text: string, unsupported: string[]): string {
+  let out = text;
+  for (const u of unsupported) if (u.trim()) out = out.split(u).join("");
+  out = out
+    .split("\n")
+    .map((l) => l.replace(/[ \t]{2,}/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return out ? out : SCRUB_FALLBACK;
+}
+
 export function buildGraph(deps: GraphDeps) {
   const { model, checker } = deps;
   // 도구 정의(이름·설명·스키마)는 요청마다 같다. 실행은 tools 노드에서 writer 를 묶어 새로 만든다
@@ -107,9 +165,17 @@ export function buildGraph(deps: GraphDeps) {
 
   async function classify(s: S, config: Cfg) {
     const msgs = s.messages.map((m) => ({ role: roleOf(m), text: textOf(m) }));
-    const r = await deps.route(msgs);
-    config.writer?.({ type: "progress", data: { step: "classify", route: r.route, layer: r.layer } });
-    return { route: r.route, state: r.state };
+    try {
+      const r = await deps.route(msgs);
+      config.writer?.({ type: "progress", data: { step: "classify", route: r.route, layer: r.layer } });
+      return { route: r.route, state: r.state };
+    } catch {
+      // 임베딩·LLM 분류가 실패해도 안전 규칙은 다시 본다. 아니면 근거 길(에이전트)로
+      const lastUser = [...msgs].reverse().find((m) => m.role === "user")?.text ?? "";
+      config.writer?.({ type: "progress", data: { step: "classify", error: true } });
+      if (safetyRoute(lastUser)) return { route: "derm" as Route, state: undefined };
+      return { route: "evidence" as Route, state: undefined };
+    }
   }
 
   function derm() {
@@ -142,10 +208,10 @@ export function buildGraph(deps: GraphDeps) {
       );
     }
     prompt.push(...forModel(s.messages));
-    let out = await bound.invoke(prompt, config) as AIMessage;
+    let out = await invokeWithId(bound, prompt, config);
     // 빈 답이고 도구 호출도 없으면 한 번 더 부른다
     if (!textOf(out).trim() && !out.tool_calls?.length) {
-      out = await bound.invoke(prompt, config) as AIMessage;
+      out = await invokeWithId(bound, prompt, config);
     }
     return { messages: [out] };
   }
@@ -158,41 +224,66 @@ export function buildGraph(deps: GraphDeps) {
   }
 
   async function ground(s: S, config: Cfg) {
-    const draft = textOf(lastAI(s.messages)!);
+    const draft = lastAI(s.messages)!;
     const input = [
       new SystemMessage(GROUND_PROMPT),
-      new HumanMessage(
-        `답:\n${wrapData("답", draft)}\n\n도구 결과:\n${wrapData("도구 결과", s.toolResults.join("\n\n") || "(없음)")}`,
-      ),
+      new HumanMessage(`답:\n${wrapData("답", textOf(draft))}\n\n도구 결과:\n${evidenceOf(s)}`),
     ];
     const r = await groundModel.invoke(input, config) as { unsupported?: string[] };
     const unsupported = Array.isArray(r?.unsupported) ? r.unsupported.map(String) : [];
+    // 다시 쓴 답도 실패하면 scrub 노드가 지운 결과를 보낸다. 여기서는 보내지 않는다
+    if (unsupported.length && s.rewrites >= 1) return { unsupported };
     config.writer?.({
       type: "ground",
-      id: `ground-${s.messages.length}-${s.rewrites}`,
-      data: { unsupported },
+      id: `ground-${draft.id}`,
+      data: {
+        draftId: draft.id,
+        ...(s.replaces ? { replaces: s.replaces } : {}),
+        pass: unsupported.length === 0,
+        unsupported,
+      },
     });
     return { unsupported };
   }
 
   async function rewrite(s: S, config: Cfg) {
-    const draftMsg = lastAI(s.messages)!;
+    const draft = lastAI(s.messages)!;
     const input = [
       new SystemMessage(REWRITE_PROMPT),
       new HumanMessage(
         [
-          `초안:\n${textOf(draftMsg)}`,
-          `받쳐지지 않는 문장:\n${s.unsupported.map((u) => `- ${u}`).join("\n")}`,
-          `도구 결과:\n${wrapData("도구 결과", s.toolResults.join("\n\n") || "(없음)")}`,
+          `초안:\n${wrapData("초안", textOf(draft))}`,
+          `받쳐지지 않는 문장:\n${wrapData("받쳐지지 않는 문장", s.unsupported.map((u) => `- ${u}`).join("\n"))}`,
+          `도구 결과:\n${evidenceOf(s)}`,
         ].join("\n\n"),
       ),
     ];
-    const out = await model.invoke(input, config);
-    // 초안과 같은 id 로 돌려줘서 대화 기록에서 초안을 바꾼다
+    // 도구 없는 모델. 답은 새 id 로 흐르고, 대화 기록에서 초안을 뺀다
+    const out = await invokeWithId(model, input, config);
     return {
-      messages: [new AIMessage({ content: textOf(out), id: draftMsg.id })],
+      messages: [new RemoveMessage({ id: draft.id! }), new AIMessage({ content: textOf(out), id: out.id })],
       rewrites: s.rewrites + 1,
+      replaces: draft.id,
     };
+  }
+
+  function scrub(s: S, config: Cfg) {
+    const answer = lastAI(s.messages)!;
+    const text = scrubText(textOf(answer), s.unsupported);
+    config.writer?.({
+      type: "ground",
+      id: `ground-${answer.id}`,
+      data: {
+        draftId: answer.id,
+        ...(s.replaces ? { replaces: s.replaces } : {}),
+        pass: true,
+        unsupported: [],
+        scrubbed: s.unsupported,
+        text,
+      },
+    });
+    // 같은 id 라 대화 기록에서 다시 쓴 답을 바꾼다
+    return { messages: [new AIMessageChunk({ content: text, id: answer.id })], unsupported: [] };
   }
 
   const afterClassify = (s: S) => {
@@ -204,7 +295,7 @@ export function buildGraph(deps: GraphDeps) {
     const last = s.messages.at(-1) as AIMessage;
     return last?.tool_calls?.length ? "tools" : "ground";
   };
-  const afterGround = (s: S) => (s.unsupported.length && s.rewrites < 1 ? "rewrite" : END);
+  const afterGround = (s: S) => (!s.unsupported.length ? END : s.rewrites < 1 ? "rewrite" : "scrub");
 
   return new StateGraph(GraphState)
     .addNode("classify", classify)
@@ -215,6 +306,7 @@ export function buildGraph(deps: GraphDeps) {
     .addNode("tools", tools)
     .addNode("ground", ground)
     .addNode("rewrite", rewrite)
+    .addNode("scrub", scrub)
     .addEdge(START, "classify")
     .addConditionalEdges("classify", afterClassify, ["derm", "ask", "care", "agent"])
     .addEdge("derm", END)
@@ -222,8 +314,9 @@ export function buildGraph(deps: GraphDeps) {
     .addEdge("care", "agent")
     .addConditionalEdges("agent", afterAgent, ["tools", "ground"])
     .addEdge("tools", "agent")
-    .addConditionalEdges("ground", afterGround, ["rewrite", END])
+    .addConditionalEdges("ground", afterGround, ["rewrite", "scrub", END])
     .addEdge("rewrite", "ground")
+    .addEdge("scrub", END)
     .compile()
     .withConfig({ recursionLimit: RECURSION_LIMIT });
 }
