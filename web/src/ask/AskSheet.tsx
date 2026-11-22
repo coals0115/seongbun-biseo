@@ -8,7 +8,7 @@ import { Sheet } from "../components/layout";
 import { conversationStore, type ConversationSaver } from "../data/conversations";
 import { ensureSession } from "../lib/session";
 import { supabase } from "../lib/supabase";
-import { useProductMap } from "../state";
+import { useAppData, useProductMap } from "../state";
 import { dataOf, sealOf, visibleText } from "./ground";
 import { HowFound, type Progress } from "./HowFound";
 import { AskPart, CarePart, TextBubble, ToolPart, type AskData, type CareData } from "./parts";
@@ -77,6 +77,7 @@ export interface AskSheetProps {
 
 export function AskSheet({ context, initialText, onClose, transport, saver }: AskSheetProps) {
   const map = useProductMap();
+  const { flush } = useAppData();
   const t = useMemo(() => transport ?? defaultTransport(), [transport]);
   // 「새 대화」를 누르면 저장소도 새로 만든다(대화 행이 새로 생긴다)
   const [chatNo, setChatNo] = useState(0);
@@ -115,8 +116,9 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
     if (!v) return;
     turn.current += 1;
     progress.current.set(turn.current, []);
-    void sendMessage({ text: v }, { body: { context: ctxRef.current } });
-  }, [sendMessage]);
+    // 서버는 profiles 에서 내 기준을 읽는다. 방금 바꾼 기준이 저장된 뒤에 보낸다(저장 실패여도 보낸다)
+    void flush().catch(() => {}).then(() => sendMessage({ text: v }, { body: { context: ctxRef.current } }));
+  }, [sendMessage, flush]);
 
   const retry = async () => {
     if (!error) return;
@@ -124,6 +126,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
       await supabase.auth.refreshSession().catch(() => {});
     }
     progress.current.set(turn.current, []);
+    await flush().catch(() => {});
     void regenerate({ body: { context: ctxRef.current } });
   };
 

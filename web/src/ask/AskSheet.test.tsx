@@ -3,7 +3,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { APICallError, type ChatTransport, type UIMessage, type UIMessageChunk } from "ai";
 import { AppDataContext } from "../state";
-import { fakeData } from "../screens/testkit";
+import { judge } from "@core/mod.ts";
+import type { AppData } from "../state";
+import { fakeData, TEST_PRODUCTS } from "../screens/testkit";
 import { AskSheet, SessionError } from "./AskSheet";
 import { UNCONFIRMED_TEXT } from "./ground";
 import { TOOL_BROKEN, ToolBoundary } from "./parts";
@@ -61,9 +63,9 @@ const askReply: UIMessageChunk[] = [
   { type: "finish" },
 ];
 
-function renderSheet(t: ChatTransport<UIMessage>, save = vi.fn(async () => {})) {
+function renderSheet(t: ChatTransport<UIMessage>, save = vi.fn(async () => {}), data: AppData = fakeData()) {
   render(
-    <AppDataContext.Provider value={fakeData()}>
+    <AppDataContext.Provider value={data}>
       <MemoryRouter>
         <div className="phone">
           <AskSheet context={{ topic: "nia" }} onClose={() => {}} transport={t} saver={{ save }} />
@@ -232,5 +234,33 @@ describe("AskSheet", () => {
     ask("세럼");
     expect(await screen.findByText(/20%\*/)).toBeInTheDocument();
     expect(screen.getByText("* 이 함량 연구 없음")).toBeInTheDocument();
+  });
+
+  it("보내기는 내 기준 저장 줄이 빌 때까지 기다린다(서버가 최신 기준을 읽게)", async () => {
+    let release!: () => void;
+    const flush = vi.fn(() => new Promise<void>((r) => (release = r)));
+    const { t, calls } = fakeTransport([askReply]);
+    renderSheet(t, undefined, fakeData({ flush }));
+    ask("턱에 뭐 났어");
+    await waitFor(() => expect(flush).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 10));
+    expect(calls).toHaveLength(0);
+    release();
+    await waitFor(() => expect(calls).toHaveLength(1));
+  });
+
+  it("도구 결과 제품이 화면 데이터에 있으면 지금 내 기준으로 다시 판정한다", async () => {
+    const frag = new Set(["frag"] as const);
+    const p = TEST_PRODUCTS.find((x) => judge(x, frag).level === "out")!;
+    const row = {
+      id: p.id, name: p.displayName, brand: p.brand, price: p.price, ml: null, perMl: null, amount: null,
+      outOfRange: false, level: "pass", found: [], url: "",
+    };
+    const { t } = fakeTransport([toolReply("findCategory", JSON.stringify({ cat: p.cat, pass: [row], cut: [], out: [] }))]);
+    renderSheet(t, undefined, fakeData({ rules: new Set(frag) }));
+    ask("세럼");
+    const card = await screen.findByRole("button", { name: new RegExp(p.displayName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) });
+    expect(card.textContent).toContain("제외");
+    expect(card.textContent).toContain("향료·착향제");
   });
 });

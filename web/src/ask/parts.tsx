@@ -2,7 +2,7 @@
 // (LLM 글 속 제품 이름은 카드로 만들지 않는다)
 import { Component, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { RULES, SAFETY, type Combo } from "@core/mod.ts";
+import { judge, RULES, SAFETY, type Combo } from "@core/mod.ts";
 import { useAppData, useProductMap } from "../state";
 import { Art } from "../components/Art";
 import { ComboCard } from "../components/ComboCard";
@@ -144,18 +144,22 @@ const rowsOf = (x: unknown): ToolRow[] => arr(x).map(rowOf).filter((r): r is Too
 
 function ToolRowCard({ r, onOpen }: { r: ToolRow; onOpen: () => void }) {
   const navigate = useNavigate();
-  const { markRecent } = useAppData();
+  const { markRecent, rules } = useAppData();
   const p = useProductMap().get(r.id);
+  // 화면이 가진 제품이면 지금 켠 내 기준으로 다시 판정한다(답을 받은 뒤 기준을 바꿨을 수 있다)
+  const j = p ? judge(p, rules) : null;
+  const level: Level = j ? j.level : r.level;
+  const found = j ? j.found.map((f) => f.rule.label) : r.found.map((f) => RULE_LABEL.get(f) ?? f);
   // 근거 범위 밖 함량은 순위를 내리지 않고 * 만 붙인다
   const why = [
-    ...r.found.map((f) => RULE_LABEL.get(f) ?? f),
+    ...found,
     r.amount ? r.amount + (r.outOfRange ? "*" : "") : null,
     r.perMl != null ? perMlText(r.perMl) : null,
   ].filter(Boolean).join(" · ") || "걸리는 성분 없음";
   return (
     <button
       type="button"
-      className={"row" + (r.level === "out" ? " dim" : "")}
+      className={"row" + (level === "out" ? " dim" : "")}
       onClick={() => {
         markRecent(r.id);
         onOpen();
@@ -166,7 +170,7 @@ function ToolRowCard({ r, onOpen }: { r: ToolRow; onOpen: () => void }) {
       <span className="tx">
         <span className="nm">{r.name}</span>
         <span className="meta">
-          <Stamp level={r.level} />
+          <Stamp level={level} />
           <span>{why}</span>
         </span>
       </span>
