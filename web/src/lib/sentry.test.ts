@@ -6,7 +6,7 @@ const { init, reactErrorHandler } = vi.hoisted(() => ({
 }));
 vi.mock("@sentry/react", () => ({ init, reactErrorHandler }));
 
-const { initSentry, rootErrorOptions, sendTestEvent } = await import("./sentry");
+const { initSentry, rootErrorOptions, scrubEvent, scrubUrl, sendTestEvent, startSentry } = await import("./sentry");
 
 beforeEach(() => {
   init.mockClear();
@@ -57,5 +57,56 @@ describe("sendTestEvent", () => {
     expect(captureMessage).not.toHaveBeenCalled();
     expect(sendTestEvent(sentry, "?sentry-test=1")).toBe(true);
     expect(captureMessage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("startSentry", () => {
+  it("Sentry 를 켜다 실패해도(조각 내려받기 실패 등) 던지지 않고 null 이라 앱이 시작한다", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const failing = vi.fn(async () => {
+      throw new TypeError("Failed to fetch dynamically imported module");
+    });
+    expect(await startSentry({ VITE_SENTRY_DSN: "https://public@o0.ingest.sentry.io/0" }, failing)).toBeNull();
+    expect(failing).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("init 이 되면 그 모듈을 돌려준다", async () => {
+    const sentry = await startSentry({ VITE_SENTRY_DSN: "https://public@o0.ingest.sentry.io/0", MODE: "production" });
+    expect(sentry).not.toBeNull();
+  });
+});
+
+describe("scrubUrl·scrubEvent", () => {
+  it("주소의 hash·query 에 든 access_token·refresh_token·code 를 가린다", () => {
+    const u = "https://app.test/shelf?code=abc123&x=1#access_token=eyJ.a.b&expires_in=3600&refresh_token=r1&type=bearer";
+    const out = scrubUrl(u);
+    expect(out).not.toMatch(/abc123|eyJ\.a\.b|r1&/);
+    expect(out).toContain("x=1");
+    expect(out).toContain("expires_in=3600");
+    expect(out).toContain("access_token=[Filtered]");
+    expect(scrubUrl("/criteria?code=zz")).toBe("/criteria?code=[Filtered]");
+    expect(scrubUrl("https://app.test/")).toBe("https://app.test/");
+  });
+
+  it("init 의 beforeSend·beforeBreadcrumb 가 event.request.url 과 breadcrumb 주소를 가린다", async () => {
+    await initSentry({ VITE_SENTRY_DSN: "https://public@o0.ingest.sentry.io/0", MODE: "production" });
+    const opts = init.mock.calls[0][0] as {
+      beforeSend: (e: unknown) => unknown;
+      beforeBreadcrumb: (b: unknown) => unknown;
+    };
+    const ev = opts.beforeSend({
+      request: { url: "https://app.test/#access_token=SECRET", query_string: "code=SECRET2" },
+      breadcrumbs: [{ category: "navigation", data: { from: "/?code=S3", to: "/shelf#refresh_token=S4" } }],
+    }) as { request: { url: string; query_string: string }; breadcrumbs: { data: { from: string; to: string } }[] };
+    expect(JSON.stringify(ev)).not.toMatch(/SECRET|S3|S4/);
+    const bc = opts.beforeBreadcrumb({
+      category: "fetch",
+      message: "GET https://x.supabase.co/auth/v1/callback?code=S5",
+      data: { url: "https://x.supabase.co/auth/v1/callback?code=S5" },
+    });
+    expect(JSON.stringify(bc)).not.toMatch(/S5/);
+    expect(scrubEvent({})).toEqual({});
   });
 });

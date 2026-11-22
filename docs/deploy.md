@@ -398,7 +398,8 @@ https://console.cloud.google.com 에서 프로젝트를 하나 만든다(이름 
 
 - 보낸다: 화면에서 잡히지 않은 오류, React 가 잡은 오류(createRoot 오류 훅 세 개), 배포 환경변수 누락 오류
 - 안 보낸다: 사용자 정보·쿠키·요청 본문(물어보기 질문). `dataCollection: { userInfo: false, cookies: false, httpBodies: [] }`
-- DSN 이 없으면 SDK 를 내려받지도 않는다(동적 import)
+- 안 보낸다: 주소에 남은 로그인 토큰. 구글 연결 뒤 주소의 `#access_token=…`·`refresh_token`·`?code=…` 는 `beforeSend`·`beforeBreadcrumb` 가 `[Filtered]` 로 바꾼다(`web/src/lib/sentry.ts` `scrubUrl`)
+- DSN 이 없으면 SDK 를 내려받지도 않는다(동적 import). Sentry 조각을 못 받아도 앱은 그대로 시작한다(`startSentry`)
 
 Edge Function(chat) 오류는 Sentry 로 가지 않는다. 대시보드 **Edge Functions > chat > Logs** 에 한 줄 JSON 으로 남는다(`supabase/functions/chat/lib/log.ts`). 찾을 이름: `graph_error`(그래프 오류·반복 한도), `classify_error`(분류 실패 → 낱말 분류로 넘어감), `user_rules_error`(사용자 기준 읽기 실패 → 503), `tool_error`(도구 실패, `tool` 칸에 도구 이름). Sentry Deno SDK 를 안 넣은 까닭: DSN·키 없이 동작을 확인할 수 없어서.
 

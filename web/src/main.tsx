@@ -3,12 +3,13 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import "./app.css";
 import { supabaseConfig } from "./lib/config";
-import { initSentry, rootErrorOptions, sendTestEvent } from "./lib/sentry";
+import { rootErrorOptions, sendTestEvent, startSentry } from "./lib/sentry";
 
 const root = document.getElementById("root")!;
 
-// VITE_SENTRY_DSN 이 있을 때만 켠다. 설정 확인보다 먼저 켜서 환경변수 누락 오류도 Sentry 에 남긴다
-const sentry = await initSentry(import.meta.env);
+// VITE_SENTRY_DSN 이 있을 때만 켠다. 설정 확인보다 먼저 켜서 환경변수 누락 오류도 Sentry 에 남긴다.
+// 켜다 실패하면(SDK 조각을 못 받는 등) null 이고 앱은 그대로 시작한다
+const sentry = await startSentry(import.meta.env);
 sendTestEvent(sentry, location.search);
 
 try {
