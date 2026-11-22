@@ -10,6 +10,10 @@
 //    `providerMetadata: { seongbun: { id, kind } }` 를 달고 ai SDK 가 이것을 TextUIPart.providerMetadata 로 남긴다.
 //    - id: 글 파트 id(= AI 메시지 id). data-ground 의 draftId 와 맞춘다.
 //    - kind "fixed": 고정 글(피부과 안내·되묻기 안내·빈 답 안내·오류 안내·키 없음 문장). 근거 검사 없이 바로 보여 준다.
+//      키 없음 문장 말고는 id 가 `fixed-…` 다. 빈 답 안내처럼 data-ground(fixed=true)가 글 파트(text-start)보다
+//      먼저 올 수 있으니, 화면은 아직 없는 draftId 의 data-ground 도 보관해 두고 글 파트가 오면 맞춘다.
+//    - 정해진 노드(agent·rewrite 의 답, derm·ask·fallback·scrub·오류 안내) 밖의 글(분류 모델 출력 등)은 함수가
+//      스트림에서 뺀다. 화면에 오는 text 파트에는 늘 providerMetadata.seongbun 이 있다.
 //    - kind "draft": 모델이 쓴 답 글. 같은 id 를 draftId 로 가진 data-ground 가 올 때까지 「근거 확인 중」으로 보인다.
 //      data-ground 가 끝까지 안 오면(스트림이 끊김) 확정하지 않는다.
 // 2. data-ground: 파트 id `ground-<draftId>`, part.data.data =
@@ -279,7 +283,7 @@ export function buildGraph(deps: GraphDeps) {
   }
 
   function derm() {
-    return { messages: [new AIMessageChunk(DERM_TEXT)] };
+    return { messages: [new AIMessageChunk({ content: DERM_TEXT, id: `fixed-${crypto.randomUUID()}` })] };
   }
 
   function ask(s: S, config: Cfg) {
@@ -288,7 +292,7 @@ export function buildGraph(deps: GraphDeps) {
       id: `ask-${s.messages.length}`,
       data: { question: ASK_QUESTION, options: ASK_OPTIONS.map((o) => o.label) },
     });
-    return { messages: [new AIMessageChunk(ASK_TEXT)] };
+    return { messages: [new AIMessageChunk({ content: ASK_TEXT, id: `fixed-${crypto.randomUUID()}` })] };
   }
 
   function care(s: S, config: Cfg) {
@@ -322,7 +326,7 @@ export function buildGraph(deps: GraphDeps) {
       }
     }
     // 도구 호출과 같이 낸 글(「찾아볼게요」 같은 머리말)은 근거 검사를 안 거친다. 화면에서 숨기게 알린다
-    if (out.tool_calls?.length && textOf(out).trim()) {
+    if (out.tool_calls?.length && textOf(out)) {
       config.writer?.({
         type: "ground",
         id: `ground-${out.id}`,

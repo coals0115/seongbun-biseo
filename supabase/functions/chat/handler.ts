@@ -164,34 +164,44 @@ export function dropReasoning<T extends { type: string }>(): TransformStream<T, 
 
 /** 답 글을 흘리는 노드. 이 노드의 글은 data-ground 가 와야 확정된다(graph.ts 화면 약속) */
 const DRAFT_NODES = new Set(["agent", "rewrite"]);
+/** 고정 글을 흘리는 노드(피부과 안내·되묻기 안내·빈 답 안내·지운 글·오류 안내). 이 밖의 노드 글은 화면에 안 보낸다 */
+const FIXED_NODES = new Set(["derm", "ask", "fallback", "scrub", "error"]);
 
 export type TextKind = "draft" | "fixed";
 
 /**
- * 글 파트의 종류. agent·rewrite 노드가 모델로 낸 글은 draft, 나머지(피부과 안내·되묻기·빈 답 안내·오류 안내)와
- * 키 없음 고정 문장은 fixed. 빈 답 안내는 fallback 노드가 `fixed-` id 로 낸다
+ * 글 파트의 종류. agent·rewrite 노드가 모델로 낸 글은 draft(키 없음 고정 문장·`fixed-` id 는 fixed),
+ * FIXED_NODES 의 글은 fixed. 그 밖의 노드(분류 등)나 모르는 id 의 글은 null: 화면에 보내지 않는다
  */
-export function textKind(node: string | undefined, id: string, noKey: boolean): TextKind {
-  if (noKey || id.startsWith("fixed-")) return "fixed";
-  return DRAFT_NODES.has(node ?? "") ? "draft" : "fixed";
+export function textKind(node: string | undefined, id: string, noKey: boolean): TextKind | null {
+  if (FIXED_NODES.has(node ?? "")) return "fixed";
+  if (DRAFT_NODES.has(node ?? "")) return noKey || id.startsWith("fixed-") ? "fixed" : "draft";
+  return null;
 }
 
 /**
  * text-start 에 providerMetadata.seongbun = { id, kind } 를 단다. ai SDK 는 이 값을 TextUIPart.providerMetadata 로
  * 남기므로(TextUIPart 에는 id 가 없다) 화면이 글 파트와 data-ground 의 draftId 를 맞출 수 있다.
+ * 종류가 null 인 글(정해진 노드가 아님)은 text-start·delta·end 를 모두 버린다.
  * nodes 는 guarded 가 messages 스트림에서 모은 「메시지 id → 노드」
  */
 export function markTexts(nodes: ReadonlyMap<string, string>, noKey: boolean): TransformStream<UIMessageChunk, UIMessageChunk> {
+  const dropped = new Set<string>();
   return new TransformStream<UIMessageChunk, UIMessageChunk>({
     transform(chunk, controller) {
       if (chunk.type === "text-start") {
         const kind = textKind(nodes.get(chunk.id), chunk.id, noKey);
+        if (!kind) {
+          dropped.add(chunk.id);
+          return;
+        }
         controller.enqueue({
           ...chunk,
           providerMetadata: { ...chunk.providerMetadata, seongbun: { id: chunk.id, kind } },
         });
         return;
       }
+      if ((chunk.type === "text-delta" || chunk.type === "text-end") && dropped.has(chunk.id)) return;
       controller.enqueue(chunk);
     },
   });
@@ -237,9 +247,9 @@ export async function* guarded(
       }];
     }
     yield ["custom", { type: "progress", data: { step: "error", kind } }];
-    yield ["messages", [new AIMessageChunk({ content: ERROR_TEXT, id: `error-${crypto.randomUUID()}` }), {
-      langgraph_node: "error",
-    }]];
+    const errorId = `fixed-error-${crypto.randomUUID()}`;
+    nodes.set(errorId, "error");
+    yield ["messages", [new AIMessageChunk({ content: ERROR_TEXT, id: errorId }), { langgraph_node: "error" }]];
   }
 }
 

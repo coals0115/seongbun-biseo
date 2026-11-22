@@ -10,7 +10,7 @@ import { memoryStore } from "./lib/store.ts";
 import type { Store } from "./lib/store.ts";
 import { fakeEmbedder } from "./lib/embed.ts";
 import { ScriptedChatModel } from "./lib/scripted_model.ts";
-import { dropReasoning, ERROR_TEXT, makeHandler, NO_KEY_TEXT, sanitizeHistory } from "./handler.ts";
+import { dropReasoning, ERROR_TEXT, makeHandler, markTexts, NO_KEY_TEXT, sanitizeHistory } from "./handler.ts";
 import type { HandlerDeps } from "./handler.ts";
 import { DERM_TEXT } from "./prompts.ts";
 
@@ -477,4 +477,26 @@ Deno.test("화면 왕복: ai SDK 가 만든 메시지에 providerMetadata 가 �
   ]);
   const hist = sanitizeHistory([ui("나이아신아마이드 세럼 싼 거", "1") as UIMessage, { ...msg, id: "2" }]);
   assertEquals(hist.at(-1), { id: "2", role: "assistant", parts: [{ type: "text", text: "근거를 못 찾았어요" }] });
+});
+
+Deno.test("markTexts: 정해진 노드가 아닌 글(분류 노드 등)은 text-start·delta·end 를 버린다", async () => {
+  const nodes = new Map([["c", "classify"], ["a", "agent"], ["fixed-d", "derm"], ["e", "error"]]);
+  const src = ReadableStream.from([
+    { type: "text-start", id: "c" },
+    { type: "text-delta", id: "c", delta: '{"route":"evidence"}' },
+    { type: "text-end", id: "c" },
+    { type: "text-start", id: "a" },
+    { type: "text-start", id: "fixed-d" },
+    { type: "text-start", id: "e" },
+    { type: "text-start", id: "unknown" },
+    { type: "text-delta", id: "unknown", delta: "x" },
+  ]);
+  const out: Ev[] = [];
+  // deno-lint-ignore no-explicit-any
+  for await (const c of src.pipeThrough(markTexts(nodes, false) as any) as any) out.push(c);
+  assertEquals(out.map((c) => [c.type, c.id, metaOf(c)?.kind]), [
+    ["text-start", "a", "draft"],
+    ["text-start", "fixed-d", "fixed"],
+    ["text-start", "e", "fixed"],
+  ]);
 });

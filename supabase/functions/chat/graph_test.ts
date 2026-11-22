@@ -11,6 +11,7 @@ import { ScriptedChatModel } from "./lib/scripted_model.ts";
 import { buildGraph, dice, SCRUB_DICE, SCRUB_FALLBACK, scrubText } from "./graph.ts";
 import type { GraphDeps } from "./graph.ts";
 import type { Route } from "./router.ts";
+import { makeLlmRoute } from "./router.ts";
 import type { ToolCtx } from "./tools.ts";
 import { DERM_TEXT, wrapData } from "./prompts.ts";
 
@@ -530,4 +531,48 @@ Deno.test("도구 호출과 같이 낸 머리말 글은 preamble 근거 결과(p
   // 답의 근거 결과는 따로 온다
   const ansId = idOfText(r.aiById, "더마팩토리가 ml당 190원으로 가장 싸요");
   assert(r.grounds.some((g) => g.data.draftId === ansId && g.data.pass === true));
+});
+
+Deno.test("3층 분류 모델 출력은 messages 스트림에 안 나온다(nostream)", async () => {
+  const llmRoute = makeLlmRoute(new ScriptedChatModel([new AIMessage('{"route":"evidence"}')]));
+  const model = new ScriptedChatModel([new AIMessage("PDRN 근거는 이래요")]);
+  const checker = new ScriptedChatModel([json({ unsupported: [] })]);
+  const graph = buildGraph({
+    model,
+    checker,
+    ctx: ctx(),
+    route: async (msgs) => ({ route: (await llmRoute(msgs.at(-1)!.text)) ?? "product", layer: 3 }),
+  });
+  const nodes: string[] = [];
+  const stream = await graph.stream({ messages: [new HumanMessage("PDRN 효과?")] }, { streamMode: ["messages"] });
+  for await (const [, chunk] of stream as AsyncIterable<[string, unknown]>) {
+    nodes.push((chunk as [unknown, { langgraph_node?: string }])[1]?.langgraph_node ?? "");
+  }
+  assert(!nodes.includes("classify"), JSON.stringify(nodes));
+  assert(nodes.includes("agent"));
+});
+
+Deno.test("고정 글(피부과 안내·되묻기 안내)은 fixed- id", async () => {
+  for (const route of ["derm", "trouble"] as const) {
+    const r = await run({ route: fixed(route) });
+    assert(r.last.id?.startsWith("fixed-"), `${route}: ${r.last.id}`);
+    assert([...r.aiById.keys()].every((id) => id.startsWith("fixed-")), JSON.stringify([...r.aiById]));
+  }
+});
+
+Deno.test("공백뿐인 머리말 글과 도구 호출도 preamble 근거 결과로 숨긴다", async () => {
+  const r = await run({
+    route: fixed("products"),
+    model: [
+      new AIMessage({
+        content: " ",
+        tool_calls: [{ id: "call-1", name: "findCategory", args: { category: "세럼" }, type: "tool_call" }],
+      }),
+      new AIMessage("세럼은 이래요"),
+    ],
+    checker: [json({ unsupported: [] })],
+  });
+  const preId = idOfText(r.aiById, " ");
+  assert(preId, JSON.stringify([...r.aiById]));
+  assert(r.grounds.some((g) => g.data.draftId === preId && g.data.preamble === true), JSON.stringify(r.grounds));
 });
