@@ -1,6 +1,7 @@
 {
   "imports": {
     "@langchain/langgraph": "npm:@langchain/langgraph@1.7.5",
+    "@langchain/langgraph/": "npm:/@langchain/langgraph@1.7.5/",
     "@langchain/core": "npm:@langchain/core@1.5.0",
     "@langchain/core/": "npm:/@langchain/core@1.5.0/",
     "@ai-sdk/langchain": "npm:@ai-sdk/langchain@3.0.179",
