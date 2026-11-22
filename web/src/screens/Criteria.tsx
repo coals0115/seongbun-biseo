@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { AVOID, CONCERN, judge, RULES, SAFETY, type Product, type RuleId } from "@core/mod.ts";
 import { useAppData, useProductMap } from "../state";
 import { Sec, Toast, TopBar } from "../components/layout";
+import { SaveAccount } from "../components/SaveAccount";
 import { CONCERN_IDS, SAVE_FAIL, useConcernToggle } from "../components/pickers";
 import { ProductList } from "../components/ProductRow";
 import { Grade, Stamp } from "../components/verdict";
@@ -134,6 +135,8 @@ export default function Criteria() {
             <div><Grade n={3} text="" /><span>칸이 많을수록 연구 근거가 탄탄해요</span></div>
           </div>
         </div>
+
+        <SaveAccount />
 
         {recentPs.length
           ? (

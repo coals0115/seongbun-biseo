@@ -1,6 +1,8 @@
 // 화면들이 같이 쓰는 데이터: 제품 전체, 내 기준, 화장대, 최근 본 제품.
 // 한 곳에서 읽어 나눠 주므로, 내 기준을 바꾸면 모든 화면의 판정이 그 자리에서 다시 계산된다
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { isOAuthReturn } from "./lib/link";
+import { ensureSession } from "./lib/session";
 import type { ConcernId, Product, RuleId } from "@core/mod.ts";
 import { useProducts } from "./data/products";
 import { useProfile } from "./data/profile";
@@ -68,6 +70,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     if (error) reloadProducts(); // 제품을 이미 읽었으면 다시 읽지 않는다
     await Promise.all([reloadProfile(), reloadShelf()]);
   }, [retrySession, error, reloadProducts, reloadProfile, reloadShelf]);
+  // 구글 로그인에서 돌아왔으면(주소에 코드·토큰·오류) 세션을 다시 확인하고 내 기준·화장대를 다시 읽는다.
+  // 연결에 실패했을 때도 익명 세션은 그대로이므로 익명 기록이 다시 읽힌다
+  // (화면이 주소를 정리하기 전에 읽도록 첫 렌더에서 잡아 둔다)
+  const [returned] = useState(() => isOAuthReturn(location));
+  useEffect(() => {
+    if (!returned) return;
+    void ensureSession().then(() => Promise.all([reloadProfile(), reloadShelf()])).catch(() => {});
+    // 처음 한 번만: 돌아온 직후의 주소는 화면이 정리하기 전에 읽는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const markRecent = useCallback((id: string) => {
     setRecent((r) => {
       const next = [id, ...r.filter((x) => x !== id)].slice(0, 10);

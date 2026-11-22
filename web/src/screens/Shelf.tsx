@@ -8,6 +8,7 @@ import { Art } from "../components/Art";
 import { ComboCard, SAFE } from "../components/ComboCard";
 import { HowLink, HowSheet } from "../components/HowSheet";
 import { Sec, Toast, TopBar } from "../components/layout";
+import { SaveAccount } from "../components/SaveAccount";
 import { AvoidPicker, CONCERN_IDS, ConcernPicker, concernName } from "../components/pickers";
 import { ProductRow } from "../components/ProductRow";
 
@@ -265,6 +266,7 @@ export default function Shelf() {
             )}
           </div>
         </div>
+        <SaveAccount />
         <HowLink onClick={() => setHow(true)} />
       </main>
       {sheet}
