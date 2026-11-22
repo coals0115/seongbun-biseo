@@ -1,21 +1,44 @@
 // 성분 비서 그래프: 분류 → 되묻기 / 처치 / 피부과 안내 / 에이전트 ⇄ 도구 → 근거 검사
 //   → (받쳐지지 않는 문장 있음) 다시 쓰기 1번 → 근거 검사 → (그래도 있음) 문장 지우기(LLM 없음)
+//   빈 답(두 번 불러도 빔)·빈 다시 쓰기는 fallback 노드가 고정 안내(SCRUB_FALLBACK)로 끝낸다
 //
-// 화면 약속(UI contract). 답 글은 토큰 단위로 바로 흐른다(수업 요구). 그래서 근거 검사 결과는 뒤따라온다.
-// - 에이전트 답 글 파트(text 파트, id = AI 메시지 id)는 같은 id 를 draftId 로 가진 data-ground 가 올 때까지
-//   「근거 확인 중」으로 보인다.
-// - data-ground: 파트 id 는 `ground-<draftId>`. @ai-sdk/langchain 이 writer 객체 전체를 파트 data 에 넣으므로
-//   화면은 `part.data.data` 에서 { draftId, pass, unsupported, replaces?, scrubbed?, text? } 를 읽는다.
-//   - pass=true: draftId 글 파트를 그대로 확정한다.
-//   - pass=false: draftId 글 파트를 숨긴다. 뒤이어 다시 쓴 답이 새 id 의 글 파트로 흐르고, 그 답의 data-ground 는
-//     draftId=<새 id>, replaces=<숨긴 초안 id> 를 가진다. 화면은 새 id 의 글 파트를 보여 준다.
-//   - scrubbed 가 있으면(두 번째 검사도 실패해 문장 단위로 지운 경우) draftId 글 파트의 글을 data.text 로 바꿔 보여 준다.
-//     scrubbed 는 지운 문장 목록. 못 지웠거나 다 지워져 고정 안내로 바꾼 경우 fallback: true.
-//     지운 글은 같은 id 라 messages 스트림으로 다시 흐르지 않는다.
-//   - preamble=true(pass=false): 에이전트가 도구 호출과 같이 낸 머리말 글. 근거 검사를 안 거치므로 화면은 숨긴다.
-//     replaces 는 없고, 뒤따르는 답이 새 id 로 따로 흐른다.
-// - 다음 요청에 화면이 대화 기록을 보내면 함수(handler.ts sanitizeHistory)가 assistant 메시지를 글 파트 하나로 줄인다:
-//   scrubbed·text 가 있는 data-ground 가 있으면 그 글, 없으면 마지막 text 파트. 도구·reasoning·data 파트는 버린다.
+// 화면 약속(UI contract). AI SDK UI 메시지 스트림(SSE). 답 글은 토큰 단위로 바로 흐르고(수업 요구) 근거 검사
+// 결과는 뒤따라온다. @ai-sdk/langchain 은 writer 객체 전체({ type, id?, data })를 data 파트의 data 에 넣으므로
+// data-* 파트의 값은 늘 `part.data.data` 에 있다.
+//
+// 1. 글 파트(text). ai SDK 의 TextUIPart 에는 id 가 없어서, 함수(handler.ts markTexts)가 text-start 에
+//    `providerMetadata: { seongbun: { id, kind } }` 를 달고 ai SDK 가 이것을 TextUIPart.providerMetadata 로 남긴다.
+//    - id: 글 파트 id(= AI 메시지 id). data-ground 의 draftId 와 맞춘다.
+//    - kind "fixed": 고정 글(피부과 안내·되묻기 안내·빈 답 안내·오류 안내·키 없음 문장). 근거 검사 없이 바로 보여 준다.
+//    - kind "draft": 모델이 쓴 답 글. 같은 id 를 draftId 로 가진 data-ground 가 올 때까지 「근거 확인 중」으로 보인다.
+//      data-ground 가 끝까지 안 오면(스트림이 끊김) 확정하지 않는다.
+// 2. data-ground: 파트 id `ground-<draftId>`, part.data.data =
+//    { draftId, pass, unsupported: string[], replaces?, scrubbed?: string[], text?, fallback?, preamble?, empty?, fixed?, error? }
+//    - pass=true: draftId 글 파트를 확정한다. text 가 있으면(scrubbed 와 함께) 글 파트 대신 text 를 보여 준다.
+//      - scrubbed: 두 번째 검사도 실패해 문장 단위로 지운 문장 목록. 지운 글은 같은 id 라 다시 흐르지 않는다.
+//      - fallback=true: 못 지웠거나(검사기 항목 하나라도 맞는 문장이 없음) 다 지워져 text 가 고정 안내다.
+//      - fixed=true: fallback 노드의 고정 안내 글(kind "fixed", id `fixed-…`). 근거 검사를 안 거친다.
+//    - replaces=<초안 id>: 이 답이 그 초안을 바꾼다. 화면은 replaces 의 글 파트를 숨기고 이 draftId 글을 보여 준다.
+//    - pass=false: draftId 글 파트를 숨긴다. 까닭 표시:
+//      - (표시 없음) 근거 검사 실패. 뒤이어 다시 쓴 답이 새 id 로 흐르고 그 data-ground 가 replaces 를 가진다.
+//      - preamble=true: 도구 호출과 같이 낸 머리말 글. 뒤따르는 답이 새 id 로 따로 흐른다(replaces 없음).
+//      - empty=true: 공백뿐인 초안. 다시 부른 답이나 고정 안내가 새 id 로 흐른다.
+//      - error=true: 그래프 오류·반복 한도. 뒤이어 오류 안내 글(kind "fixed")이 흐른다.
+// 3. data-ask: 파트 id `ask-<n>`, part.data.data = { question: string, options: string[] }. 트러블 상태를 모를 때.
+//    화면은 선택지를 버튼으로 보이고, 고른 라벨 글을 그대로 다음 user 메시지 text 로 보낸다(함수가 라벨로 읽는다).
+// 4. data-care: 파트 id `care-<n>`, part.data.data = { state, title, steps: [string, string][], dont: string,
+//    asks: [string, string, string][], doctor?: string } (처치 판정표 그대로). 뒤이어 에이전트 답 글이 흐른다.
+// 5. data-progress: id 가 없어 transient 다(message.parts 에 안 남고 useChat 의 onData 로만 온다). part.data.data =
+//    { step: "classify", route, layer } | { step: "classify", error: true, layer: 0 } | { tool: <도구 이름> }
+//    | { step: "error", kind: "recursion" | "error" }
+// 6. 도구 파트(dynamic-tool): output 은 JSON 글이라 JSON.parse 해서 읽는다. 저장소·임베딩 오류는
+//    { error: "데이터를 불러오지 못했어요" } 로 온다(자세한 내용은 서버 로그에만).
+// 7. reasoning 파트는 흐르지 않는다.
+// 8. 다음 요청: 화면은 messages(UIMessage[], 마지막은 user)와 context { productId?, topic? } 만 보낸다. 함수
+//    (handler.ts sanitizeHistory)는 user 는 text 파트만, assistant 는 확정된 글 하나만 남긴다: text 파트를 뒤에서부터
+//    보며 kind "fixed" 면 그 글, kind "draft" 면 같은 id 의 data-ground 가 pass=true 일 때만(text 가 있으면 그 글).
+//    표시(providerMetadata.seongbun)가 없거나 확정되지 않은 글은 버리고, 남는 글이 없으면 그 assistant 메시지를 뺀다.
+//    그래서 화면은 받은 파트를 providerMetadata 째 그대로 보관해 보내야 한다.
 // - 대화 기록(values 의 messages)에는 마지막 답 하나만 남는다(초안은 RemoveMessage 로 뺀다).
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import {

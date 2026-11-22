@@ -70,33 +70,64 @@ function parseBody(raw: unknown): Body | null {
   return { messages: messages as UIMessage[], context: ctx };
 }
 
+interface GroundData {
+  draftId?: unknown;
+  pass?: unknown;
+  text?: unknown;
+  scrubbed?: unknown;
+}
+
 interface AnyPart {
   type?: unknown;
   text?: unknown;
-  data?: { data?: { text?: unknown; scrubbed?: unknown } };
+  providerMetadata?: { seongbun?: { id?: unknown; kind?: unknown } };
+  data?: { data?: GroundData };
+}
+
+/**
+ * assistant 메시지에서 화면이 확정해 보여 준 글 하나를 고른다. text 파트를 뒤에서부터 보고:
+ * - providerMetadata.seongbun.kind = "fixed"(고정 글): 그 글
+ * - kind = "draft": 같은 id 를 draftId 로 가진 data-ground 가 pass=true 일 때만. 지운 결과(scrubbed·text)가 있으면 그 글
+ * - 표시가 없거나, 검사 결과가 없거나 pass=false 인 초안은 건너뛴다
+ */
+function confirmedText(parts: AnyPart[]): string | undefined {
+  const grounds = new Map<string, GroundData>();
+  for (const p of parts) {
+    const g = p?.type === "data-ground" ? p.data?.data : undefined;
+    if (g && typeof g.draftId === "string") grounds.set(g.draftId, g);
+  }
+  for (const p of [...parts].reverse()) {
+    if (p?.type !== "text" || typeof p.text !== "string") continue;
+    const meta = p.providerMetadata?.seongbun;
+    if (!meta || typeof meta.id !== "string") continue;
+    if (meta.kind === "fixed") return p.text;
+    if (meta.kind !== "draft") continue;
+    const g = grounds.get(meta.id);
+    if (g?.pass !== true) continue;
+    return Array.isArray(g.scrubbed) && typeof g.text === "string" ? g.text : p.text;
+  }
+  return undefined;
 }
 
 /**
  * 대화 기록을 믿지 않는다(화면이 보낸 기록은 고칠 수 있다). 모델·근거 검사에 가는 기록을 글만 남긴다:
  * - user: text 파트만
- * - assistant: 글 파트 하나로 다시 만든다. 지운 결과(data-ground 의 scrubbed·text)가 있으면 그 글, 없으면 마지막
- *   text 파트(숨긴 초안·머리말은 앞쪽 파트라 빠진다). 도구·reasoning·파일·data 파트는 버린다
- * 그래서 기록 속 가짜 도구 결과가 ToolMessage 가 되어 근거 검사의 증거로 들어가지 못한다
+ * - assistant: 확정된 글(confirmedText) 하나로 다시 만든다. 없으면 그 메시지를 뺀다.
+ *   도구·reasoning·파일·data 파트는 버린다
+ * 그래서 기록 속 가짜 도구 결과가 ToolMessage 가 되어 근거 검사의 증거로 들어가지 못하고,
+ * 숨긴 초안·머리말·검사가 끝나지 않은 초안도 다음 요청에 들어가지 않는다
  */
 export function sanitizeHistory(messages: UIMessage[]): UIMessage[] {
   const out: UIMessage[] = [];
   for (const m of messages) {
     const parts = (m.parts ?? []) as AnyPart[];
-    const texts = parts.filter((p) => p?.type === "text" && typeof p.text === "string").map((p) => p.text as string);
     if (m.role === "user") {
+      const texts = parts.filter((p) => p?.type === "text" && typeof p.text === "string").map((p) => p.text as string);
       if (texts.length) out.push({ id: m.id, role: "user", parts: texts.map((text) => ({ type: "text", text })) });
       continue;
     }
     if (m.role !== "assistant") continue;
-    const scrubbed = [...parts].reverse().find((p) =>
-      p?.type === "data-ground" && typeof p.data?.data?.text === "string" && p.data.data.scrubbed !== undefined
-    );
-    const text = scrubbed ? scrubbed.data!.data!.text as string : texts.at(-1);
+    const text = confirmedText(parts);
     if (text?.trim()) out.push({ id: m.id, role: "assistant", parts: [{ type: "text", text }] });
   }
   return out;
@@ -134,12 +165,48 @@ export function dropReasoning<T extends { type: string }>(): TransformStream<T, 
 /** 답 글을 흘리는 노드. 이 노드의 글은 data-ground 가 와야 확정된다(graph.ts 화면 약속) */
 const DRAFT_NODES = new Set(["agent", "rewrite"]);
 
+export type TextKind = "draft" | "fixed";
+
+/**
+ * 글 파트의 종류. agent·rewrite 노드가 모델로 낸 글은 draft, 나머지(피부과 안내·되묻기·빈 답 안내·오류 안내)와
+ * 키 없음 고정 문장은 fixed. 빈 답 안내는 fallback 노드가 `fixed-` id 로 낸다
+ */
+export function textKind(node: string | undefined, id: string, noKey: boolean): TextKind {
+  if (noKey || id.startsWith("fixed-")) return "fixed";
+  return DRAFT_NODES.has(node ?? "") ? "draft" : "fixed";
+}
+
+/**
+ * text-start 에 providerMetadata.seongbun = { id, kind } 를 단다. ai SDK 는 이 값을 TextUIPart.providerMetadata 로
+ * 남기므로(TextUIPart 에는 id 가 없다) 화면이 글 파트와 data-ground 의 draftId 를 맞출 수 있다.
+ * nodes 는 guarded 가 messages 스트림에서 모은 「메시지 id → 노드」
+ */
+export function markTexts(nodes: ReadonlyMap<string, string>, noKey: boolean): TransformStream<UIMessageChunk, UIMessageChunk> {
+  return new TransformStream<UIMessageChunk, UIMessageChunk>({
+    transform(chunk, controller) {
+      if (chunk.type === "text-start") {
+        const kind = textKind(nodes.get(chunk.id), chunk.id, noKey);
+        controller.enqueue({
+          ...chunk,
+          providerMetadata: { ...chunk.providerMetadata, seongbun: { id: chunk.id, kind } },
+        });
+        return;
+      }
+      controller.enqueue(chunk);
+    },
+  });
+}
+
 /**
  * 그래프 스트림을 감싼다. 반복 한도(GraphRecursionError)나 다른 오류가 나면 SSE 를 깨뜨리지 않고:
  * (1) 이미 흘렸는데 근거 검사 결과가 없는 초안은 data-ground pass=false 로 숨기고 (2) 고정 안내 글을 흘린다.
  * 오류 내용은 화면에 보내지 않고 서버 로그에만 남긴다
  */
-export async function* guarded(open: () => Promise<AsyncIterable<unknown>>): AsyncGenerator<unknown> {
+export async function* guarded(
+  open: () => Promise<AsyncIterable<unknown>>,
+  /** 메시지 id → 처음 흘린 노드. markTexts 가 글 파트 종류를 정할 때 쓴다 */
+  nodes: Map<string, string> = new Map(),
+): AsyncGenerator<unknown> {
   const drafts = new Set<string>();
   const grounded = new Set<string>();
   try {
@@ -148,7 +215,9 @@ export async function* guarded(open: () => Promise<AsyncIterable<unknown>>): Asy
         const [mode, chunk] = ev as [string, unknown];
         if (mode === "messages") {
           const [msg, meta] = chunk as [BaseMessage, { langgraph_node?: string } | undefined];
-          if (msg?.id && DRAFT_NODES.has(meta?.langgraph_node ?? "") && textOf(msg)) drafts.add(msg.id);
+          const node = meta?.langgraph_node ?? "";
+          if (msg?.id && !nodes.has(msg.id)) nodes.set(msg.id, node);
+          if (msg?.id && DRAFT_NODES.has(node) && !msg.id.startsWith("fixed-") && textOf(msg)) drafts.add(msg.id);
         } else if (mode === "custom") {
           const c = chunk as { type?: string; data?: { draftId?: string } };
           if (c?.type === "ground" && c.data?.draftId) grounded.add(c.data.draftId);
@@ -240,7 +309,10 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
     if (!body) return errorResponse(400, "messages 배열이 필요해요");
     if (body.messages.length > MAX_MESSAGES) return errorResponse(413, "대화가 너무 길어요. 새 대화로 물어봐 주세요");
     const history = sanitizeHistory(body.messages);
-    if (!history.some((m) => m.role === "user")) return errorResponse(400, "user 글이 필요해요");
+    // 이번 요청의 질문은 마지막 user 글이다. 마지막이 assistant 면(또는 user 글이 비어 빠졌으면) 답할 질문이 없다
+    if (body.messages.at(-1)!.role !== "user" || history.at(-1)?.role !== "user") {
+      return errorResponse(400, "마지막 글은 user 질문이어야 해요");
+    }
     let messages: BaseMessage[];
     try {
       messages = await toBaseMessages(history);
@@ -266,15 +338,20 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
     });
     const screen = screenContext(body.context);
     const input = screen ? [screen, ...messages] : messages;
-    const stream = guarded(() =>
-      graph.stream(
-        { messages: input },
-        { streamMode: ["values", "messages", "custom"], signal: req.signal },
-      ) as Promise<AsyncIterable<unknown>>
+    const nodes = new Map<string, string>();
+    const stream = guarded(
+      () =>
+        graph.stream(
+          { messages: input },
+          { streamMode: ["values", "messages", "custom"], signal: req.signal },
+        ) as Promise<AsyncIterable<unknown>>,
+      nodes,
     );
     return createUIMessageStreamResponse({
       // deno-lint-ignore no-explicit-any
-      stream: toUIMessageStream(stream as any).pipeThrough(dropReasoning<UIMessageChunk>()),
+      stream: toUIMessageStream(stream as any)
+        .pipeThrough(dropReasoning<UIMessageChunk>())
+        .pipeThrough(markTexts(nodes, deps.llm === null)),
       headers: CORS,
     });
   };
