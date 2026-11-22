@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
 import { NavLink, Route, Routes, useNavigate } from "react-router-dom";
 import { useSession } from "./lib/session";
+import { AppDataProvider } from "./state";
+import Home from "./screens/Home";
+import Search from "./screens/Search";
+import Topic from "./screens/Topic";
+import Product from "./screens/Product";
 
 const stroke = {
   viewBox: "0 0 24 24",
@@ -36,12 +41,13 @@ export default function App() {
   const session = useSession();
   const navigate = useNavigate();
   return (
+    <AppDataProvider>
     <div className="phone" data-session={session ? "ready" : "loading"}>
       <Routes>
-        <Route path="/" element={<Placeholder title="홈" />} />
-        <Route path="/search" element={<Placeholder title="검색" />} />
-        <Route path="/topic/:id" element={<Placeholder title="고민" />} />
-        <Route path="/product/:id" element={<Placeholder title="제품" />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/search" element={<Search />} />
+        <Route path="/topic/:id" element={<Topic />} />
+        <Route path="/product/:id" element={<Product />} />
         <Route path="/shelf" element={<Placeholder title="내 화장대" />} />
         <Route path="/criteria" element={<Placeholder title="내 기준" />} />
         <Route path="/care/:state" element={<Placeholder title="루틴" />} />
@@ -59,5 +65,6 @@ export default function App() {
         <Tab to="/criteria" icon={<svg {...stroke} strokeLinecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>}>내 기준</Tab>
       </nav>
     </div>
+    </AppDataProvider>
   );
 }
