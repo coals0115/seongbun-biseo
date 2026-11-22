@@ -1,0 +1,171 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { APICallError, type ChatTransport, type UIMessage, type UIMessageChunk } from "ai";
+import { AppDataContext } from "../state";
+import { fakeData } from "../screens/testkit";
+import { AskSheet } from "./AskSheet";
+
+const OPTIONS = ["좁쌀처럼 올라옴", "빨갛게 올라옴 (고름 없음)", "노랗게 고름이 잡힘", "짜고 난 뒤", "깊고 아픈 덩어리"];
+
+type Call = { messages: UIMessage[]; body: unknown };
+
+/** 요청마다 정해 둔 응답(청크 배열 또는 오류)을 차례로 준다 */
+function fakeTransport(replies: (UIMessageChunk[] | Error)[]) {
+  const calls: Call[] = [];
+  const t: ChatTransport<UIMessage> = {
+    async sendMessages({ messages, body }) {
+      calls.push({ messages: structuredClone(messages), body });
+      const r = replies[Math.min(calls.length - 1, replies.length - 1)];
+      if (r instanceof Error) throw r;
+      return new ReadableStream<UIMessageChunk>({
+        start(c) {
+          r.forEach((x) => c.enqueue(x));
+          c.close();
+        },
+      });
+    },
+    async reconnectToStream() {
+      return null;
+    },
+  };
+  return { t, calls };
+}
+
+const fixedText = (id: string, text: string): UIMessageChunk[] => [
+  { type: "text-start", id, providerMetadata: { seongbun: { id, kind: "fixed" } } },
+  { type: "text-delta", id, delta: text },
+  { type: "text-end", id },
+];
+const draftText = (id: string, text: string): UIMessageChunk[] => [
+  { type: "text-start", id, providerMetadata: { seongbun: { id, kind: "draft" } } },
+  { type: "text-delta", id, delta: text },
+  { type: "text-end", id },
+];
+const groundChunk = (data: Record<string, unknown>): UIMessageChunk => ({
+  type: "data-ground",
+  id: `ground-${data.draftId}`,
+  data: { type: "ground", id: `ground-${data.draftId}`, data },
+} as UIMessageChunk);
+
+const askReply: UIMessageChunk[] = [
+  { type: "start" },
+  {
+    type: "data-ask",
+    id: "ask-1",
+    data: { type: "ask", id: "ask-1", data: { question: "지금 상태가 어떤가요?", options: OPTIONS } },
+  } as UIMessageChunk,
+  ...fixedText("fixed-a", "상태를 골라 주시면 거기에 맞는 처치를 알려 드릴게요."),
+  { type: "finish" },
+];
+
+function renderSheet(t: ChatTransport<UIMessage>, save = vi.fn(async () => {})) {
+  render(
+    <AppDataContext.Provider value={fakeData()}>
+      <MemoryRouter>
+        <div className="phone">
+          <AskSheet context={{ topic: "nia" }} onClose={() => {}} transport={t} saver={{ save }} />
+        </div>
+      </MemoryRouter>
+    </AppDataContext.Provider>,
+  );
+  return save;
+}
+
+function ask(text: string) {
+  fireEvent.change(screen.getByLabelText("질문"), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+}
+
+const lastUserText = (c: Call) => {
+  const m = c.messages.at(-1)!;
+  return m.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+};
+
+describe("AskSheet", () => {
+  it("data-ask 선택지 5개를 버튼으로 보이고, 누르면 그 라벨 글 그대로 보낸다", async () => {
+    const { t, calls } = fakeTransport([askReply, [{ type: "start" }, { type: "finish" }]]);
+    renderSheet(t);
+    ask("턱에 뭐가 났어요");
+    const group = await screen.findByRole("group", { name: "지금 상태가 어떤가요?" });
+    const buttons = group.querySelectorAll("button");
+    expect(buttons).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: "빨갛게 올라옴 (고름 없음)" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(lastUserText(calls[1])).toBe("빨갛게 올라옴 (고름 없음)");
+    expect(calls[0].body).toEqual({ context: { topic: "nia" } });
+  });
+
+  it("401 이면 오류 문장과 다시 보내기 버튼을 보이고, 누르면 다시 보낸다", async () => {
+    const err = new APICallError({
+      message: "unauthorized",
+      url: "http://x",
+      requestBodyValues: {},
+      statusCode: 401,
+      responseBody: '{"error":"로그인이 필요해요"}',
+    });
+    const { t, calls } = fakeTransport([err, [{ type: "start" }, ...fixedText("fixed-d", "피부과에 가 보세요."), { type: "finish" }]]);
+    renderSheet(t);
+    ask("트레티노인 써도 돼?");
+    expect(await screen.findByRole("alert")).toHaveTextContent("로그인");
+    fireEvent.click(screen.getByRole("button", { name: "다시 보내기" }));
+    await screen.findByText("피부과에 가 보세요.");
+    expect(calls).toHaveLength(2);
+    expect(lastUserText(calls[1])).toBe("트레티노인 써도 돼?");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("네트워크 오류도 오류 문장과 다시 보내기", async () => {
+    const { t } = fakeTransport([new TypeError("Failed to fetch")]);
+    renderSheet(t);
+    ask("질문");
+    expect(await screen.findByRole("alert")).toHaveTextContent("연결");
+    expect(screen.getByRole("button", { name: "다시 보내기" })).toBeInTheDocument();
+  });
+
+  it("근거 검사에 실패한 초안은 숨고 고친 답만 남는다. 저장에도 초안이 없다", async () => {
+    const { t } = fakeTransport([[
+      { type: "start" },
+      ...draftText("d1", "근거 없는 초안"),
+      groundChunk({ draftId: "d1", pass: false, unsupported: ["근거 없는 초안"] }),
+      ...draftText("d2", "고친 답"),
+      groundChunk({ draftId: "d2", pass: true, unsupported: [], replaces: "d1" }),
+      { type: "finish" },
+    ]]);
+    const save = renderSheet(t);
+    ask("나이아신아마이드 효과 있어?");
+    await screen.findByText("고친 답");
+    expect(screen.queryByText("근거 없는 초안")).toBeNull();
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    const saved = (save.mock.calls[0] as unknown as [UIMessage[]])[0];
+    expect(JSON.stringify(saved)).not.toContain("근거 없는 초안");
+    expect(JSON.stringify(saved)).toContain("고친 답");
+  });
+
+  it("ground 가 오기 전의 초안은 「근거 확인 중」으로 보인다", async () => {
+    const { t } = fakeTransport([[{ type: "start" }, ...draftText("d1", "검사 전 답"), { type: "finish" }]]);
+    renderSheet(t);
+    ask("질문");
+    const p = await screen.findByText("검사 전 답");
+    expect(p.closest(".msg")).toHaveClass("checking");
+    expect(screen.getByText("근거 확인 중")).toBeInTheDocument();
+  });
+
+  it("findProducts 도구 결과를 제품 카드로 그린다", async () => {
+    const row = {
+      id: "A1", name: "테스트 세럼", brand: "b", price: 12000, ml: 30, perMl: 400, amount: "5%",
+      outOfRange: false, level: "pass", found: [], url: "",
+    };
+    const output = JSON.stringify({ incis: ["나이아신아마이드"], groups: [{ cat: "세럼", form: "나이아신아마이드", known: [row], unknown: [] }], others: [] });
+    const { t } = fakeTransport([[
+      { type: "start" },
+      { type: "tool-input-available", toolCallId: "c1", toolName: "findProducts", input: {}, dynamic: true },
+      { type: "tool-output-available", toolCallId: "c1", output, dynamic: true },
+      { type: "finish" },
+    ] as UIMessageChunk[]]);
+    renderSheet(t);
+    ask("나이아신 세럼");
+    expect(await screen.findByRole("button", { name: /테스트 세럼/ })).toBeInTheDocument();
+    expect(screen.getByText("통과")).toBeInTheDocument();
+  });
+});

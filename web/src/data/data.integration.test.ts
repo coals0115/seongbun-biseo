@@ -4,6 +4,7 @@ import { ensureSession } from "../lib/session";
 import { profileApi } from "./profile";
 import { shelfApi } from "./shelf";
 import { loadProducts, searchProducts } from "./products";
+import { conversationStore } from "./conversations";
 
 // 로컬 스택(.env.local 의 주소)에 닿지 않으면 건너뛴다.
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -35,6 +36,7 @@ describe.skipIf(!reachable)("데이터 훅 통합(로컬 Supabase)", () => {
   afterAll(async () => {
     // 이 테스트가 만든 행을 지운다(본인 행만 RLS 로 보인다)
     if (userId) {
+      await supabase.from("conversations").delete().eq("user_id", userId);
       await supabase.from("shelf_items").delete().eq("user_id", userId);
       await supabase.from("profiles").delete().eq("user_id", userId);
     }
@@ -72,5 +74,23 @@ describe.skipIf(!reachable)("데이터 훅 통합(로컬 Supabase)", () => {
       `https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=${all[0].id}`,
     );
     expect(byLink.map((p) => p.id)).toEqual([all[0].id]);
+  });
+  it("물어보기 대화를 저장하고 두 번째 저장은 새 메시지만 더한다", async () => {
+    const store = conversationStore(deps);
+    const u1 = { id: `t-${crypto.randomUUID()}`, role: "user" as const, parts: [{ type: "text" as const, text: "질문" }] };
+    const a1 = {
+      id: `t-${crypto.randomUUID()}`,
+      role: "assistant" as const,
+      parts: [{ type: "text" as const, text: "답", providerMetadata: { seongbun: { id: "fixed-1", kind: "fixed" } } }],
+    };
+    await store.save([u1, a1]);
+    const u2 = { id: `t-${crypto.randomUUID()}`, role: "user" as const, parts: [{ type: "text" as const, text: "다음" }] };
+    await store.save([u1, a1, u2]);
+    const { data: convs } = await supabase.from("conversations").select("id,title");
+    expect(convs).toEqual([{ id: store.id(), title: "질문" }]);
+    const { data: msgs } = await supabase.from("messages").select("id,role,parts").eq("conversation_id", store.id()!)
+      .order("created_at");
+    expect(msgs?.map((m) => m.id).sort()).toEqual([u1.id, a1.id, u2.id].sort());
+    expect(msgs?.find((m) => m.id === a1.id)?.parts).toEqual(a1.parts);
   });
 });

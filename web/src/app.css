@@ -342,3 +342,20 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 /* 웹 앱: 탭이 링크(a)로 그려진다 */
 .tabs a{border:0;background:none;color:var(--t3);font-size:11px;font-weight:500;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none}
 .tabs a.active{color:var(--t1);font-weight:600}
+
+/* 물어보기 시트: 근거 확인 중 초안, 도구 결과 카드, 처치 카드, 오류 */
+.answer{display:flex;flex-direction:column;gap:10px}
+.msg.bot.checking{opacity:.55}
+.chk-tag{display:inline-block;margin-top:6px;font-size:12px;font-weight:600;color:var(--t3)}
+.msg.bot .pick button{background:var(--card);color:var(--t1);box-shadow:inset 0 0 0 1px var(--fill2)}
+.msg .pick button:disabled{opacity:.5}
+.tool-card{display:flex;flex-direction:column;gap:10px;background:var(--card);box-shadow:inset 0 0 0 1px var(--fill2);border-radius:16px;padding:12px 14px}
+.tool-block+.tool-block{margin-top:6px}
+.tool-h{font-size:12.5px;font-weight:600;color:var(--t3);margin-bottom:8px}
+.rt-table{width:100%;border-collapse:collapse;font-size:13.5px}
+.rt-table th{text-align:left;font-weight:600;color:var(--t3);font-size:12px;padding:0 6px 6px 0}
+.rt-table td{padding:6px 6px 6px 0;border-top:1px solid var(--line);vertical-align:top}
+.care-card{max-width:100%;display:flex;flex-direction:column;gap:10px}
+.care-card .dont,.care-card .doctor{padding:10px 12px;border-radius:12px;background:var(--card)}
+.ask-err{display:flex;flex-direction:column;gap:8px}
+.howfound .steps{margin-top:6px}
