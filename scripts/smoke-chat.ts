@@ -1,6 +1,6 @@
 // chat 함수 경로별 스모크.
 // 로컬: `supabase start` 와 `supabase functions serve chat` 이 떠 있어야 한다. URL·키는 `supabase status` 에서 읽는다.
-// 클라우드: `--remote` 와 SUPABASE_URL·SUPABASE_ANON_KEY 를 그 셸에만 준다(docs/deploy.md 5단계). 익명 사용자 1명이 생긴다.
+// 클라우드: `--remote` 와 SUPABASE_URL·SUPABASE_ANON_KEY 를 그 셸에만 준다(docs/deploy.md 7단계). 익명 사용자 1명이 생긴다.
 // (a) JWT 없이 → 401 (b) 처방약 → 피부과 안내 글 (c) 「턱에 뭐가 났어요」 → data-ask 선택지 4개 이상
 // (d) 셸에 NVIDIA_API_KEY 가 있거나 `--tools` 일 때만: 「나이아신아마이드 세럼 싼 거」 → findProducts 도구 결과와 finish.
 //     클라우드는 키가 함수 비밀값에 있으므로 `--remote --tools` 로 돌린다. 키는 출력하지 않는다

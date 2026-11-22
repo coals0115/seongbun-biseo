@@ -124,7 +124,21 @@ supabase secrets list --workdir /Users/chaemin/IdealProjects/seongbun-biseo
 
 `SUPABASE_URL`·`SUPABASE_ANON_KEY` 는 넣지 않는다. 함수 런타임이 넣어 주고, `SUPABASE_` 로 시작하는 이름은 쓸 수 없다. 새 프로젝트에서 옛 anon 키가 꺼져 있으면 함수가 `SUPABASE_PUBLISHABLE_KEYS` 의 `default` 를 대신 쓴다(`supabase/functions/chat/lib/auth.ts`).
 
-## 5. 함수 올리기(`supabase functions deploy chat`)
+## 5. 로그인 설정(익명 로그인 · 수동 연결)
+
+`supabase/config.toml` 의 `[auth]` 값은 로컬 스택에만 적용된다. 클라우드는 대시보드에서 켠다. `supabase config push` 는 하지 않는다(로컬 `site_url = http://127.0.0.1:3000` 이 클라우드를 덮는다).
+
+대시보드 **Authentication > Sign In / Providers**(주소 `https://supabase.com/dashboard/project/<ref>/auth/providers`):
+
+1. **Allow anonymous sign-ins**: 켠다. 처음 들어온 사람이 가입 없이 화장대·내 기준을 저장한다.
+2. **Allow manual linking**: 켠다. 「구글 계정으로 저장하기」(`linkIdentity`)가 이것을 쓴다. 꺼져 있으면 버튼을 눌렀을 때 오류 문장이 나온다. Supabase 문서는 이 스위치가 같은 페이지(auth providers)에 있다고만 적고 정확한 글자는 안 적는다. 이 이름이 안 보이면 같은 페이지 User Signups 절에서 「manual linking」이 들어간 스위치를 켠다.
+3. **Save changes**.
+
+익명 로그인은 IP 당 시간당 30번으로 기본 제한이 있다(**Authentication > Rate Limits**). 발표장에서 같은 와이파이로 30명 넘게 처음 들어오면 막힐 수 있다. 그러면 그 값을 올린다.
+
+확인: 7단계 스모크의 (b)·(c) 가 익명 로그인으로 돈다. 이 단계를 빼먹으면 스모크가 `Anonymous sign-ins are disabled` 로 실패한다. 그래서 스모크보다 먼저 한다.
+
+## 6. 함수 올리기(`supabase functions deploy chat`)
 
 ```sh
 supabase functions deploy chat --workdir /Users/chaemin/IdealProjects/seongbun-biseo --no-verify-jwt
@@ -141,7 +155,7 @@ supabase functions list --workdir /Users/chaemin/IdealProjects/seongbun-biseo
 
 `chat` 이 STATUS `ACTIVE` 로 보인다. 대시보드 **Edge Functions > chat > Details** 에서 JWT 검사(Enforce JWT verification)가 꺼져 있다.
 
-## 6. 클라우드 스모크 — 첫 확인은 `os.hostname`
+## 7. 클라우드 스모크 — 첫 확인은 `os.hostname`
 
 이 단계가 이 배포에서 가장 중요하다. `ai` 패키지가 불러오는 `@vercel/oidc` 가 시작할 때 컴퓨터 이름(`os.hostname`)을 읽는데, Supabase 클라우드가 이걸 허용하는지는 공개 자료로 확인하지 못했다(설계 5.7 「배포 환경에서 확인할 것」 2). 로컬에서는 통과했다.
 
@@ -181,16 +195,16 @@ smoke: ok (401, derm, ask)
 3. 그 줄이 `os.hostname` 이면 → **여기서 배포를 멈추고 대비책으로 간다**(설계 5.7):
    - 대비책 (1)(먼저): 서버에서 `ai` 패키지를 빼고, LangGraph 스트림을 AI SDK 화면 프로토콜(SSE 의 `start`, `text-delta`, `tool-input-available`, `tool-output-available`, `data-*`, `finish`)로 바꾸는 작은 변환기를 직접 쓴다. 화면의 `useChat` 은 그대로다. Claude 에게 「설계 5.7 대비책 (1) 진행」과 Logs 의 그 줄을 넘긴다.
    - 대비책 (2): 에이전트 함수만 Vercel 서버 함수(Node)로 옮긴다(설계 안 C). (1)이 막힐 때만.
-   - 그동안 7-12단계(데이터·로그인·Vercel·Sentry)는 그대로 해도 된다. 화면은 물어보기만 빼고 돈다.
+   - 그동안 8-12단계(데이터·Vercel·주소 허용·구글·Sentry)는 그대로 해도 된다. 화면은 물어보기만 빼고 돈다.
 4. `hostname` 이 아닌 다른 오류(`homedir`, `LANGSMITH`)면 4단계 `LANGSMITH_CONFIG_FILE` 이 빠졌다. `supabase secrets list` 로 보고 다시 넣는다.
 
 ### (b)·(c) 가 실패하면
 
 - `HTTP 500` + 「서버 설정이 빠졌어요」: 함수가 `SUPABASE_URL`·공개 키를 못 찾았다. Logs 를 Claude 에게 넘긴다.
-- `HTTP 401` + 「로그인이 필요해요」: 익명 로그인이 꺼져 있다. 8단계를 먼저 하고 다시 돌린다.
-- `익명 로그인 실패: Anonymous sign-ins are disabled`: 8단계를 먼저 한다.
+- `HTTP 401` + 「로그인이 필요해요」: 익명 로그인이 꺼져 있다. 5단계를 다시 하고 스모크를 다시 돌린다.
+- `익명 로그인 실패: Anonymous sign-ins are disabled`: 5단계 **Allow anonymous sign-ins** 가 저장되지 않았다. 5단계를 다시 한다.
 
-## 7. 데이터 넣기(제품 · KR1 제품 · 근거 문서)
+## 8. 데이터 넣기(제품 · KR1 제품 · 근거 문서)
 
 service role 키는 RLS 를 건너뛰는 키다. 이 단계 창에만 넣고 끝나면 창을 닫는다. 대시보드 **Project Settings > API Keys** 의 Secret key(`sb_secret_…`, **Reveal** 후 복사) 또는 Legacy API Keys 탭의 `service_role` 키.
 
@@ -202,7 +216,7 @@ echo "$SUPABASE_URL"
 
 확인: 마지막 줄이 `https://<ref>.supabase.co` 다. **이 값이 비어 있으면 넣기 스크립트가 로컬 스택에 쓴다**(`scripts/lib/env.ts` 는 환경변수가 없으면 로컬로 간다).
 
-### 7-1. 제품 283개
+### 8-1. 제품 283개
 
 ```sh
 deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/ingest-products.ts /Users/chaemin/IdealProjects/seongbun-biseo/supabase/functions/_shared/core/testdata/products.json --collected-at 2026-11-22T00:00:00+09:00
@@ -210,7 +224,7 @@ deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/ingest-products.
 
 확인: `products: 283 upserted`
 
-### 7-2. KR1 평가 제품 99개(립·쿠션, 원래 표본 50 + held-out 49)
+### 8-2. KR1 평가 제품 99개(립·쿠션, 원래 표본 50 + held-out 49)
 
 `scripts/eval/collect_kr1.ts --ingest` 는 로컬에만 넣게 막혀 있다. 클라우드에는 같은 파일을 `ingest-products.ts` 로 넣는다(둘 다 `toProductRow` 를 쓴다).
 
@@ -226,7 +240,7 @@ curl -s -o /dev/null -D - "$SUPABASE_URL/rest/v1/products?select=id" -H "apikey:
 
 확인: `content-range: 0-0/381`
 
-### 7-3. 근거 문서(138 조각)
+### 8-3. 근거 문서(138 조각)
 
 키가 있으면 임베딩까지 넣는다(이 창에 `NVIDIA_API_KEY` 를 4단계처럼 `read -rs` 로 넣은 상태):
 
@@ -248,25 +262,11 @@ curl -s -o /dev/null -D - "$SUPABASE_URL/rest/v1/documents?select=id&embedding=n
 
 확인: 키로 넣었으면 `/138`, `--no-embed` 면 `/0`(이 상태에서는 `searchEvidence` 가 문서를 못 찾는다).
 
-### 7-4. 약 데이터
+### 8-4. 약 데이터
 
 `scripts/ingest-drugs.ts`(계획 5 Task 4)가 합쳐져 있고 `DATA_GO_KR_KEY` 가 있을 때만 한다. 「키가 오면 확인할 것」을 본다.
 
 다 넣었으면 이 터미널 창을 닫는다(service role 키를 지운다).
-
-## 8. 로그인 설정(익명 로그인 · 수동 연결)
-
-`supabase/config.toml` 의 `[auth]` 값은 로컬 스택에만 적용된다. 클라우드는 대시보드에서 켠다. `supabase config push` 는 하지 않는다(로컬 `site_url = http://127.0.0.1:3000` 이 클라우드를 덮는다).
-
-대시보드 **Authentication > Sign In / Providers**(주소 `https://supabase.com/dashboard/project/<ref>/auth/providers`):
-
-1. **Allow anonymous sign-ins**: 켠다. 처음 들어온 사람이 가입 없이 화장대·내 기준을 저장한다.
-2. **Allow manual linking**: 켠다. 「구글 계정으로 저장하기」(`linkIdentity`)가 이것을 쓴다. 꺼져 있으면 버튼을 눌렀을 때 오류 문장이 나온다. Supabase 문서는 이 스위치가 같은 페이지(auth providers)에 있다고만 적고 정확한 글자는 안 적는다. 이 이름이 안 보이면 같은 페이지 User Signups 절에서 「manual linking」이 들어간 스위치를 켠다.
-3. **Save changes**.
-
-익명 로그인은 IP 당 시간당 30번으로 기본 제한이 있다(**Authentication > Rate Limits**). 발표장에서 같은 와이파이로 30명 넘게 처음 들어오면 막힐 수 있다. 그러면 그 값을 올린다.
-
-확인: 6단계 스모크를 다시 돌려 `smoke: ok` 가 나온다.
 
 ## 9. GitHub 와 Vercel(화면 올리기)
 
@@ -305,7 +305,7 @@ https://vercel.com/new 에서 **Import Git Repository** → `seongbun-biseo` 를
 |---|---|---|
 | `VITE_SUPABASE_URL` | `https://<ref>.supabase.co` | 필수. 없으면 화면이 「배포 환경변수가 비어 있다」로 멈춘다 |
 | `VITE_SUPABASE_ANON_KEY` | Publishable key(`sb_publishable_…`) 또는 Legacy `anon` 키 | 필수. 브라우저에 나가도 되는 키다(RLS 가 막는다) |
-| `VITE_CHAT_URL` | 넣지 않는다 | 없으면 `${VITE_SUPABASE_URL}/functions/v1/chat`. 6단계 대비책 (2)로 함수를 옮겼을 때만 그 주소 |
+| `VITE_CHAT_URL` | 넣지 않는다 | 없으면 `${VITE_SUPABASE_URL}/functions/v1/chat`. 7단계 대비책 (2)로 함수를 옮겼을 때만 그 주소 |
 | `VITE_SENTRY_DSN` | 12단계에서 넣는다 | 없으면 Sentry 를 켜지 않는다 |
 
 - 환경은 Production 과 Preview 둘 다 고른다. 종류는 Config 로 둔다(빌드에 들어가서 어차피 공개된다).
@@ -319,14 +319,14 @@ https://vercel.com/new 에서 **Import Git Repository** → `seongbun-biseo` 를
 
 1. 배포 화면의 **Visit** 주소가 `<vercel 주소>` 다. 적어 둔다.
 2. 그 주소를 열면 홈 화면이 보인다. `https://<vercel 주소>/shelf` 를 주소창에 직접 넣고 새로 고쳐도 404 가 아니다(`web/vercel.json` 이 모든 경로를 `index.html` 로 돌린다).
-3. 검색창에 「나이아신아마이드」 → 제품 목록이 나온다(7-1 데이터).
+3. 검색창에 「나이아신아마이드」 → 제품 목록이 나온다(8-1 데이터).
 4. 브라우저 개발자 도구(Network)에서 `…/auth/v1/signup` 이 200 이다(익명 로그인).
 
 안 되면:
 
 - 빌드 로그에 `Cannot find module '@core/…'` → 위 「Include files outside…」를 켜고 **Deployments > … > Redeploy**.
 - 화면에 「앱을 시작하지 못했어요. 배포 환경변수가 비어 있다」 → 환경변수를 넣고 **Redeploy**(환경변수는 새 배포에만 적용된다).
-- 익명 로그인 오류 → 8단계.
+- 익명 로그인 오류 → 5단계.
 
 ## 10. Supabase 주소 허용 목록(URL Configuration)
 
@@ -382,7 +382,7 @@ https://console.cloud.google.com 에서 프로젝트를 하나 만든다(이름 
 - 구글 화면에 `redirect_uri_mismatch` → 11-1 의 redirect URI 를 Supabase 의 Callback URL 과 글자 그대로 맞춘다.
 - 구글 화면에 「액세스 차단됨: 앱이 테스트 중」 → 11-1 Audience 의 Test users 에 그 계정을 넣는다.
 - 돌아온 화면에 「이 구글 계정은 이미 다른 기록에 연결돼 있어요」 → 그 구글 계정이 이미 다른 사용자에게 붙어 있다(정상 동작. 익명 데이터는 지우지 않는다). 다른 구글 계정으로 시험한다.
-- 돌아온 화면에 다른 오류 문장, 또는 Supabase 기본 주소로 돌아감 → 8단계 **Allow manual linking**, 10단계 Redirect URLs 를 본다.
+- 돌아온 화면에 다른 오류 문장, 또는 Supabase 기본 주소로 돌아감 → 5단계 **Allow manual linking**, 10단계 Redirect URLs 를 본다.
 
 ## 12. Sentry
 
@@ -405,8 +405,8 @@ Edge Function(chat) 오류는 Sentry 로 가지 않는다. 대시보드 **Edge F
 
 | 확인 | 방법 | 기대 |
 |---|---|---|
-| 함수 | 6단계 스모크 | `smoke: ok` |
-| 데이터 | 7단계 `content-range` | products 381, documents 138 |
+| 함수 | 7단계 스모크 | `smoke: ok` |
+| 데이터 | 8단계 `content-range` | products 381, documents 138 |
 | 화면 | `<vercel 주소>` 홈 → 검색 → 제품 | 판정 표시가 보인다 |
 | 새로 고침 | `<vercel 주소>/criteria` 새로 고침 | 404 아님 |
 | 물어보기 | 「턱에 뭐가 났어요」 | 선택지 5개(키 없어도 된다) |
@@ -430,8 +430,8 @@ Edge Function(chat) 오류는 Sentry 로 가지 않는다. 대시보드 **Edge F
 | 6 | 모델 답에 `<think>…</think>` 가 글로 섞이는가 | 화면 물어보기 답을 본다 | 생각 과정이 안 보인다 | reasoning 파트는 `handler.ts` `dropReasoning` 이 뺀다. 글 안에 섞여 오면 `graph.ts` agent 노드에서 `<think>` 블록을 지우는 처리가 필요 |
 | 7 | 조각마다 id 가 같은가(초안 id 와 data-ground draftId 가 맞는가) | 물어보기에서 답이 「근거 확인 중」에서 멈추지 않고 확정되는가 | 확정된다 | `handler.ts` `guarded`·`markTexts`, 화면 `web/src/ask/` |
 | 8 | 재시도·시간 제한 | 2번의 `(d) tools …ms` 와, 도구 3개 + 다시 쓰기 길 질문(「나이아신아마이드 세럼 싼 거 루틴에 넣어도 돼?」)의 시간 | 150초(함수 벽시계 한도) 안 | `index.ts` 21행 `ChatOpenAI` 에 `maxRetries: 1, timeout: 60_000` |
-| 9 | 임베딩 길이 넘침 | 7-3 `ingest-docs.ts`(임베딩 포함)가 HTTP 400 없이 끝나는가 | `documents: 138 chunks …`, 임베딩 행 `/138` | `scripts/lib/embed.ts` 27-32행과 `supabase/functions/chat/lib/embed.ts` 33-38행 body 에 `truncate: "END"` |
-| 10 | 근거 문서 임베딩 | 7-3 키 있는 명령 | 임베딩 행 `/138` | — |
+| 9 | 임베딩 길이 넘침 | 8-3 `ingest-docs.ts`(임베딩 포함)가 HTTP 400 없이 끝나는가 | `documents: 138 chunks …`, 임베딩 행 `/138` | `scripts/lib/embed.ts` 27-32행과 `supabase/functions/chat/lib/embed.ts` 33-38행 body 에 `truncate: "END"` |
+| 10 | 근거 문서 임베딩 | 8-3 키 있는 명령 | 임베딩 행 `/138` | — |
 | 11 | 분류 임계값·차이(threshold 0.5, margin 0.03) | 길별 예시 질문(설계 5.7)으로 분류 결과를 본다. Logs 의 `classify_error` 도 본다 | 트러블 질문은 되묻기, 성분 질문은 근거 | `router.ts` 164-165행. 예시 일부로 맞추고 나머지로 잰다(설계 5.7) |
 | 12 | 지우기 기준 Dice 0.6 | 근거 검사가 문장을 지운 답(data-ground `scrubbed`)을 몇 개 읽어 본다 | 근거 없는 문장만 빠졌다 | `graph.ts` 218행 `SCRUB_DICE` |
 | 13 | KR1 모델 단독 비교 | `NVIDIA_API_KEY` 를 넣은 셸에서 `deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/eval/kr1.ts --model` | 결과 JSON `model` 칸이 `{skipped}` 가 아님 | 모델 호출 코드는 한 번도 돌려 보지 않았다(`scripts/eval/kr1.ts` 84행). 실패하면 Claude 에게 |
@@ -440,7 +440,7 @@ Edge Function(chat) 오류는 Sentry 로 가지 않는다. 대시보드 **Edge F
 
 | # | 확인할 것 | 명령 | 기대 |
 |---|---|---|---|
-| 1 | 약 데이터 넣기 | 계획 5 Task 4 가 합쳐진 뒤, 7단계처럼 `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY` 를 넣은 창에서 `printf 'DATA_GO_KR_KEY: '; read -rs DATA_GO_KR_KEY; echo; export DATA_GO_KR_KEY` 후 `deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/ingest-drugs.ts` | 0건이 아닌 행 수. 0건이면 스크립트가 종료 코드 1 로 끝난다 |
+| 1 | 약 데이터 넣기 | 계획 5 Task 4 가 합쳐진 뒤, 8단계처럼 `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY` 를 넣은 창에서 `printf 'DATA_GO_KR_KEY: '; read -rs DATA_GO_KR_KEY; echo; export DATA_GO_KR_KEY` 후 `deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/ingest-drugs.ts` | 0건이 아닌 행 수. 0건이면 스크립트가 종료 코드 1 로 끝난다 |
 | 2 | 처치 화면의 약 | 화면 트러블 처치(`/care/...`)에서 연고·패치가 일반의약품·의약외품 표시와 함께 보이는가 | 보인다 |
 
 ### Google OAuth 비밀값(로컬에서 구글 왕복을 시험할 때만)
@@ -457,7 +457,7 @@ Edge Function(chat) 오류는 Sentry 로 가지 않는다. 대시보드 **Edge F
 
 ## 15. 되돌리기
 
-- 함수만 이전 상태로: 이전 커밋을 체크아웃한 작업 폴더에서 5단계 명령을 다시 친다.
+- 함수만 이전 상태로: 이전 커밋을 체크아웃한 작업 폴더에서 6단계 명령을 다시 친다.
 - 화면: Vercel **Deployments** 에서 이전 배포의 **… > Promote to Production**(또는 **Instant Rollback**).
 - 비밀값 지우기: `supabase secrets unset --workdir /Users/chaemin/IdealProjects/seongbun-biseo NVIDIA_API_KEY`
 - 키가 새어 나갔으면: NVIDIA 키는 NVIDIA Build 에서 새로 만들고 4단계로 바꾼다. Supabase secret 키는 **Project Settings > API Keys** 에서 새 키를 만들고 옛 키를 지운다. Sentry DSN 은 **Client Keys (DSN)** 에서 새로 만들고 Vercel 값을 바꾼 뒤 Redeploy.
