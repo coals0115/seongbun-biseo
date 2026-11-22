@@ -26,7 +26,7 @@ select ok(has_table_privilege('authenticated','public.messages','select,insert,u
 select ok(has_function_privilege('anon','public.match_documents(extensions.halfvec,int,text[])','execute'), 'anon 은 match_documents 실행 권한');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}';
-select is((select count(*)::int from products), 1, '로그인 사용자는 제품을 읽는다');
+select is((select count(*)::int from products where id = 'T1'), 1, '로그인 사용자는 제품을 읽는다');
 select is((select count(*)::int from shelf_items), 0, 'A 는 B 의 화장대를 못 본다');
 select throws_ok($$insert into shelf_items(user_id,product_id) values ('00000000-0000-0000-0000-00000000000b','T1')$$, '42501', null, 'A 는 B 이름으로 못 담는다');
 select lives_ok($$insert into shelf_items(user_id,product_id) values ('00000000-0000-0000-0000-00000000000a','T1')$$, 'A 는 자기 화장대에 담는다');
@@ -44,7 +44,7 @@ select is((select round(similarity::numeric,3) from match_documents(pg_temp.v(1,
 reset role;
 select is((select skin from profiles where user_id='00000000-0000-0000-0000-00000000000b'), '건성', 'A 는 B 의 프로필을 못 고친다');
 set local role anon;
-select is((select count(*)::int from products), 1, 'anon 은 제품을 읽는다');
+select is((select count(*)::int from products where id = 'T1'), 1, 'anon 은 제품을 읽는다');
 select throws_ok($$insert into profiles(user_id) values ('00000000-0000-0000-0000-00000000000a')$$, '42501', null, 'anon 은 profiles 에 못 쓴다');
 select * from finish();
 rollback;
