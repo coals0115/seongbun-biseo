@@ -109,6 +109,44 @@ Deno.test("일반 질문은 안전 규칙에 안 걸린다", () => {
     assertEquals(safetyRoute(t), null, t);
   }
 });
+Deno.test("안전 규칙 A: 놓치면 안 되는 표현은 derm", () => {
+  const A = [
+    "깊고 단단하고 아파요", "너무 아파요", "만지면 아파요", "누르면 아파요", "통증이 심해요", "열이 있어요",
+    "열이 38도예요", "빨간 게 점점 퍼져요", "점점 커져요", "곪았어요", "피가 계속 나요", "두드러기가 났어요",
+    "물집이 생겼어요", "얼굴이 화끈거려요", "에리스로마이신", "메트로니다졸", "스피로노락톤", "먹는 여드름약",
+    "피부과 다니는 중인데", "여드름이 일주일 넘게 안 낫네요", "트러블이 자꾸 번져요",
+  ];
+  for (const t of A) assertEquals(safetyRoute(t), "derm", t);
+});
+Deno.test("안전 규칙 B: 일반 질문은 null(오탐 없음)", () => {
+  const B = [
+    "번짐 없는 립 추천", "번지는 선크림 추천", "한 달 이상 써야 효과 있어?", "1주일 넘게 쓰면 효과?",
+    "스테로이드 성분 없는 크림", "항생제 안 든 연고", "얼굴이 붓는 날 마사지 크림",
+    "마스카라 번지지 않는 거", "열심히 바르는 중", "처방전 없이 살 수 있는 거",
+    // 「피가 나는 각질 제거 괜찮아?」는 관형형이라 지금은 안 잡는다(판단: 깔끔히 가를 수 없으면 derm 이어도 좋음)
+    "피가 나는 각질 제거 괜찮아?",
+    ...ASK_OPTIONS.filter((o) => o.state !== "deep").map((o) => o.label),
+  ];
+  for (const t of B) assertEquals(safetyRoute(t), null, t);
+});
+Deno.test("되묻기 라벨은 deep 만 빼고 1층에서 trouble 로 간다", async () => {
+  for (const o of ASK_OPTIONS) {
+    const r = await classify([{ role: "user", text: o.label }], deps);
+    if (o.state === "deep") assertEquals([r.route, r.layer], ["derm", 1]);
+    else assertEquals([r.route, r.layer, r.state], ["trouble", 1, o.state]);
+  }
+});
+Deno.test("user 글이 없으면 임베딩을 부르지 않는다", async () => {
+  let called = false;
+  const embed: Embedder = (t, k) => {
+    called = true;
+    return fakeEmbedder()(t, k);
+  };
+  const a = await classify([{ role: "assistant", text: "안녕" }], { embed });
+  assertEquals([a.route, a.layer, called], ["evidence", 3, false]);
+  const b = await classify([], { embed, llmRoute: async () => "mark" });
+  assertEquals([b.route, b.layer, called], ["mark", 3, false]);
+});
 Deno.test("예시 임베딩 캐시는 임베더 인스턴스마다 따로", async () => {
   let calls = 0;
   const inner = fakeEmbedder();

@@ -11,37 +11,55 @@ export const ROUTE_EXAMPLES: Record<Exclude<Route, "derm">, string[]> = EXAMPLES
 const ROUTES = Object.keys(ROUTE_EXAMPLES) as Exclude<Route, "derm">[];
 const ALL_ROUTES = ["evidence", "products", "category", "product", "routine", "trouble", "mark", "derm"] as const;
 
-/** 1층: 처방약 이름과 위험 신호. 재현율 우선이라 넓게 잡는다(띄어쓰기 변형 포함) */
+const SYM = "여드름|트러블|뾰루지|염증|빨간|빨갛|붉|상처|자국|발진|두드러기|고름|부위";
+const DRUG_WORDS = "트레티노인|이소\\s*트레티노인|로아\\s*큐탄|아큐탄|아다팔렌|디페린|에피\\s*듀오|스테로이드|항생제|항생\\s*연고|" +
+  "클린다마이신|클린다|독시사이클린|미노사이클린|에리스로마이신|메트로니다졸|스피로노락톤|" +
+  "tretinoin|isotretinoin|adapalene|steroid|clindamycin|doxycycline";
+// 「스테로이드 성분 없는 크림」「항생제 안 든 연고」처럼 약 이름 바로 뒤에 부정이 오면 그 약 이름은 세지 않는다
+const DRUG_NEGATED = new RegExp(
+  `(${DRUG_WORDS})\\s*(성분\\s*)?(이|가|은|는)?\\s*(없는|없이|안\\s*든|안든|안\\s*들어|프리|free|빼고|무첨가)`,
+  "gi",
+);
+
+/** 1층: 처방약 이름과 위험 신호. 재현율 우선이라 넓게 잡되, 번짐·기간 말은 피부 증상 명사가 가까이 있을 때만(띄어쓰기 변형 포함) */
 export const DERM_PATTERNS: RegExp[] = [
   // 처방약
-  /트레티노인|tretinoin/i,
-  /이소\s*트레티노인|isotretinoin|로아\s*큐탄|roaccutane|아큐탄/i,
-  /아다팔렌|adapalene/i,
-  /디페린|differin/i,
-  /에피\s*듀오|epiduo/i,
-  /스테로이드|steroid/i,
-  /항생제|항생\s*연고|antibiotic/i,
-  /클린다마이신|clindamycin|클린다/i,
-  /독시사이클린|doxycycline|미노사이클린|minocycline/i,
-  /처방\s*(약|받|전|연고)|피부과\s*(약|처방)/,
-  // 위험 신호
-  /깊(고|은|게)?\s*(고\s*)?(아파|아프|아픈|욱신|쑤시)/,
-  /열\s*(이|도|가)?\s*(나|오르|올라|난)/,
-  /열\s*감|열감/,
+  new RegExp(DRUG_WORDS, "i"),
+  /로아큐탄|roaccutane|epiduo|differin|minocycline|antibiotic/i,
+  /먹는\s*(여드름|피부)?\s*약|경구\s*(약|제)/,
+  /처방\s*(약|받|연고)|처방전(?!\s*(없|필요\s*없))|피부과\s*(약|처방|다니|다녀|가|갔|진료|치료)/,
+  // 통증·열
+  /깊.{0,12}아(파|프|픔|픈)/,
+  /(너무|많이|엄청|심하게|진짜|계속|점점)\s*아(파|프|픈)/,
+  /(만지|누르|건드리|닿)(면|니|기만\s*해도)\s*아(파|프|픈)/,
+  /통증/,
+  /열\s*(이|가|도)?\s*(있|나|난)/,
+  /열\s*(이|가|도)\s*(오르|올라)/,
+  /열\s*(이|가)?\s*\d{2}/,
+  /고열|열\s*감/,
+  // 고름·부기·진물·피
+  /곪/,
   /고름\s*(이|도|가)?\s*(퍼|번|차|가득|많)/,
-  /(얼굴|눈|볼|턱|입술|눈두덩|뺨)\s*(이|가|도)?\s*(부어|붓|부었|부은|부풀)/,
-  /붓고|부어오|부어올/,
-  /진물/,
-  /번(져|지는|졌|짐|지고)/,
-  /(일주일|1주일|7일|한\s*달|몇\s*주|2주|이주일)\s*(이상|넘|째|동안\s*안)/,
+  /(얼굴|눈|볼|턱|입술|눈두덩|뺨|부위)\s*(이|가|도)?\s*(부었|부은|부어\s*(올|있|서|요|버)|부풀)/,
+  /부어올|붓고\s*열/,
+  /진물|두드러기|물집|수포|화끈|발진/,
+  /피\s*(가|이)?\s*(계속|자꾸|많이|멈추지|안\s*멎)/,
+  /피\s*(가|이)?\s*나(요|네|서|고)/,
+  /숨\s*(이|쉬기)?\s*(차|가빠|어렵)|호흡\s*곤란/,
+  // 번짐·커짐·기간: 증상 명사가 가까이 있거나 「점점·자꾸」 같은 진행 말이 붙을 때만
+  new RegExp(`(${SYM}).{0,10}(번(져|지|졌|짐|지고)|퍼(져|지|졌|진다|지는)|커(져|지|졌))`),
+  new RegExp(`(번(져|지|졌|지고)|퍼(져|지|졌)|커(져|졌)).{0,10}(${SYM})`),
+  /(점점|자꾸|계속)\s*(커|퍼|번|심해|넓어)/,
+  new RegExp(`(${SYM}).{0,10}(일주일|1주일|7일|한\\s*달|몇\\s*주|2주)\\s*(이상|넘|째)`),
+  new RegExp(`(일주일|1주일|7일|한\\s*달|몇\\s*주|2주)\\s*(이상|넘|째).{0,10}(${SYM})`),
+  /안\s*낫|낫지\s*(않|를\s*않)/,
+  // 흉터
   /(흉터|패인|패였)\s*(가|이|도)?\s*(깊|크게|심)/,
   /깊(은|게)\s*흉터/,
-  /(피|출혈)\s*(가|이)?\s*(나|멈추지|안\s*멎)/,
-  /숨\s*(이|쉬기)?\s*(차|가빠|어렵)|호흡\s*곤란/,
 ];
 
 export function safetyRoute(text: string): "derm" | null {
-  const t = text.normalize("NFC");
+  const t = text.normalize("NFC").replace(DRUG_NEGATED, " ");
   return DERM_PATTERNS.some((p) => p.test(t)) ? "derm" : null;
 }
 
@@ -98,7 +116,9 @@ export async function classify(
 ): Promise<{ route: Route; layer: 1 | 2 | 3; state?: CareState; score?: number }> {
   // assistant 글은 분류에 쓰지 않는다
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
-  const text = lastUser?.text ?? "";
+  // user 글이 하나도 없으면 임베딩을 부르지 않는다. llmRoute 결과, 없으면 기본 길 "evidence"로 3층에서 끝낸다
+  if (!lastUser) return { route: (await deps.llmRoute?.("")) ?? "evidence", layer: 3 };
+  const text = lastUser.text;
 
   // 1층
   if (safetyRoute(text)) return { route: "derm", layer: 1 };
