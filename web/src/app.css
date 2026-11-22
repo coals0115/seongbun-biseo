@@ -362,3 +362,4 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .loadbanner{display:flex;align-items:center;gap:12px;margin:8px 16px 0;padding:10px 14px;border-radius:14px;background:var(--out-soft);color:var(--t1);font-size:14px}
 .loadbanner p{flex:1;margin:0;line-height:1.45}.loadbanner small{display:block;color:var(--t3);font-size:12px;margin-top:2px}
 .loadbanner button{border:0;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:0 14px;min-height:38px;font-size:14px;font-weight:600}
+.askfail{position:absolute;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:7;box-shadow:var(--shadow)}

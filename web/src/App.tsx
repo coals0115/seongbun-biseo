@@ -1,12 +1,13 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
-// 물어보기(ai SDK 포함)는 열 때 읽는다
-const AskSheet = lazy(() => import("./ask/AskSheet").then((m) => ({ default: m.AskSheet })));
+// 물어보기(ai SDK 포함)는 열 때 읽는다(AskHost)
+import { AskHost, type AskRequest } from "./ask/AskHost";
+import { ASK_EVENT, takePendingAsk } from "./ask/open";
 import { contextOf } from "./ask/context";
 import { LoadBanner } from "./components/LoadBanner";
 import { AppDataProvider, useAppData } from "./state";
 import Home from "./screens/Home";
-import Search, { ASK_EVENT } from "./screens/Search";
+import Search from "./screens/Search";
 import Topic from "./screens/Topic";
 import Product from "./screens/Product";
 import Shelf from "./screens/Shelf";
@@ -42,13 +43,16 @@ function Shell() {
   const { sessionReady } = useAppData();
   const { pathname } = useLocation();
   // 열 때마다 새 대화(key). text 가 있으면 열자마자 그 질문을 보낸다
-  const [ask, setAsk] = useState<{ key: number; text?: string } | null>(null);
+  const [ask, setAsk] = useState<AskRequest | null>(null);
   useEffect(() => {
-    const open = (e: Event) => {
-      const text = (e as CustomEvent<{ text?: string }>).detail?.text;
-      setAsk({ key: Date.now(), text: typeof text === "string" ? text : undefined });
+    const open = () => {
+      const p = takePendingAsk();
+      if (!p) return;
+      setAsk({ key: Date.now(), text: typeof p.text === "string" ? p.text : undefined });
     };
     window.addEventListener(ASK_EVENT, open);
+    // 리스너를 달기 전에 화면(깊은 링크의 검색)이 연 요청이 있으면 지금 연다
+    open();
     return () => window.removeEventListener(ASK_EVENT, open);
   }, []);
   return (
@@ -75,18 +79,7 @@ function Shell() {
         <Tab to="/shelf" icon={<svg {...stroke} strokeLinejoin="round"><rect x="5" y="9" width="5" height="11" rx="1.5" /><rect x="14" y="5" width="5" height="15" rx="1.5" /><path d="M3 20h18" /></svg>}>내 화장대</Tab>
         <Tab to="/criteria" icon={<svg {...stroke} strokeLinecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>}>내 기준</Tab>
       </nav>
-      {ask
-        ? (
-          <Suspense fallback={null}>
-            <AskSheet
-              key={ask.key}
-              context={contextOf(pathname)}
-              initialText={ask.text}
-              onClose={() => setAsk(null)}
-            />
-          </Suspense>
-        )
-        : null}
+      <AskHost request={ask} context={contextOf(pathname)} onClose={() => setAsk(null)} onRetry={setAsk} />
     </div>
   );
 }

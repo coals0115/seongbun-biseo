@@ -263,4 +263,25 @@ describe("AskSheet", () => {
     expect(card.textContent).toContain("제외");
     expect(card.textContent).toContain("향료·착향제");
   });
+
+  it("기준 저장을 기다리는 동안 보내기는 바쁨, 그 사이 닫으면 보내지 않는다", async () => {
+    let release!: () => void;
+    const flush = vi.fn(() => new Promise<void>((r) => (release = r)));
+    const { t, calls } = fakeTransport([askReply]);
+    const { unmount } = render(
+      <AppDataContext.Provider value={fakeData({ flush })}>
+        <MemoryRouter>
+          <div className="phone">
+            <AskSheet context={{}} onClose={() => {}} transport={t} saver={{ save: vi.fn(async () => {}) }} />
+          </div>
+        </MemoryRouter>
+      </AppDataContext.Provider>,
+    );
+    ask("턱에 뭐 났어");
+    expect(screen.getByRole("button", { name: "보내기" })).toBeDisabled();
+    unmount();
+    release();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls).toHaveLength(0);
+  });
 });

@@ -140,3 +140,9 @@ test("6 향료를 켜고 제품을 담은 뒤 새로 고쳐도 그대로", async
   await tab(page, "내 화장대").click();
   await expect(page.locator('.list[aria-label="담아 둔 제품"]').getByText(name)).toBeVisible();
 });
+
+test("7 깊은 링크 /search?q=여드름 자국 은 물어보기를 그 질문으로 연다", async ({ page }) => {
+  await ready(page, `/search?q=${encodeURIComponent("여드름 자국")}`);
+  const dialog = page.getByRole("dialog", { name: "물어보기" });
+  await expect(dialog.locator(".msg.me")).toHaveText("여드름 자국");
+});

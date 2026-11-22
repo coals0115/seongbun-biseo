@@ -65,9 +65,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const retry = useCallback(async () => {
     // 로그인부터 다시 하고, 못 읽은 것만 다시 읽는다(이미 읽은 것은 그대로 둔다)
     await retrySession();
-    reloadProducts();
+    if (error) reloadProducts(); // 제품을 이미 읽었으면 다시 읽지 않는다
     await Promise.all([reloadProfile(), reloadShelf()]);
-  }, [retrySession, reloadProducts, reloadProfile, reloadShelf]);
+  }, [retrySession, error, reloadProducts, reloadProfile, reloadShelf]);
   const markRecent = useCallback((id: string) => {
     setRecent((r) => {
       const next = [id, ...r.filter((x) => x !== id)].slice(0, 10);

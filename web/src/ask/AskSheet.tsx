@@ -110,14 +110,29 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
     },
   });
 
-  const busy = status === "submitted" || status === "streaming";
+  // 기준 저장을 기다리는 동안에도 바쁨으로 본다(두 번 보내기 막기)
+  const [flushing, setFlushing] = useState(false);
+  const busy = flushing || status === "submitted" || status === "streaming";
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const send = useCallback((text: string) => {
     const v = text.trim();
     if (!v) return;
     turn.current += 1;
     progress.current.set(turn.current, []);
-    // 서버는 profiles 에서 내 기준을 읽는다. 방금 바꾼 기준이 저장된 뒤에 보낸다(저장 실패여도 보낸다)
-    void flush().catch(() => {}).then(() => sendMessage({ text: v }, { body: { context: ctxRef.current } }));
+    setFlushing(true);
+    // 서버는 profiles 에서 내 기준을 읽는다. 방금 바꾼 기준이 저장된 뒤에 보낸다(저장 실패여도 보낸다).
+    // 기다리는 사이 시트를 닫았으면 보내지 않는다
+    void flush().catch(() => {}).then(() => {
+      if (!alive.current) return;
+      setFlushing(false);
+      void sendMessage({ text: v }, { body: { context: ctxRef.current } });
+    });
   }, [sendMessage, flush]);
 
   const retry = async () => {
