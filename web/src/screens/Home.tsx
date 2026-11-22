@@ -1,6 +1,7 @@
 // 홈 (프로토타입 vHome)
 import { useNavigate } from "react-router-dom";
 import { CONCERN, RULES, TOPIC, type Product } from "@core/mod.ts";
+import { openAsk } from "../ask/open";
 import { useAppData, useProductMap } from "../state";
 import { SearchBox, Sec, TopBar } from "../components/layout";
 import { ProductList } from "../components/ProductRow";
@@ -23,7 +24,8 @@ export default function Home() {
         <SearchBox onQuery={(q) => navigate(`/search?q=${encodeURIComponent(q)}`)} />
         <div className="chiprow">
           <button type="button" onClick={() => navigate(`/search?q=${encodeURIComponent("트러블")}`)}>트러블 났을 때</button>
-          <button type="button" onClick={() => navigate(`/search?q=${encodeURIComponent("자국")}`)}>자국·톤 고민</button>
+          {/* 자국 처치 화면이 아직 없어 물어보기로 보낸다(프로토타입 물어보기 예시 문구) */}
+          <button type="button" onClick={() => openAsk("여드름 자국 지울 수 있어?")}>자국·톤 고민</button>
         </div>
         <div>
           <Sec label="내 기준" btn={["바꾸기", () => navigate("/criteria")]} />

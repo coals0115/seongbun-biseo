@@ -1,7 +1,8 @@
 // 검색 (프로토타입 vSearch). 제품 283개를 이미 다 읽어 두므로 이름·종류·전성분을 브라우저에서 찾는다
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { TOPIC } from "@core/mod.ts";
+import { ASK_EVENT, MARK, openAsk } from "../ask/open";
 import { goodsNoOf } from "../data/products";
 import { useAppData } from "../state";
 import { SearchBox, Sec, TopBar } from "../components/layout";
@@ -22,8 +23,7 @@ const SUGG: [string, string][] = [
   ["https://www.oliveyoung.co.kr/store/goods/예시", "올리브영 링크 붙여넣기"],
 ];
 
-/** 물어보기 시트(계획 4 Task 5)가 이 이벤트를 받아 연다 */
-export const ASK_EVENT = "seongbun:ask";
+export { ASK_EVENT };
 
 export default function Search() {
   const [qs, setQs] = useSearchParams();
@@ -37,6 +37,15 @@ export default function Search() {
   const isLink = q.includes("http") || q.includes("oliveyoung");
   const no = isLink ? goodsNoOf(raw) : null;
   const linked = no ? products.find((p) => p.id.toUpperCase() === no.toUpperCase()) : undefined;
+  // 자국 검색은 물어보기를 그 질문으로 연다. 같은 검색어로는 한 번만(닫은 뒤엔 버튼으로 다시 연다)
+  const mark = !!raw && !(q.includes("http") || q.includes("oliveyoung")) && MARK.test(raw);
+  const asked = useRef<string | null>(null);
+  useEffect(() => {
+    if (mark && asked.current !== raw) {
+      asked.current = raw;
+      openAsk(raw);
+    }
+  }, [mark, raw]);
   useEffect(() => {
     if (linked) {
       markRecent(linked.id);
@@ -63,6 +72,18 @@ export default function Search() {
     if (error) return <p className="note">제품을 불러오지 못했어요. {error}</p>;
     if (isLink) {
       return linked ? null : <p className="note">아직 모아 두지 않은 제품 링크예요.</p>;
+    }
+    // 「여드름 자국」은 자국 고민이다. 트러블 상태 고르기보다 먼저 본다
+    if (mark) {
+      return (
+        <div>
+          <Sec label="톤·자국 고민인가요?" />
+          <p className="note">자국 고민은 물어보기에서 답해요.</p>
+          <button type="button" className="btn-line" style={{ marginTop: 10, width: "100%" }} onClick={() => openAsk(raw)}>
+            물어보기로 질문하기
+          </button>
+        </div>
+      );
     }
     if (TKEY.test(q)) {
       return (
@@ -124,7 +145,7 @@ export default function Search() {
                   type="button"
                   className="btn-line"
                   style={{ marginTop: 10, width: "100%" }}
-                  onClick={() => window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail: { text: raw } }))}
+                  onClick={() => openAsk(raw)}
                 >
                   물어보기로 질문하기
                 </button>
