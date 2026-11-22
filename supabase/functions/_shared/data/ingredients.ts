@@ -18,14 +18,18 @@ export const ALIASES: Record<string, string[]> = {
   "비타민c": VC_ALL,
   "비타c": VC_ALL,
   "vitaminc": VC_ALL,
+  "비타민씨": VC_ALL,
   "ascorbicacid": ["아스코빅애씨드"],
   "아스코르브산": ["아스코빅애씨드"],
   // 레티놀
   "retinol": ["레티놀"],
   "비타민a": ["레티놀"],
-  "retinal": ["레티날"],
-  "레티노이드": ["레티놀", "레티날"],
-  "retinoid": ["레티놀", "레티날"],
+  // 레티날: 실데이터는 「레틴알」이 더 많다(15개 대 2개)
+  "retinal": ["레티날", "레틴알"],
+  "레티날": ["레티날", "레틴알"],
+  "레틴알": ["레틴알", "레티날"],
+  "레티노이드": ["레티놀", "레티날", "레틴알"],
+  "retinoid": ["레티놀", "레티날", "레틴알"],
   // 아젤라익산
   "아젤라산": ["아젤라익산"],
   "azelaicacid": ["아젤라익산"],
@@ -42,3 +46,6 @@ export const ALIASES: Record<string, string[]> = {
   "연어": ["소듐디엔에이"],
   "연어dna": ["소듐디엔에이"],
 };
+
+/** FORM·ACT·CONCERN.ings 밖에서 별칭 값으로 허용하는 전성분 표기(가드 테스트용) */
+export const ALIAS_EXTRA: string[] = ["소듐디엔에이"];

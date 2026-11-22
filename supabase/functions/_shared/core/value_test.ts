@@ -38,3 +38,8 @@ Deno.test("용량이 없는 제품은 함량 확인에서 빠지고 ml당 가격
   const r = compareValue([p], "nia", { cat: "세럼", on: ALL, passOnly: false, inRangeOnly: false });
   assertEquals([r.known.length, r.unknown[0].perMl], [0, null]);
 });
+Deno.test("「레틴알」 제품도 레티날 형태로 가성비 비교에 나온다", () => {
+  const r = compareValue(Object.values(P), "ret", { cat: "세럼", form: "레티날", on: ALL, passOnly: false, inRangeOnly: false });
+  assertEquals(r.form, "레티날");
+  assertEquals([...r.known, ...r.unknown].some(x => x.product.id === "A000000254656"), true);
+});

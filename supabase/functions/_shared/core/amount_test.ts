@@ -28,3 +28,7 @@ Deno.test("제품명 성분(pa)과 다른 성분으로 넘어가면 그 함량�
   assertEquals(amountText(p, "나이아신아마이드"), "함량 모름");
   assertEquals(rangeOf(p, "나이아신아마이드"), null);
 });
+Deno.test("실데이터 표기 「레틴알」·「하이드록시피나콜론레티노에이트」도 레티노이드 형태", () => {
+  assertEquals(formOf(P["A000000254656"], "ret"), { ing: "레틴알", form: "레티날" });
+  assertEquals(formOf(P["A000000251856"], "ret"), { ing: "하이드록시피나콜론레티노에이트", form: "기타 레티노이드" });
+});

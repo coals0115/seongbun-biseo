@@ -2,7 +2,8 @@ import { ACT, FORM } from "../data/forms.ts";
 import { CONCERN } from "../data/concerns.ts";
 import { ALIASES } from "../data/ingredients.ts";
 
-const norm = (s: string): string => s.replace(/\s+/g, "").toLowerCase();
+/** 자모가 풀린(NFD) 입력도 같은 키가 되게 NFC로 맞춘 뒤 공백 제거·소문자 */
+const norm = (s: string): string => s.normalize("NFC").replace(/\s+/g, "").toLowerCase();
 
 const dedupe = (xs: string[]): string[] => [...new Set(xs)];
 
@@ -20,11 +21,15 @@ for (const list of Object.values(ALIASES)) list.forEach(addKnown);
 const ALIAS_MAP = new Map<string, string[]>();
 for (const [k, v] of Object.entries(ALIASES)) ALIAS_MAP.set(norm(k), dedupe(v));
 
-/** 사용자가 쓴 성분 이름을 전성분 표기 목록으로. 모르면 [] (추측하지 않는다). */
+/**
+ * 사용자가 쓴 성분 이름을 전성분 표기 목록으로. 모르면 [] (추측하지 않는다).
+ * 별칭을 먼저 본다: 「레티날」처럼 표기가 둘인 성분은 전성분 표기여도 두 표기를 다 돌려준다
+ */
 export function normalizeIngredient(input: string): string[] {
   const k = norm(input);
   if (!k) return [];
+  const alias = ALIAS_MAP.get(k);
+  if (alias) return [...alias];
   const known = KNOWN.get(k);
-  if (known !== undefined) return [known];
-  return [...(ALIAS_MAP.get(k) ?? [])];
+  return known !== undefined ? [known] : [];
 }

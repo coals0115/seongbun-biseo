@@ -14,3 +14,9 @@ Deno.test("한 제품 안의 레티놀+AHA는 조합 경고를 내지 않는다"
   const both = { ...ret, id: "B", inci: ["레티놀", "글라이콜릭애씨드"] };
   assertEquals(combosFor([both]).some(c => c.id === "ret-aha"), false);
 });
+Deno.test("실데이터 표기 「레틴알」 제품도 레티노이드라 저녁", () => {
+  assertEquals(slotOf(P["A000000254656"]), "pm"); // 아렌시아 레틴알 부스터 샷
+});
+Deno.test("「레틴알」 제품도 레티놀 조합 경고를 받는다", () => {
+  assertEquals(combosFor([P["A000000254656"], vc]).map(c => c.id).includes("ret-vc"), true);
+});

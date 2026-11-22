@@ -13,3 +13,14 @@ Deno.test("비타민C는 순수형과 유도체를 다 돌려준다", () => {
 });
 Deno.test("전성분 표기는 그대로", () => assertEquals(normalizeIngredient("아젤라익산"), ["아젤라익산"]));
 Deno.test("모르는 이름은 추측하지 않는다", () => assertEquals(normalizeIngredient("유니콘추출물"), []));
+Deno.test("레티날은 실데이터 표기 「레틴알」까지 돌려준다", () => {
+  assertEquals(normalizeIngredient("레틴알").includes("레티날"), true);
+  assertEquals(normalizeIngredient("레티날").includes("레틴알"), true);
+  assertEquals(normalizeIngredient("retinal").includes("레틴알"), true);
+  assertEquals(normalizeIngredient("레티노이드").includes("레틴알"), true);
+});
+Deno.test("「비타민씨」도 비타민C로", () => assertEquals(normalizeIngredient("비타민씨")[0], "아스코빅애씨드"));
+Deno.test("자모가 풀린(NFD) 입력도 알아듣는다", () => {
+  assertEquals(normalizeIngredient("니아신아마이드".normalize("NFD")), ["나이아신아마이드"]);
+  assertEquals(normalizeIngredient("레티놀".normalize("NFD")), ["레티놀"]);
+});
