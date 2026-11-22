@@ -90,10 +90,20 @@ Deno.test("트러블 상태를 모르면 되묻고 모델을 안 부른다", asy
   assertEquals(r.last.getType(), "ai");
 });
 
-Deno.test("자국도 상태를 모르면 되묻는다", async () => {
-  const r = await run({ route: fixed("mark") });
-  assert(r.custom.some((c) => c.type === "ask"));
-  assertEquals(r.model.calls, 0);
+Deno.test("자국(mark)은 트러블 상태를 묻지 않고 에이전트가 자국·색소 근거로 답한다", async () => {
+  const r = await run({
+    route: fixed("mark"),
+    text: "여드름 자국 없애는 법",
+    model: [new AIMessage("자국은 이래요")],
+    checker: [json({ unsupported: [] })],
+  });
+  assert(!r.custom.some((c) => c.type === "ask"), JSON.stringify(r.custom));
+  assert(!r.custom.some((c) => c.type === "care"));
+  assertEquals(r.model.calls, 1);
+  assertEquals(r.last.content, "자국은 이래요");
+  // 자국·색소(tone) 고민이라 concernIngredients·searchEvidence 를 쓰라고 알린다
+  const sys = r.model.received[0].filter((m) => m.getType() === "system").map((m) => String(m.content)).join("\n");
+  assert(sys.includes("concernIngredients") && sys.includes("searchEvidence"), sys);
 });
 
 Deno.test("피부과 안내는 고정 문장, 모델을 안 부른다", async () => {

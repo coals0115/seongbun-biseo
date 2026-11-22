@@ -42,6 +42,7 @@ import {
   ASK_TEXT,
   DERM_TEXT,
   GROUND_PROMPT,
+  MARK_PROMPT,
   REWRITE_PROMPT,
   SYSTEM_PROMPT,
   wrapData,
@@ -271,6 +272,7 @@ export function buildGraph(deps: GraphDeps) {
         ),
       );
     }
+    if (s.route === "mark" && !s.state) prompt.push(new SystemMessage(MARK_PROMPT));
     prompt.push(...forModel(s.messages));
     let out = await invokeWithId(bound, prompt, config);
     // 빈 답이고 도구 호출도 없으면 한 번 더 부른다
@@ -361,7 +363,9 @@ export function buildGraph(deps: GraphDeps) {
 
   const afterClassify = (s: S) => {
     if (s.route === "derm") return "derm";
-    if (isTrouble(s.route)) return s.state ? "care" : "ask";
+    if (isTrouble(s.route) && s.state) return "care";
+    // 자국(mark)은 트러블 상태(좁쌀·빨감·고름)를 묻지 않는다. 에이전트가 자국·색소 근거로 답한다
+    if (s.route === "trouble") return "ask";
     return "agent";
   };
   const afterAgent = (s: S) => {
