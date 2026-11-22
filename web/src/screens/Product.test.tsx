@@ -3,7 +3,7 @@ import type { RuleId } from "@core/mod.ts";
 import Product from "./Product";
 import { ALL_RULES, fakeData, renderAt, TEST_PRODUCTS } from "./testkit";
 
-// 착향제(리날룰)만 든 제품
+// 라벤더오일·리날룰(착향제)이 든 제품. 향료 규칙은 둘 다 잡는다
 const ID = "A000000246297";
 
 describe("제품 화면", () => {
@@ -12,7 +12,8 @@ describe("제품 화면", () => {
     const { container, rerenderWith } = renderAt(`/product/${ID}`, "/product/:id", <Product />, on);
     const verdict = () => container.querySelector(".verdict")!;
     expect(verdict().querySelector(".stamp")!.textContent).toBe("제외");
-    expect(verdict().querySelector(".reason .who")!.textContent).toBe("리날룰");
+    const who = [...verdict().querySelectorAll(".reason .who")].map((e) => e.textContent);
+    expect(who).toContain("리날룰");
 
     rerenderWith(fakeData({ rules: new Set<RuleId>() }));
     expect(verdict().querySelector(".stamp")!.textContent).toBe("통과");
