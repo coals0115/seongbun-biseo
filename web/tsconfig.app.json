@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "@core/*": ["../supabase/functions/_shared/core/*"],
+      "@data/*": ["../supabase/functions/_shared/data/*"]
+    }
+  },
+  "include": ["src"],
+  "exclude": [
+    "**/*_test.ts",
+    "**/testdata/**",
+    "../supabase/functions/_shared/**/*_test.ts",
+    "../supabase/functions/_shared/**/testdata/**"
+  ]
+}
