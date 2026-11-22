@@ -1,6 +1,7 @@
 import { assertEquals } from "jsr:@std/assert";
 import { loadProducts } from "./testdata/load.ts";
 import { compareValue } from "./value.ts";
+import { formOf } from "./amount.ts";
 import type { RuleId } from "../data/rules.ts";
 
 const P = loadProducts();
@@ -22,6 +23,15 @@ Deno.test("순수 비타민C 세럼 상위 셋", () => {
 Deno.test("다른 종류(토너)는 섞이지 않는다", () => {
   const r = compareValue(Object.values(P), "nia", { cat: "세럼", on: ALL, passOnly: false, inRangeOnly: false });
   assertEquals(r.known.every(x => x.product.cat === "세럼"), true);
+});
+Deno.test("근거 범위 안만: 범위 정보가 없는 제품도 뺀다", () => {
+  const p = P["A000000203126"];
+  const form = formOf(p, "ret")!.form;
+  const base = { cat: p.cat, form, on: ALL, passOnly: false };
+  assertEquals(compareValue(Object.values(P), "ret", { ...base, inRangeOnly: false }).known.some(x => x.product.id === p.id), true);
+  const r = compareValue(Object.values(P), "ret", { ...base, inRangeOnly: true });
+  assertEquals(r.known.some(x => x.product.id === p.id), false);
+  assertEquals(r.hidden >= 1, true);
 });
 Deno.test("용량이 없는 제품은 함량 확인에서 빠지고 ml당 가격이 null", () => {
   const p = { ...P["A000000225217"], id: "X", ml: null };

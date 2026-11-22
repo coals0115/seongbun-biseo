@@ -52,7 +52,7 @@ export function compareValue(
   const knownAll = mine.filter((p) => isKnown(p, formOf(p, a)!.ing)).map(rowOf);
   const unknown = mine.filter((p) => !isKnown(p, formOf(p, a)!.ing)).map(rowOf);
   const known = knownAll
-    .filter((r) => (!opts.passOnly || r.judgement.level === "pass") && (!opts.inRangeOnly || !r.outOfRange))
+    .filter((r) => (!opts.passOnly || r.judgement.level === "pass") && (!opts.inRangeOnly || rangeOf(r.product, r.ing)?.inRange === true))
     .sort((x, y) => x.perMl! - y.perMl!);
   return { forms, form, known, unknown, hidden: knownAll.length - known.length };
 }
