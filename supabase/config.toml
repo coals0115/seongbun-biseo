@@ -428,6 +428,7 @@ enabled = true
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
 
-# 계획 2에서만 끈다. 계획 5(로그인 붙이기)에서 켠다
+# 게이트웨이 JWT 검사는 끈다. chat 함수가 Authorization 의 사용자 JWT 를 auth.getUser(jwt) 로 직접 확인하고
+# 없거나 틀리면 401 을 준다(supabase/functions/chat/lib/auth.ts). 401 에도 CORS 헤더를 함수가 직접 단다
 [functions.chat]
 verify_jwt = false

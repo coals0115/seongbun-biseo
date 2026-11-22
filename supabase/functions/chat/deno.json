@@ -4,6 +4,7 @@
     "@langchain/langgraph/": "npm:/@langchain/langgraph@1.7.5/",
     "@langchain/core": "npm:@langchain/core@1.5.0",
     "@langchain/core/": "npm:/@langchain/core@1.5.0/",
+    "@langchain/openai": "npm:@langchain/openai@1.8.5",
     "@ai-sdk/langchain": "npm:@ai-sdk/langchain@3.0.179",
     "ai": "npm:ai@7.0.179",
     "@supabase/supabase-js": "npm:@supabase/supabase-js@2.119.2",

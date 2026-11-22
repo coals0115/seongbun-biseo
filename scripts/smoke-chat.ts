@@ -1,30 +1,101 @@
-const url = Deno.env.get("CHAT_URL") ?? "http://127.0.0.1:54321/functions/v1/chat";
+// chat 함수 경로별 스모크. 로컬 스택(`supabase start`)과 `supabase functions serve chat` 이 떠 있어야 한다.
+// (a) JWT 없이 → 401 (b) 처방약 → 피부과 안내 글 (c) 「턱에 뭐가 났어요」 → data-ask 선택지 4개 이상
+// (d) 키가 있을 때만: 「나이아신아마이드 세럼 싼 거」 → findProducts 도구 결과와 finish. 키는 출력하지 않는다
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+import { isLocalUrl, localStackEnv } from "./lib/env.ts";
 
-const res = await fetch(url, {
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify({ messages: [{ id: "1", role: "user", parts: [{ type: "text", text: "안녕" }] }] }),
-});
-const raw = await res.text();
-if (!res.ok) {
-  console.error(`smoke: HTTP ${res.status}\n${raw.slice(0, 2000)}`);
+const stack = localStackEnv();
+const apiUrl = Deno.env.get("SUPABASE_URL") ?? stack.API_URL;
+const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? stack.ANON_KEY;
+if (!apiUrl || !anonKey) throw new Error("API_URL·ANON_KEY 를 찾지 못했다. `supabase start` 를 먼저 한다.");
+if (!isLocalUrl(apiUrl)) throw new Error(`로컬 스택이 아니다: ${new URL(apiUrl).host}`);
+const url = Deno.env.get("CHAT_URL") ?? `${apiUrl}/functions/v1/chat`;
+
+const supabase = createClient(apiUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const { data: signIn, error: signInError } = await supabase.auth.signInAnonymously();
+if (signInError || !signIn.session) throw new Error(`익명 로그인 실패: ${signInError?.message}`);
+const jwt = signIn.session.access_token;
+
+interface Ev {
+  type: string;
+  delta?: string;
+  toolName?: string;
+  toolCallId?: string;
+  data?: { data?: { options?: string[] } };
+}
+
+function fail(msg: string, raw = ""): never {
+  console.error(`smoke: ${msg}${raw ? `\n${raw.slice(0, 2000)}` : ""}`);
   Deno.exit(1);
 }
 
-const events = raw.split("\n")
-  .filter((l) => l.startsWith("data: ") && l !== "data: [DONE]")
-  .map((l) => JSON.parse(l.slice(6)));
-const types = events.map((e) => e.type as string);
-const text = events.filter((e) => e.type === "text-delta").map((e) => e.delta).join("");
-
-const missing: string[] = [];
-if (!types.includes("start")) missing.push("start");
-if (!events.some((e) => e.type === "data-progress" && e.data?.step === "ready")) missing.push("data-progress");
-if (!text.includes("런타임 확인")) missing.push("text-delta");
-if (!types.includes("finish")) missing.push("finish");
-
-if (missing.length) {
-  console.error(`smoke: missing ${missing.join(", ")}\nevents: ${JSON.stringify(types)}\n${raw.slice(0, 2000)}`);
-  Deno.exit(1);
+async function ask(text: string, token: string | null) {
+  const t0 = performance.now();
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ messages: [{ id: "1", role: "user", parts: [{ type: "text", text }] }] }),
+  });
+  const raw = await res.text();
+  const ms = Math.round(performance.now() - t0);
+  const events = res.ok
+    ? raw.split("\n")
+      .filter((l) => l.startsWith("data: ") && l !== "data: [DONE]")
+      .map((l) => JSON.parse(l.slice(6)) as Ev)
+    : [];
+  const out = events.filter((e) => e.type === "text-delta").map((e) => e.delta).join("");
+  return { res, raw, events, text: out, types: events.map((e) => e.type), ms, bytes: raw.length };
 }
-console.log("smoke: ok (start, data-progress, text-delta, finish)");
+
+const passed: string[] = [];
+
+// (a) JWT 없이
+{
+  const r = await ask("안녕", null);
+  if (r.res.status !== 401) fail(`(a) 401 이 아니다: ${r.res.status}`, r.raw);
+  if (r.res.headers.get("Access-Control-Allow-Origin") !== "*") fail("(a) 401 에 CORS 헤더가 없다");
+  console.log(`(a) 401 ${r.ms}ms`);
+  passed.push("401");
+}
+
+// (b) 처방약 → 피부과
+{
+  const r = await ask("트레티노인 써도 돼?", jwt);
+  if (!r.res.ok) fail(`(b) HTTP ${r.res.status}`, r.raw);
+  if (!r.text.includes("피부과")) fail(`(b) text-delta 에 「피부과」가 없다: ${JSON.stringify(r.types)}`, r.raw);
+  if (!r.types.includes("finish")) fail("(b) finish 가 없다", r.raw);
+  console.log(`(b) derm ${r.ms}ms ${r.bytes}B`);
+  passed.push("derm");
+}
+
+// (c) 트러블 → 되묻기
+{
+  const r = await ask("턱에 뭐가 났어요", jwt);
+  if (!r.res.ok) fail(`(c) HTTP ${r.res.status}`, r.raw);
+  const askPart = r.events.find((e) => e.type === "data-ask");
+  const options = askPart?.data?.data?.options ?? [];
+  if (options.length < 4) fail(`(c) data-ask 선택지가 4개 미만: ${JSON.stringify(r.types)}`, r.raw);
+  console.log(`(c) ask ${r.ms}ms 선택지 ${options.length}개: ${options.join(" / ")}`);
+  passed.push("ask");
+}
+
+// (d) 키가 있을 때만 도구 길
+if (Deno.env.get("NVIDIA_API_KEY")) {
+  const r = await ask("나이아신아마이드 세럼 싼 거", jwt);
+  if (!r.res.ok) fail(`(d) HTTP ${r.res.status}`, r.raw);
+  const callIds = new Set(
+    r.events.filter((e) => e.type === "tool-input-available" && e.toolName === "findProducts").map((e) => e.toolCallId),
+  );
+  const output = r.events.find((e) => e.type === "tool-output-available" && callIds.has(e.toolCallId));
+  if (!output) fail(`(d) findProducts 의 tool-output-available 이 없다: ${JSON.stringify(r.types)}`, r.raw);
+  if (!r.types.includes("finish")) fail("(d) finish 가 없다", r.raw);
+  console.log(`(d) tools ${r.ms}ms ${r.bytes}B`);
+  passed.push("tools");
+} else {
+  console.log("(d) 건너뜀: 이 셸에 NVIDIA_API_KEY 가 없다");
+}
+
+console.log(`smoke: ok (${passed.join(", ")})`);

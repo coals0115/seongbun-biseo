@@ -1,7 +1,7 @@
 // 세 층 질문 분류: (1) 안전 규칙 (2) 의미 기반 예시 거리 (3) LLM. 1층은 뒤 층이 못 뒤집는다
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { z } from "zod";
-import { ASK_OPTIONS } from "../_shared/core/mod.ts";
+import { ASK_OPTIONS, concernsFromText } from "../_shared/core/mod.ts";
 import type { CareState } from "../_shared/core/mod.ts";
 import type { Embedder } from "./lib/embed.ts";
 import { ROUTE_EXAMPLES as EXAMPLES } from "./data/route_examples.ts";
@@ -80,6 +80,31 @@ export function readAskAnswer(messages: { role: string; text: string }[]): CareS
   const hit = ASK_OPTIONS.find((o) => norm(o.label) === norm(last.text));
   if (!hit) return null;
   return hit.state === "deep" ? "derm" : hit.state;
+}
+
+// 「턱에 뭐가 났어요」처럼 고민 낱말 없이 「뭐가 났다」로 말하는 트러블. 「났」은 「나」와 다른 글자라 CONCERN.acne 의 「뭐가 나」에 안 걸린다
+const TROUBLE_SAID = /(뭐|뭔가|무언가)\s*(가|이)?\s*(났|나서|나요|나네|올라|생겼|생기|돋)/;
+
+/**
+ * 키(임베딩·LLM)가 없을 때 쓰는 분류. 1층(안전 규칙·되묻기 답)은 classify 와 같고, 의미 기반 층 대신
+ * 고민 낱말(core CONCERN.kw 의 여드름·자국 + 「뭐가 났다」)로 trouble·mark 만 고른다. 나머지는 evidence(3층 자리)
+ */
+export function keywordRoute(
+  messages: { role: string; text: string }[],
+): { route: Route; layer: 1 | 2 | 3; state?: CareState } {
+  const lastUser = [...messages].reverse().find((m) => m.role === "user");
+  if (!lastUser) return { route: "evidence", layer: 3 };
+  const text = lastUser.text.normalize("NFC");
+  if (safetyRoute(text)) return { route: "derm", layer: 1 };
+  const ans = readAskAnswer(messages);
+  if (ans === "derm") return { route: "derm", layer: 1 };
+  if (ans) return { route: "trouble", layer: 1, state: ans };
+  const concerns = concernsFromText(text).map((c) => c.id);
+  if (concerns.includes("tone") && /자국|흔적/.test(text) && !concerns.includes("acne")) {
+    return { route: "mark", layer: 2 };
+  }
+  if (concerns.includes("acne") || TROUBLE_SAID.test(text)) return { route: "trouble", layer: 2 };
+  return { route: "evidence", layer: 3 };
 }
 
 export interface RouteDeps {

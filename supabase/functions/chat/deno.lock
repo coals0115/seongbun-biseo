@@ -5,8 +5,9 @@
     "jsr:@std/assert@1.0.19": "1.0.19",
     "jsr:@std/internal@^1.0.12": "1.0.14",
     "npm:@ai-sdk/langchain@3.0.179": "3.0.179_@langchain+core@1.5.0_@langchain+langgraph@1.7.5_zod@4.6.7",
-    "npm:@langchain/core@1.5.0": "1.5.0",
+    "npm:@langchain/core@1.5.0": "1.5.0_openai@7.62.0",
     "npm:@langchain/langgraph@1.7.5": "1.7.5_@langchain+core@1.5.0_zod@4.6.7",
+    "npm:@langchain/openai@1.8.5": "1.8.5_@langchain+core@1.5.0",
     "npm:@supabase/supabase-js@2.119.2": "2.119.2",
     "npm:ai@7.0.179": "7.0.179_zod@4.6.7",
     "npm:zod@4.6.7": "4.6.7"
@@ -63,7 +64,7 @@
     "@cfworker/json-schema@4.1.6": {
       "integrity": "sha512-YzVGTHXf4bzlyAL5KAvHYCdNbbt6zM5cYkAgxqxQPDQM6aZ4ShIIN5yJ+6q7YeonnevxT8k/LmD2tJi/jOiKkg=="
     },
-    "@langchain/core@1.5.0": {
+    "@langchain/core@1.5.0_openai@7.62.0": {
       "integrity": "sha512-MhkmHmiBr5iNNJNt2OV6JE91953fIVwI4/krM8De4sKjBZTs/aXxAk3iRJ9i7fuUzd4qFHTcUf6e7Fmtp4B9ug==",
       "dependencies": [
         "@cfworker/json-schema",
@@ -99,6 +100,15 @@
         "@langchain/langgraph-sdk",
         "@langchain/protocol",
         "@standard-schema/spec",
+        "zod"
+      ]
+    },
+    "@langchain/openai@1.8.5_@langchain+core@1.5.0": {
+      "integrity": "sha512-BOwfSNIquC+8E5hJqoYiO7PTuXDo271bMNHeKk+KYFG9+mY5cJ9O5gfnvhEy0Y+AlE6gi5XfVtVrWbvRcZs2iA==",
+      "dependencies": [
+        "@langchain/core",
+        "js-tiktoken",
+        "openai",
         "zod"
       ]
     },
@@ -198,15 +208,28 @@
     "json-schema@0.4.0": {
       "integrity": "sha512-es94M3nTIfsEPisRafak+HDLfHXnKBhV3vU5eqPcS3flIWqcxJWgXHXiey3YrpaNsanY5ei1VoYEbOzijuq9BA=="
     },
-    "langsmith@0.13.1": {
+    "langsmith@0.13.1_openai@7.62.0_zod@4.6.7": {
       "integrity": "sha512-9MIiVbmyFI0f1VVNp5eYVrsQGVKa/w+Rc1LvX/q5ooH73SdppTaK010pWXGxK6cxbzxX+3AaCzSPJ+QsxZGckA==",
       "dependencies": [
+        "openai",
         "p-queue@6.6.2"
+      ],
+      "optionalPeers": [
+        "openai"
       ]
     },
     "mustache@4.2.0": {
       "integrity": "sha512-71ippSywq5Yb7/tVYyGbkBggbU8H3u5Rz56fH60jGFgr8uHwxs+aSKeqmluIVzM0m0kB7xQjKS6qPfd0b2ZoqQ==",
       "bin": true
+    },
+    "openai@7.62.0_zod@4.6.7": {
+      "integrity": "sha512-dehzgY2anBfU3H+FfWHCVjhb9ZRYzahzNpvmMExTmMaeU11i51NJIMJPDctgLiP4+pCh53KIsLVQ66ucKyDNMA==",
+      "dependencies": [
+        "zod"
+      ],
+      "optionalPeers": [
+        "zod"
+      ]
     },
     "p-finally@1.0.0": {
       "integrity": "sha512-LICb2p9CB7FS+0eR1oqWnHhp0FljGLZCWBE9aix0Uye9W8LTQPwMTYVGWQWIw9RdQiDg4+epXQODwIYJtSJaow=="
@@ -253,6 +276,7 @@
       "npm:@ai-sdk/langchain@3.0.179",
       "npm:@langchain/core@1.5.0",
       "npm:@langchain/langgraph@1.7.5",
+      "npm:@langchain/openai@1.8.5",
       "npm:@supabase/supabase-js@2.119.2",
       "npm:ai@7.0.179",
       "npm:zod@4.6.7"

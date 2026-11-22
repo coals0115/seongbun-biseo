@@ -2,7 +2,7 @@ import { assertEquals } from "@std/assert";
 import { fakeEmbedder } from "./lib/embed.ts";
 import type { Embedder } from "./lib/embed.ts";
 import { ASK_OPTIONS, CARE } from "../_shared/core/mod.ts";
-import { classify, DERM_PATTERNS, readAskAnswer, ROUTE_EXAMPLES, safetyRoute } from "./router.ts";
+import { classify, DERM_PATTERNS, keywordRoute, readAskAnswer, ROUTE_EXAMPLES, safetyRoute } from "./router.ts";
 import type { Route } from "./router.ts";
 
 const deps = { embed: fakeEmbedder() };
@@ -162,4 +162,42 @@ Deno.test("예시 임베딩 캐시는 임베더 인스턴스마다 따로", asyn
   // 다른 임베더(차원이 다름)는 자기 캐시를 만든다. 공유하면 차원이 달라 점수가 깨진다
   const r = await classify(q, { embed: fakeEmbedder(64) });
   assertEquals(r.route, "evidence");
+});
+
+// 키(임베딩·LLM)가 없을 때의 분류: 1층 + 고민 낱말
+Deno.test("keywordRoute: 1층은 그대로(처방약·위험 신호·되묻기 답)", () => {
+  assertEquals(keywordRoute([{ role: "user", text: "트레티노인 써도 돼?" }]), { route: "derm", layer: 1 });
+  assertEquals(keywordRoute([{ role: "user", text: "턱에 난 게 깊고 아파요" }]).route, "derm");
+  for (const o of ASK_OPTIONS) {
+    const r = keywordRoute([{ role: "user", text: o.label }]);
+    if (o.state === "deep") assertEquals(r, { route: "derm", layer: 1 });
+    else assertEquals(r, { route: "trouble", layer: 1, state: o.state });
+  }
+});
+Deno.test("keywordRoute: 트러블 말은 trouble(상태 모름) → 되묻기", () => {
+  for (
+    const text of [
+      "턱에 뭐가 났어요",
+      "볼에 뭐 났어",
+      "이마에 뭔가 올라왔어요",
+      "여드름 났는데 지금 뭐 발라?",
+      "뾰루지 났는데 뭐 바르면 좋아?",
+      "좁쌀 여드름이 자꾸 생겨요",
+    ]
+  ) {
+    assertEquals(keywordRoute([{ role: "user", text }]), { route: "trouble", layer: 2 }, text);
+  }
+});
+Deno.test("keywordRoute: 자국 말은 mark", () => {
+  assertEquals(keywordRoute([{ role: "user", text: "여드름 자국 없애는 법 알려 줘" }]).route, "mark");
+  assertEquals(keywordRoute([{ role: "user", text: "갈색 자국 없앨 수 있어?" }]).route, "mark");
+});
+Deno.test("keywordRoute: 나머지는 evidence(3층 자리), assistant 글은 안 본다", () => {
+  assertEquals(keywordRoute([{ role: "user", text: "나이아신아마이드 세럼 싼 거" }]), { route: "evidence", layer: 3 });
+  assertEquals(keywordRoute([{ role: "user", text: "PDRN 진짜 효과 있어?" }]).route, "evidence");
+  assertEquals(
+    keywordRoute([{ role: "user", text: "PDRN 효과?" }, { role: "assistant", text: "턱에 뭐가 났어요" }]).route,
+    "evidence",
+  );
+  assertEquals(keywordRoute([]), { route: "evidence", layer: 3 });
 });
