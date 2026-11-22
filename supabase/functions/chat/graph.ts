@@ -70,6 +70,8 @@ export const GraphState = Annotation.Root({
   unsupported: Annotation<string[]>({ reducer: (_a, b) => b, default: () => [] }),
   /** 다시 쓰기가 바꾼 초안의 id */
   replaces: Annotation<string | undefined>(),
+  /** 답이 비었다(두 번 불러도 빈 답, 또는 빈 다시 쓰기). fallback 노드가 고정 안내로 끝낸다 */
+  empty: Annotation<boolean>({ reducer: (_a, b) => b, default: () => false }),
 });
 type S = typeof GraphState.State;
 type Cfg = LangGraphRunnableConfig;
@@ -146,6 +148,16 @@ async function invokeWithId(
     return new AIMessage({ content: out.content, tool_calls: out.tool_calls, id: `run-${runId}` });
   }
   return out;
+}
+
+/** 공백뿐인 답은 글 파트로 흘렀을 수 있다(「  」도 text-start 가 된다). 근거 검사 없이 숨기게 알린다 */
+function hideBlank(m: AIMessage, config: Cfg) {
+  if (!textOf(m) || !m.id) return;
+  config.writer?.({
+    type: "ground",
+    id: `ground-${m.id}`,
+    data: { draftId: m.id, pass: false, unsupported: [], empty: true },
+  });
 }
 
 /** 비교용: NFC, 공백 전부 제거 */
@@ -274,10 +286,17 @@ export function buildGraph(deps: GraphDeps) {
     }
     if (s.route === "mark" && !s.state) prompt.push(new SystemMessage(MARK_PROMPT));
     prompt.push(...forModel(s.messages));
+    const isEmpty = (m: AIMessage) => !textOf(m).trim() && !m.tool_calls?.length;
     let out = await invokeWithId(bound, prompt, config);
-    // 빈 답이고 도구 호출도 없으면 한 번 더 부른다
-    if (!textOf(out).trim() && !out.tool_calls?.length) {
+    // 빈 답이고 도구 호출도 없으면 한 번 더 부른다. 공백뿐인 초안도 글 파트로 흘렀을 수 있으니 숨긴다
+    if (isEmpty(out)) {
+      hideBlank(out, config);
       out = await invokeWithId(bound, prompt, config);
+      // 그래도 비면 고정 안내(fallback 노드). 빈 답은 대화 기록에 넣지 않는다
+      if (isEmpty(out)) {
+        hideBlank(out, config);
+        return { empty: true };
+      }
     }
     // 도구 호출과 같이 낸 글(「찾아볼게요」 같은 머리말)은 근거 검사를 안 거친다. 화면에서 숨기게 알린다
     if (out.tool_calls?.length && textOf(out).trim()) {
@@ -334,6 +353,16 @@ export function buildGraph(deps: GraphDeps) {
     ];
     // 도구 없는 모델. 답은 새 id 로 흐르고, 대화 기록에서 초안을 뺀다
     const out = await invokeWithId(model, input, config);
+    if (!textOf(out).trim()) {
+      // 빈 다시 쓰기: 초안은 이미 숨겼다. fallback 노드가 고정 안내로 바꾼다
+      hideBlank(out, config);
+      return {
+        messages: [new RemoveMessage({ id: draft.id! })],
+        rewrites: s.rewrites + 1,
+        replaces: draft.id,
+        empty: true,
+      };
+    }
     return {
       messages: [new RemoveMessage({ id: draft.id! }), new AIMessage({ content: textOf(out), id: out.id })],
       rewrites: s.rewrites + 1,
@@ -361,6 +390,17 @@ export function buildGraph(deps: GraphDeps) {
     return { messages: [new AIMessageChunk({ content: text, id: answer.id })], unsupported: [] };
   }
 
+  /** 빈 답 대신 고정 안내. 근거 검사를 안 거치는 고정 글이라 pass=true, fixed=true 로 바로 확정한다 */
+  function fallback(s: S, config: Cfg) {
+    const id = `fixed-${crypto.randomUUID()}`;
+    config.writer?.({
+      type: "ground",
+      id: `ground-${id}`,
+      data: { draftId: id, ...(s.replaces ? { replaces: s.replaces } : {}), pass: true, unsupported: [], fixed: true },
+    });
+    return { messages: [new AIMessageChunk({ content: SCRUB_FALLBACK, id })], empty: false };
+  }
+
   const afterClassify = (s: S) => {
     if (s.route === "derm") return "derm";
     if (isTrouble(s.route) && s.state) return "care";
@@ -369,9 +409,11 @@ export function buildGraph(deps: GraphDeps) {
     return "agent";
   };
   const afterAgent = (s: S) => {
+    if (s.empty) return "fallback";
     const last = s.messages.at(-1) as AIMessage;
     return last?.tool_calls?.length ? "tools" : "ground";
   };
+  const afterRewrite = (s: S) => (s.empty ? "fallback" : "ground");
   const afterGround = (s: S) => (!s.unsupported.length ? END : s.rewrites < 1 ? "rewrite" : "scrub");
 
   return new StateGraph(GraphState)
@@ -384,16 +426,18 @@ export function buildGraph(deps: GraphDeps) {
     .addNode("ground", ground)
     .addNode("rewrite", rewrite)
     .addNode("scrub", scrub)
+    .addNode("fallback", fallback)
     .addEdge(START, "classify")
     .addConditionalEdges("classify", afterClassify, ["derm", "ask", "care", "agent"])
     .addEdge("derm", END)
     .addEdge("ask", END)
     .addEdge("care", "agent")
-    .addConditionalEdges("agent", afterAgent, ["tools", "ground"])
+    .addConditionalEdges("agent", afterAgent, ["tools", "ground", "fallback"])
     .addEdge("tools", "agent")
     .addConditionalEdges("ground", afterGround, ["rewrite", "scrub", END])
-    .addEdge("rewrite", "ground")
+    .addConditionalEdges("rewrite", afterRewrite, ["ground", "fallback"])
     .addEdge("scrub", END)
+    .addEdge("fallback", END)
     .compile()
     .withConfig({ recursionLimit: RECURSION_LIMIT });
 }

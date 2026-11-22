@@ -411,6 +411,50 @@ Deno.test("빈 답이고 도구 호출도 없으면 한 번 더 부른다", asyn
   assertEquals(r.last.content, "PDRN 근거는 이래요");
 });
 
+Deno.test("두 번 불러도 빈 답이면 고정 안내 글과 fixed 근거 결과(pass=true)로 끝낸다", async () => {
+  const r = await run({ route: fixed("evidence"), model: [new AIMessage(""), new AIMessage("")] });
+  assertEquals(r.model.calls, 2);
+  assertEquals(r.checker.calls, 0);
+  assertEquals(r.last.content, SCRUB_FALLBACK);
+  const fid = idOfText(r.aiById, SCRUB_FALLBACK);
+  assert(fid, JSON.stringify([...r.aiById]));
+  assertEquals(r.last.id, fid);
+  assertEquals(r.grounds.at(-1)!.id, `ground-${fid}`);
+  assertEquals(r.grounds.at(-1)!.data, { draftId: fid, pass: true, unsupported: [], fixed: true });
+});
+
+Deno.test("다시 쓴 답이 비면 고정 안내 글로 초안을 바꾼다", async () => {
+  const r = await run({
+    route: fixed("products"),
+    model: [new AIMessage("가짜제품이 1등이에요"), new AIMessage("")],
+    checker: [json({ unsupported: ["가짜제품이 1등이에요"] })],
+  });
+  assertEquals(r.checker.calls, 1);
+  const draftId = idOfText(r.aiById, "가짜제품이 1등이에요")!;
+  const fid = idOfText(r.aiById, SCRUB_FALLBACK)!;
+  assert(draftId && fid, JSON.stringify([...r.aiById]));
+  assertEquals(r.grounds.map((g) => g.data), [
+    { draftId, pass: false, unsupported: ["가짜제품이 1등이에요"] },
+    { draftId: fid, replaces: draftId, pass: true, unsupported: [], fixed: true },
+  ]);
+  const ais = r.values.messages.filter((m) => m.getType() === "ai");
+  assertEquals(ais.map((m) => m.content), [SCRUB_FALLBACK]);
+});
+
+Deno.test("공백뿐인 초안은 흐르더라도 근거 결과(pass=false)로 숨긴다", async () => {
+  const r = await run({
+    route: fixed("evidence"),
+    model: [new AIMessage("  "), new AIMessage("PDRN 근거는 이래요")],
+    checker: [json({ unsupported: [] })],
+  });
+  const blankId = idOfText(r.aiById, "  ");
+  assert(blankId, JSON.stringify([...r.aiById]));
+  const g = r.grounds.find((x) => x.data.draftId === blankId);
+  assert(g, JSON.stringify(r.grounds));
+  assertEquals(g.data, { draftId: blankId, pass: false, unsupported: [], empty: true });
+  assertEquals(r.last.content, "PDRN 근거는 이래요");
+});
+
 Deno.test("붙여 넣은 상세페이지는 data 블록으로 감싸 모델에 간다", async () => {
   const page = [
     "제품명: 테스트 세럼",
