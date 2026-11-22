@@ -1,0 +1,7 @@
+# 창 없는 Chrome 프로필과 점검용 캡처는 올리지 않는다
+.chrome-profile/
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/reference/
+prototype/var-*.html
+.DS_Store
