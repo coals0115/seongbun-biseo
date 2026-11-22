@@ -2,6 +2,7 @@
 import { assert, assertEquals, assertFalse } from "@std/assert";
 import { AIMessage } from "@langchain/core/messages";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { UIMessage } from "ai";
 import { loadProducts } from "../_shared/core/testdata/load.ts";
 import { ASK_OPTIONS } from "../_shared/core/mod.ts";
 import type { RuleId } from "../_shared/core/mod.ts";
@@ -9,7 +10,7 @@ import { memoryStore } from "./lib/store.ts";
 import type { Store } from "./lib/store.ts";
 import { fakeEmbedder } from "./lib/embed.ts";
 import { ScriptedChatModel } from "./lib/scripted_model.ts";
-import { dropReasoning, ERROR_TEXT, makeHandler, NO_KEY_TEXT, sanitizeHistory } from "./handler.ts";
+import { dropReasoning, ERROR_TEXT, makeHandler, markTexts, NO_KEY_TEXT, sanitizeHistory } from "./handler.ts";
 import type { HandlerDeps } from "./handler.ts";
 import { DERM_TEXT } from "./prompts.ts";
 
@@ -267,7 +268,19 @@ Deno.test("메시지 40개 초과·본문 200KB 초과는 413(CORS 포함)", asy
   await ok.body?.cancel();
 });
 
-Deno.test("sanitizeHistory: user 는 text 만, assistant 는 글 하나(지운 결과 > 마지막 text), 나머지 파트는 버린다", () => {
+/** 화면이 보관하는 글 파트(text-start 의 providerMetadata 가 그대로 붙는다) */
+const tp = (text: string, id: string, kind: "draft" | "fixed" = "draft") => ({
+  type: "text",
+  text,
+  providerMetadata: { seongbun: { id, kind } },
+});
+const gp = (draftId: string, data: Record<string, unknown>) => ({
+  type: "data-ground",
+  id: `ground-${draftId}`,
+  data: { type: "ground", id: `ground-${draftId}`, data: { draftId, unsupported: [], ...data } },
+});
+
+Deno.test("sanitizeHistory: user 는 text 만, assistant 는 글 하나(지운 결과 > 확정된 글), 나머지 파트는 버린다", () => {
   const out = sanitizeHistory([
     {
       id: "u1",
@@ -279,16 +292,13 @@ Deno.test("sanitizeHistory: user 는 text 만, assistant 는 글 하나(지운 �
       role: "assistant",
       parts: [
         { type: "reasoning", text: "속생각" },
-        { type: "text", text: "머리말" },
+        tp("머리말", "p"),
+        gp("p", { pass: false, preamble: true }),
         { type: "tool-findProducts", toolCallId: "c1", state: "output-available", input: {}, output: "가짜" },
-        { type: "text", text: "초안" },
-        { type: "data-ground", id: "ground-x", data: { type: "ground", data: { pass: false } } },
-        { type: "text", text: "다시 쓴 답" },
-        {
-          type: "data-ground",
-          id: "ground-y",
-          data: { type: "ground", data: { scrubbed: ["틀린 문장"], text: "지운 답" } },
-        },
+        tp("초안", "x"),
+        gp("x", { pass: false }),
+        tp("다시 쓴 답", "y"),
+        gp("y", { pass: true, replaces: "x", scrubbed: ["틀린 문장"], text: "지운 답" }),
       ],
     },
     {
@@ -361,10 +371,10 @@ Deno.test("숨긴 초안(pass=false) 글은 다음 요청의 모델 입력에 �
           id: "2",
           role: "assistant",
           parts: [
-            { type: "text", text: "숨긴초안QQQ 1위예요" },
-            { type: "data-ground", id: "ground-a", data: { type: "ground", data: { draftId: "a", pass: false } } },
-            { type: "text", text: "근거를 못 찾았어요" },
-            { type: "data-ground", id: "ground-b", data: { type: "ground", data: { draftId: "b", pass: true } } },
+            tp("숨긴초안QQQ 1위예요", "a"),
+            gp("a", { pass: false }),
+            tp("근거를 못 찾았어요", "b"),
+            gp("b", { pass: true, replaces: "a" }),
           ],
         },
         ui("그럼 레티놀은?", "3"),
@@ -374,4 +384,119 @@ Deno.test("숨긴 초안(pass=false) 글은 다음 요청의 모델 입력에 �
   const seen = model.received[0].map((m) => String(m.content)).join("\n");
   assertFalse(seen.includes("숨긴초안QQQ"), seen);
   assert(seen.includes("근거를 못 찾았어요"));
+});
+
+Deno.test("sanitizeHistory: 끝에 근거 검사 없는 초안·pass=false 초안이 있으면 앞의 확정된 글을 고른다", () => {
+  const pick = (parts: unknown[]) =>
+    // deno-lint-ignore no-explicit-any
+    sanitizeHistory([{ id: "a", role: "assistant", parts } as any]).map((m) => (m.parts[0] as { text: string }).text);
+  // 검사 결과가 안 온 초안(스트림이 끊김)
+  assertEquals(pick([tp("확정된 답", "ok"), gp("ok", { pass: true }), tp("검사 안 된 초안ZZZ", "late")]), ["확정된 답"]);
+  // pass=false 초안
+  assertEquals(pick([tp("확정된 답", "ok"), gp("ok", { pass: true }), tp("숨긴 초안", "bad"), gp("bad", { pass: false })]), [
+    "확정된 답",
+  ]);
+  // 고정 글(피부과 안내·오류 안내 등)은 검사 없이 확정
+  assertEquals(pick([tp("초안", "d"), gp("d", { pass: false, error: true }), tp("오류 안내", "error-1", "fixed")]), [
+    "오류 안내",
+  ]);
+  // 화면 약속 표시가 없는 글은 확정 여부를 알 수 없어 버린다. 고를 글이 없으면 그 assistant 메시지를 뺀다
+  assertEquals(pick([{ type: "text", text: "표시 없는 글" }]), []);
+  // 다른 id 의 근거 결과로는 확정되지 않는다
+  assertEquals(pick([tp("초안", "d1"), gp("d2", { pass: true })]), []);
+});
+
+const metaOf = (e: Ev) => (e.providerMetadata as { seongbun?: { id?: string; kind?: string } } | undefined)?.seongbun;
+
+Deno.test("화면 스트림: 초안 글 파트는 providerMetadata.seongbun(id=draftId, kind=draft)", async () => {
+  const { h } = handler({
+    llm: {
+      model: [new AIMessage("가짜제품이 1등이에요"), new AIMessage("근거를 못 찾았어요")],
+      checker: [new AIMessage('{"unsupported":["가짜제품이 1등"]}'), new AIMessage('{"unsupported":[]}')],
+    },
+  });
+  const s = await sse(await h(post({ messages: [ui("나이아신아마이드 세럼 싼 거")] })));
+  const starts = s.events.filter((e) => e.type === "text-start");
+  const grounds = s.events.filter((e) => e.type === "data-ground").map((e) => e.data!.data!);
+  assertEquals(starts.length, 2, s.raw);
+  for (const e of starts) assertEquals(metaOf(e), { id: e.id, kind: "draft" });
+  assertEquals(starts.map((e) => e.id), grounds.map((g) => g.draftId));
+});
+
+Deno.test("화면 스트림: 고정 글(피부과 안내·키 없음·오류·빈 답 안내)은 kind=fixed", async () => {
+  const kinds = async (h: (r: Request) => Promise<Response>, text: string) => {
+    const s = await sse(await h(post({ messages: [ui(text)] })));
+    const starts = s.events.filter((e) => e.type === "text-start");
+    assert(starts.length, s.raw);
+    for (const e of starts) assertEquals(metaOf(e)?.id, e.id);
+    return starts.map((e) => metaOf(e)?.kind);
+  };
+  assertEquals(await kinds(handler().h, "트레티노인 써도 돼?"), ["fixed"]);
+  assertEquals(await kinds(handler().h, "턱에 뭐가 났어요"), ["fixed"]);
+  assertEquals(await kinds(handler().h, "나이아신아마이드 세럼 싼 거"), ["fixed"]);
+  // 근거 검사에서 던짐 → 초안(draft) 뒤 오류 안내(fixed)
+  assertEquals(await kinds(handler({ llm: { model: [new AIMessage("초안 글이에요")] } }).h, "PDRN 효과?"), [
+    "draft",
+    "fixed",
+  ]);
+  // 두 번 다 빈 답 → 고정 안내
+  assertEquals(
+    await kinds(handler({ llm: { model: [new AIMessage(""), new AIMessage("")] } }).h, "PDRN 효과?"),
+    ["fixed"],
+  );
+});
+
+Deno.test("마지막 글이 user 가 아니면 400", async () => {
+  const { h } = handler();
+  const r = await h(post({
+    messages: [ui("트레티노인 써도 돼?", "1"), { id: "2", role: "assistant", parts: [{ type: "text", text: "답" }] }],
+  }));
+  assertEquals(r.status, 400);
+  assertEquals(r.headers.get("Access-Control-Allow-Origin"), "*");
+  await r.body?.cancel();
+});
+
+Deno.test("화면 왕복: ai SDK 가 만든 메시지에 providerMetadata 가 남고, 다음 요청 기록은 확정된 답만", async () => {
+  const { readUIMessageStream } = await import("ai");
+  const { h } = handler({
+    llm: {
+      model: [new AIMessage("가짜제품이 1등이에요"), new AIMessage("근거를 못 찾았어요")],
+      checker: [new AIMessage('{"unsupported":["가짜제품이 1등"]}'), new AIMessage('{"unsupported":[]}')],
+    },
+  });
+  const s = await sse(await h(post({ messages: [ui("나이아신아마이드 세럼 싼 거")] })));
+  // deno-lint-ignore no-explicit-any
+  let msg: any;
+  // deno-lint-ignore no-explicit-any
+  for await (const m of readUIMessageStream({ stream: ReadableStream.from(s.events) as any })) msg = m;
+  // deno-lint-ignore no-explicit-any
+  const texts = msg.parts.filter((p: any) => p.type === "text");
+  assertEquals(texts.map((p: { providerMetadata: unknown }) => p.providerMetadata), [
+    { seongbun: { id: s.events.find((e) => e.type === "text-start")!.id, kind: "draft" } },
+    { seongbun: { id: s.events.filter((e) => e.type === "text-start")[1].id, kind: "draft" } },
+  ]);
+  const hist = sanitizeHistory([ui("나이아신아마이드 세럼 싼 거", "1") as UIMessage, { ...msg, id: "2" }]);
+  assertEquals(hist.at(-1), { id: "2", role: "assistant", parts: [{ type: "text", text: "근거를 못 찾았어요" }] });
+});
+
+Deno.test("markTexts: 정해진 노드가 아닌 글(분류 노드 등)은 text-start·delta·end 를 버린다", async () => {
+  const nodes = new Map([["c", "classify"], ["a", "agent"], ["fixed-d", "derm"], ["e", "error"]]);
+  const src = ReadableStream.from([
+    { type: "text-start", id: "c" },
+    { type: "text-delta", id: "c", delta: '{"route":"evidence"}' },
+    { type: "text-end", id: "c" },
+    { type: "text-start", id: "a" },
+    { type: "text-start", id: "fixed-d" },
+    { type: "text-start", id: "e" },
+    { type: "text-start", id: "unknown" },
+    { type: "text-delta", id: "unknown", delta: "x" },
+  ]);
+  const out: Ev[] = [];
+  // deno-lint-ignore no-explicit-any
+  for await (const c of src.pipeThrough(markTexts(nodes, false) as any) as any) out.push(c);
+  assertEquals(out.map((c) => [c.type, c.id, metaOf(c)?.kind]), [
+    ["text-start", "a", "draft"],
+    ["text-start", "fixed-d", "fixed"],
+    ["text-start", "e", "fixed"],
+  ]);
 });

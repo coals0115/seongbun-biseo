@@ -42,5 +42,12 @@ export const DERM_TEXT = [
   "처방약이 필요하거나, 깊고 아픈 염증·열·붓기처럼 흉터나 감염으로 번질 수 있는 신호라서 의사가 직접 봐야 해요.",
 ].join("\n");
 
+/** 자국·색소 질문(mark 길). 트러블 상태를 묻지 않고 tone 고민 근거로 답한다 */
+export const MARK_PROMPT = [
+  "사용자 질문은 여드름 자국·색소(고민 tone) 질문이다. 트러블 상태(좁쌀·빨갛게·고름)를 되묻지 않는다.",
+  "concernIngredients 로 tone 고민에 근거가 있는 성분을 찾고, searchEvidence 로 그 근거 문서를 찾아 답한다.",
+  "제품을 물으면 findProducts 로 찾는다. 오래된 흉터·패인 자국은 피부과 시술 영역이라고 안내한다.",
+].join("\n");
+
 export const ASK_QUESTION = "지금 상태가 어떤가요? 가장 가까운 걸 골라 주세요.";
 export const ASK_TEXT = "상태를 골라 주시면 거기에 맞는 처치를 알려 드릴게요.";

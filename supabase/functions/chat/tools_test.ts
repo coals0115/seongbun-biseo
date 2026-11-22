@@ -272,3 +272,25 @@ Deno.test("makeTools: 이름 7개, 부르면 progress 를 보내고 JSON 글을 
   );
   assertEquals(sent, [{ type: "progress", data: { tool: "findProducts" } }]);
 });
+
+Deno.test("makeTools: 저장소·임베딩 오류는 모델·화면에 일반 안내 JSON, 자세한 내용은 서버 로그에만", async () => {
+  const store = memoryStore(PRODUCTS);
+  store.products = () => Promise.reject(new Error("products 읽기 실패: relation secret_table does not exist"));
+  const broken: Embedder = () => Promise.reject(new Error("NVIDIA 임베딩 실패: HTTP 401 key=abc"));
+  const logged: string[] = [];
+  const orig = console.error;
+  console.error = (...a: unknown[]) => logged.push(a.map(String).join(" "));
+  try {
+    const tools = makeTools({ ...ctx, store, embed: broken });
+    const fc = await tools.find((t) => t.name === "findCategory")!.invoke({ category: "세럼" });
+    const se = await tools.find((t) => t.name === "searchEvidence")!.invoke({ query: "PDRN" });
+    for (const out of [fc, se]) {
+      assertEquals(JSON.parse(out as string), { error: "데이터를 불러오지 못했어요" });
+      assert(!String(out).includes("secret_table") && !String(out).includes("401"));
+    }
+  } finally {
+    console.error = orig;
+  }
+  assert(logged.some((l) => l.includes("findCategory") && l.includes("secret_table")), logged.join("\n"));
+  assert(logged.some((l) => l.includes("searchEvidence") && l.includes("401")), logged.join("\n"));
+});

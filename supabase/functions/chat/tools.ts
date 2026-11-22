@@ -307,11 +307,20 @@ export function careFor(
 
 const CARE_STATES = Object.keys(CARE) as [CareState, ...CareState[]];
 
+/** 도구가 실패했을 때 모델·화면에 주는 글 */
+export const TOOL_ERROR = "데이터를 불러오지 못했어요";
+
 export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
+  // 저장소·임베딩 오류 글(테이블 이름·HTTP 상태 등)은 모델·화면에 보내지 않는다. 서버 로그에만 남긴다
   const wrap =
     <I>(name: string, fn: (input: I) => unknown) => async (input: I) => {
       progress(ctx, name);
-      return JSON.stringify(await fn(input));
+      try {
+        return JSON.stringify(await fn(input));
+      } catch (e) {
+        console.error(`chat: 도구 ${name} 실패: ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`);
+        return JSON.stringify({ error: TOOL_ERROR });
+      }
     };
   return [
     tool(
