@@ -1,16 +1,29 @@
 import type { Product } from "./types.ts";
-import { FORM, GOSI, RANGE } from "../data/forms.ts";
+import { FORM, GOSI, RANGE, SPELLING } from "../data/forms.ts";
 
 type FormAct = "vc" | "ret" | "nia";
 const FORM_ACTS: FormAct[] = ["vc", "ret", "nia"];
 
-/** 전성분에서 그 활성 형태에 해당하는 첫 성분을 찾는다 */
+/** 성분 이름과 그 다른 표기(레틴알↔레티날, 피나콜론↔피나코론) */
+function spellingsOf(a: FormAct, ing: string): string[] {
+  const m = SPELLING[a];
+  const key = m[ing] ?? ing;
+  return [key, ...Object.keys(m).filter((v) => m[v] === key)];
+}
+
+/**
+ * 전성분에서 그 활성 형태에 해당하는 성분을 고른다. 제품명(머리말 뺀 이름, 그다음 머리말 포함 전체 이름)에
+ * 이름이 나온 성분을 먼저 고르고, 없으면 전성분 순서의 첫 성분. 「레티놀」 제품인데 전성분에 HPR이 먼저
+ * 나와도 레티놀로 비교해야 사용자가 고른 제품이 비교에서 빠지지 않는다
+ */
 export function formOf(p: Product, a: FormAct): { ing: string; form: string } | null {
   if (!p.inci) return null;
-  for (const i of p.inci) {
-    if (FORM[a][i]) return { ing: i, form: FORM[a][i] };
-  }
-  return null;
+  const present = p.inci.filter((i) => FORM[a][i]);
+  if (!present.length) return null;
+  const named = (text: string | undefined) =>
+    text ? present.find((i) => spellingsOf(a, i).some((s) => text.includes(s))) : undefined;
+  const ing = named(p.displayName) ?? named(p.name) ?? present[0];
+  return { ing, form: FORM[a][ing] };
 }
 
 /** 주 성분: 제품명에 나온 성분(p.pa)을 먼저, 그 형태가 전성분에 없으면 전성분에서 찾는다 */

@@ -38,3 +38,19 @@ Deno.test("함량은 모르지만 기능성 고시 원료면 고시 함량으로
   assertEquals(rangeOf(p, p.fn!), { inRange: true, label: "근거 범위 안" });
   assertEquals(amountText(p, p.fn!), "기능성(2%)");
 });
+Deno.test("제품명에 나온 형태를 전성분 순서보다 먼저 고른다 (HPR이 앞에 있어도 레티놀 제품은 레티놀)", async () => {
+  const { isKnown } = await import("./amount.ts");
+  for (const id of ["A000000268162", "A000000234085", "A000000269434"]) { // 269434는 머리말 [입문 레티놀]에만 나온다
+    const p = P[id];
+    assertEquals([id, formOf(p, "ret")], [id, { ing: "레티놀", form: "레티놀" }]);
+    assertEquals([id, p.fn, isKnown(p, "레티놀")], [id, "레티놀", true]);
+  }
+});
+Deno.test("이름에 어느 형태도 없으면 전성분 순서 그대로", () => {
+  const p = { ...P["A000000268162"], name: "슈퍼바운스 세럼", displayName: "슈퍼바운스 세럼" };
+  assertEquals(formOf(p, "ret")!.ing, "하이드록시피나콜론레티노에이트");
+});
+Deno.test("이름의 「레티날」은 전성분 표기 「레틴알」과 같은 것으로 본다", () => {
+  const p = { ...P["A000000254656"], name: "레티날 세럼", displayName: "레티날 세럼", inci: ["레티놀", "레틴알"] };
+  assertEquals(formOf(p, "ret"), { ing: "레틴알", form: "레티날" });
+});

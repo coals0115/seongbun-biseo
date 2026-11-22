@@ -1,4 +1,5 @@
-import { FORM, GOSI } from "../data/forms.ts";
+import { GOSI } from "../data/forms.ts";
+import { formOf } from "./amount.ts";
 import type { Product, RawProduct } from "./types.ts";
 import { cleanInci } from "./inci.ts";
 
@@ -15,13 +16,7 @@ export function fromRaw(id: string, raw: RawProduct): Product {
   if (amount) tags.push(amount[0]);
 
   const inci = cleanInci(raw.inci);
-  let fn: string | null = null;
-  if (raw.fnFlag && raw.pa) {
-    const forms = FORM[raw.pa];
-    const f = inci.find((i) => i in forms);
-    if (f && GOSI[f]) fn = f;
-  }
-  return {
+  const p: Product = {
     id,
     name: raw.name,
     displayName,
@@ -31,11 +26,17 @@ export function fromRaw(id: string, raw: RawProduct): Product {
     cat: raw.cat,
     kind: raw.kind,
     fnAny: raw.fnFlag,
-    fn,
+    fn: null,
     pa: raw.pa,
     pct: raw.pct,
     inci,
     tags,
     url: raw.url,
   };
+  // fn: 기능성 심사필이고, 비교에 쓰는 주 성분(formOf와 같은 선택)이 고시 원료일 때
+  if (raw.fnFlag && raw.pa) {
+    const f = formOf(p, raw.pa);
+    if (f && GOSI[f.ing]) p.fn = f.ing;
+  }
+  return p;
 }
