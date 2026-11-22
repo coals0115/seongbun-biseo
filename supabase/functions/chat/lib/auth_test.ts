@@ -1,7 +1,7 @@
 // 헤더 없음은 네트워크 없이 401. 이상한 토큰·익명 JWT 는 로컬 스택(`supabase start`)이 떠 있을 때만 돈다
 import { assert, assertEquals } from "@std/assert";
 import { createClient } from "@supabase/supabase-js";
-import { userClient } from "./auth.ts";
+import { supabaseEnv, userClient } from "./auth.ts";
 
 function localEnv(): { url: string; anonKey: string } | null {
   try {
@@ -71,4 +71,17 @@ Deno.test({
     const { error: e2 } = await r.client.from("profiles").select("rules").maybeSingle();
     assertEquals(e2, null);
   },
+});
+
+Deno.test("supabaseEnv: SUPABASE_ANON_KEY 가 있으면 그것, 없으면 SUPABASE_PUBLISHABLE_KEYS 의 default", () => {
+  const from = (vars: Record<string, string>) => supabaseEnv((k) => vars[k]);
+  const url = "https://abcdefghijklmnopqrst.supabase.co";
+  assertEquals(from({ SUPABASE_URL: url, SUPABASE_ANON_KEY: "legacy" }), { url, anonKey: "legacy" });
+  assertEquals(
+    from({ SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: "sb_publishable_x" }) }),
+    { url, anonKey: "sb_publishable_x" },
+  );
+  assertEquals(from({ SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEYS: "깨진 JSON" }), null);
+  assertEquals(from({ SUPABASE_URL: url }), null);
+  assertEquals(from({ SUPABASE_ANON_KEY: "legacy" }), null);
 });

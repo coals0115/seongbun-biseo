@@ -1,15 +1,27 @@
-// chat 함수 경로별 스모크. 로컬 스택(`supabase start`)과 `supabase functions serve chat` 이 떠 있어야 한다.
+// chat 함수 경로별 스모크.
+// 로컬: `supabase start` 와 `supabase functions serve chat` 이 떠 있어야 한다. URL·키는 `supabase status` 에서 읽는다.
+// 클라우드: `--remote` 와 SUPABASE_URL·SUPABASE_ANON_KEY 를 그 셸에만 준다(docs/deploy.md 5단계). 익명 사용자 1명이 생긴다.
 // (a) JWT 없이 → 401 (b) 처방약 → 피부과 안내 글 (c) 「턱에 뭐가 났어요」 → data-ask 선택지 4개 이상
-// (d) 키가 있을 때만: 「나이아신아마이드 세럼 싼 거」 → findProducts 도구 결과와 finish. 키는 출력하지 않는다
+// (d) 셸에 NVIDIA_API_KEY 가 있거나 `--tools` 일 때만: 「나이아신아마이드 세럼 싼 거」 → findProducts 도구 결과와 finish.
+//     클라우드는 키가 함수 비밀값에 있으므로 `--remote --tools` 로 돌린다. 키는 출력하지 않는다
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { isLocalUrl, localStackEnv } from "./lib/env.ts";
 
-const stack = localStackEnv();
-const apiUrl = Deno.env.get("SUPABASE_URL") ?? stack.API_URL;
-const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? stack.ANON_KEY;
+const remote = Deno.args.includes("--remote");
+const withTools = Deno.args.includes("--tools") || Boolean(Deno.env.get("NVIDIA_API_KEY"));
+const envUrl = Deno.env.get("SUPABASE_URL");
+const envAnon = Deno.env.get("SUPABASE_ANON_KEY");
+// 셸에 둘 다 있으면 로컬 스택을 찾지 않는다(클라우드 스모크는 로컬 스택 없이 돈다)
+const stack = envUrl && envAnon ? {} as Record<string, string> : localStackEnv();
+const apiUrl = envUrl ?? stack.API_URL;
+const anonKey = envAnon ?? stack.ANON_KEY;
 if (!apiUrl || !anonKey) throw new Error("API_URL·ANON_KEY 를 찾지 못했다. `supabase start` 를 먼저 한다.");
-if (!isLocalUrl(apiUrl)) throw new Error(`로컬 스택이 아니다: ${new URL(apiUrl).host}`);
+if (!isLocalUrl(apiUrl) && !remote) {
+  throw new Error(`로컬 스택이 아니다: ${new URL(apiUrl).host}. 클라우드에 돌리려면 --remote 를 붙인다`);
+}
+if (remote && isLocalUrl(apiUrl)) throw new Error("--remote 인데 SUPABASE_URL 이 로컬이다. 클라우드 주소를 준다");
 const url = Deno.env.get("CHAT_URL") ?? `${apiUrl}/functions/v1/chat`;
+console.log(`smoke: ${new URL(url).host}${remote ? " (클라우드)" : ""}`);
 
 const supabase = createClient(apiUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const { data: signIn, error: signInError } = await supabase.auth.signInAnonymously();
@@ -83,7 +95,7 @@ const passed: string[] = [];
 }
 
 // (d) 키가 있을 때만 도구 길
-if (Deno.env.get("NVIDIA_API_KEY")) {
+if (withTools) {
   const r = await ask("나이아신아마이드 세럼 싼 거", jwt);
   if (!r.res.ok) fail(`(d) HTTP ${r.res.status}`, r.raw);
   const callIds = new Set(
@@ -95,7 +107,7 @@ if (Deno.env.get("NVIDIA_API_KEY")) {
   console.log(`(d) tools ${r.ms}ms ${r.bytes}B`);
   passed.push("tools");
 } else {
-  console.log("(d) 건너뜀: 이 셸에 NVIDIA_API_KEY 가 없다");
+  console.log("(d) 건너뜀: 이 셸에 NVIDIA_API_KEY 가 없고 --tools 도 없다");
 }
 
 console.log(`smoke: ok (${passed.join(", ")})`);

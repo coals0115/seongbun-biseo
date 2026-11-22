@@ -440,6 +440,9 @@ enabled = true
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
 
 # 게이트웨이 JWT 검사는 끈다. chat 함수가 Authorization 의 사용자 JWT 를 auth.getUser(jwt) 로 직접 확인하고
-# 없거나 틀리면 401 을 준다(supabase/functions/chat/lib/auth.ts). 401 에도 CORS 헤더를 함수가 직접 단다
+# 없거나 틀리면 401 을 준다(supabase/functions/chat/lib/auth.ts). 401 에도 CORS 헤더를 함수가 직접 단다.
+# `supabase functions deploy chat` 이 이 값을 읽는다. docs/deploy.md 는 같은 뜻으로 --no-verify-jwt 도 붙인다.
+# 이 파일의 [auth] 값(site_url·익명 로그인·구글 등)은 로컬 스택용이다. 클라우드는 대시보드에서 따로 켠다
+# (`supabase config push` 를 하면 site_url 이 127.0.0.1 로 덮이므로 하지 않는다)
 [functions.chat]
 verify_jwt = false

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@ai-sdk/react": "4.0.183",
+    "@sentry/react": "11.11.0",
     "@supabase/supabase-js": "2.119.2",
     "ai": "7.0.179",
     "react": "19.3.1",

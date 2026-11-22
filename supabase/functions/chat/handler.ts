@@ -18,6 +18,7 @@ import type { ToolCtx } from "./tools.ts";
 import type { Store } from "./lib/store.ts";
 import type { Embedder } from "./lib/embed.ts";
 import { CORS, errorResponse } from "./lib/http.ts";
+import { logError } from "./lib/log.ts";
 import { NoKeyChatModel } from "./lib/nokey_model.ts";
 import { wrapData } from "./prompts.ts";
 
@@ -210,7 +211,7 @@ export function markTexts(nodes: ReadonlyMap<string, string>, noKey: boolean): T
 /**
  * 그래프 스트림을 감싼다. 반복 한도(GraphRecursionError)나 다른 오류가 나면 SSE 를 깨뜨리지 않고:
  * (1) 이미 흘렸는데 근거 검사 결과가 없는 초안은 data-ground pass=false 로 숨기고 (2) 고정 안내 글을 흘린다.
- * 오류 내용은 화면에 보내지 않고 서버 로그에만 남긴다
+ * 오류 내용은 화면에 보내지 않고 서버 로그(lib/log.ts, 한 줄 JSON)에만 남긴다
  */
 export async function* guarded(
   open: () => Promise<AsyncIterable<unknown>>,
@@ -237,7 +238,7 @@ export async function* guarded(
     }
   } catch (e) {
     const kind = e instanceof GraphRecursionError ? "recursion" : "error";
-    console.error(`chat: 그래프 ${kind}: ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`);
+    logError("graph_error", e, { kind });
     for (const id of drafts) {
       if (grounded.has(id)) continue;
       yield ["custom", {
@@ -292,7 +293,7 @@ function routeFor(llm: Llm | null): GraphDeps["route"] {
       return await classify(users(msgs), { embed: llm.embed, llmRoute: llm.llmRoute });
     } catch (e) {
       // 임베딩이 안 되면 키 없음과 같은 낱말 분류로. 트러블 질문은 그래도 되묻기로 간다
-      console.error(`chat: 분류 실패, 낱말 분류로: ${e instanceof Error ? e.message : String(e)}`);
+      logError("classify_error", e, { fallback: "keywordRoute" });
       return keywordRoute(users(msgs));
     }
   };
@@ -336,7 +337,7 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
     try {
       rules = await store.userRules();
     } catch (e) {
-      console.error(`chat: 사용자 기준 읽기 실패: ${e instanceof Error ? e.message : String(e)}`);
+      logError("user_rules_error", e);
       return errorResponse(503, "사용자 기준을 읽지 못했어요. 잠시 뒤 다시 해 주세요");
     }
     const ctx: ToolCtx = { store, embed: deps.llm?.embed ?? noKeyEmbed, rules: new Set(rules) };

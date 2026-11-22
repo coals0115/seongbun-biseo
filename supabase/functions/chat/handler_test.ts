@@ -500,3 +500,33 @@ Deno.test("markTexts: 정해진 노드가 아닌 글(분류 노드 등)은 text-
     ["text-start", "e", "fixed"],
   ]);
 });
+
+Deno.test("서버 오류는 한 줄 JSON 으로 console.error 에 남긴다(그래프 반복 한도·사용자 기준 읽기 실패)", async () => {
+  const logged: string[] = [];
+  const orig = console.error;
+  console.error = (...a: unknown[]) => logged.push(a.map(String).join(" "));
+  try {
+    const call = (i: number) =>
+      new AIMessage({
+        content: "",
+        tool_calls: [{ id: `call-${i}`, name: "findCategory", args: { category: "세럼" }, type: "tool_call" }],
+      });
+    const loop = handler({ llm: { model: Array.from({ length: 20 }, (_, i) => call(i)) } });
+    await sse(await loop.h(post({ messages: [ui("향료 없는 선크림 알려 줘")] })));
+
+    const store = memoryStore(PRODUCTS);
+    store.userRules = () => Promise.reject(new Error("db down"));
+    await handler({ llm: { model: [] }, store }).h(post({ messages: [ui("PDRN 효과?")] }));
+  } finally {
+    console.error = orig;
+  }
+  const recs = logged.map((l) => JSON.parse(l));
+  const graph = recs.find((r) => r.event === "graph_error");
+  assert(graph, logged.join("\n"));
+  assertEquals(graph.fn, "chat");
+  assertEquals(graph.kind, "recursion");
+  assertEquals(graph.error.name, "GraphRecursionError");
+  const rules = recs.find((r) => r.event === "user_rules_error");
+  assert(rules, logged.join("\n"));
+  assertEquals(rules.error.message, "db down");
+});

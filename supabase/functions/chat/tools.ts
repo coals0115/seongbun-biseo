@@ -31,6 +31,7 @@ import type {
 import type { Store } from "./lib/store.ts";
 import { byId } from "./lib/store.ts";
 import type { Embedder } from "./lib/embed.ts";
+import { logError } from "./lib/log.ts";
 
 export interface ToolCtx {
   store: Store;
@@ -318,7 +319,7 @@ export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
       try {
         return JSON.stringify(await fn(input));
       } catch (e) {
-        console.error(`chat: 도구 ${name} 실패: ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`);
+        logError("tool_error", e, { tool: name });
         return JSON.stringify({ error: TOOL_ERROR });
       }
     };
