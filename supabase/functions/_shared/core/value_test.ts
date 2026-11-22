@@ -12,9 +12,21 @@ Deno.test("나이아신아마이드 세럼: 사용자 노트와 같은 순서", 
     [["A000000225217", 190], ["A000000188065", 241], ["A000000158615", 262]]);
   assertEquals(r.known[0].outOfRange, true);
 });
-Deno.test("레티놀 세럼 상위 셋", () => {
+Deno.test("레티놀 세럼 상위 셋 (같은 ml당 가격·같은 가격이면 id 순)", () => {
+  // A000000258877·A000000269535 둘 다 26900원/60ml(448원/ml)이라 id로 가른다
   const r = compareValue(Object.values(P), "ret", { cat: "세럼", form: "레티놀", on: ALL, passOnly: true, inRangeOnly: false });
-  assertEquals(r.known.slice(0, 3).map(x => x.product.id), ["A000000269535", "A000000258877", "A000000149966"]);
+  assertEquals(r.known.slice(0, 3).map(x => x.product.id), ["A000000258877", "A000000269535", "A000000149966"]);
+});
+Deno.test("입력 순서를 뒤집어도 결과가 같다", () => {
+  const ids = (ps: typeof P[string][], a: "vc" | "ret" | "nia", cat: string, form?: string) => {
+    const r = compareValue(ps, a, { cat, form, on: ALL, passOnly: false, inRangeOnly: false });
+    return [r.forms, r.form, r.known.map(x => x.product.id), r.unknown.map(x => x.product.id), r.hidden];
+  };
+  const ps = Object.values(P);
+  const rev = [...ps].reverse();
+  for (const [a, cat, form] of [["ret", "세럼", "레티놀"], ["ret", "크림", "레티놀"], ["nia", "세럼"], ["vc", "세럼", "유도체"]] as const) {
+    assertEquals(ids(rev, a, cat, form), ids(ps, a, cat, form));
+  }
 });
 Deno.test("순수 비타민C 세럼 상위 셋", () => {
   const r = compareValue(Object.values(P), "vc", { cat: "세럼", form: "순수 비타민C", on: ALL, passOnly: true, inRangeOnly: false });

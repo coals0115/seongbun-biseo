@@ -11,7 +11,9 @@ export function combosFor(
   ps: Product[],
   focusId?: string,
 ): (Combo & { productIds: string[] })[] {
-  const uniq = [...new Map(ps.map((p) => [p.id, p])).values()];
+  // id 순으로 줄 세워 입력 순서와 상관없이 productIds가 같게 나온다
+  const uniq = [...new Map(ps.map((p) => [p.id, p])).values()]
+    .sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
   const acts = new Map(uniq.map((p) => [p.id, actsOf(p)]));
   const out: (Combo & { productIds: string[] })[] = [];
   for (const c of COMBO) {
@@ -26,7 +28,7 @@ export function combosFor(
         }
       }
     }
-    if (ids.size) out.push({ ...c, productIds: [...ids] });
+    if (ids.size) out.push({ ...c, productIds: [...ids].sort() });
   }
   for (const s of SOLO) {
     const ids = uniq

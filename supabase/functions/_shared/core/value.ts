@@ -23,7 +23,9 @@ export interface ValueOpts {
   inRangeOnly: boolean;
 }
 
-/** 같은 종류·같은 형태끼리 ml당 가격 오름차순. 범위 밖은 표시만 하고 순서에는 안 쓴다. */
+const byId = (x: Product, y: Product): number => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
+
+/** 같은 종류·같은 형태끼리 ml당 가격 오름차순(같으면 가격, 그다음 id). 함량 모름은 id 순. 범위 밖은 표시만 하고 순서에는 안 쓴다. */
 export function compareValue(
   products: Product[],
   a: "vc" | "ret" | "nia",
@@ -48,11 +50,12 @@ export function compareValue(
     };
   };
 
-  const mine = inCat.filter((p) => formOf(p, a)!.form === form);
+  // 입력 순서(DB 조회 순서)와 상관없이 같은 결과가 나오게 id 순으로 먼저 줄 세운다
+  const mine = inCat.filter((p) => formOf(p, a)!.form === form).sort(byId);
   const knownAll = mine.filter((p) => isKnown(p, formOf(p, a)!.ing)).map(rowOf);
   const unknown = mine.filter((p) => !isKnown(p, formOf(p, a)!.ing)).map(rowOf);
   const known = knownAll
     .filter((r) => (!opts.passOnly || r.judgement.level === "pass") && (!opts.inRangeOnly || rangeOf(r.product, r.ing)?.inRange === true))
-    .sort((x, y) => x.perMl! - y.perMl!);
+    .sort((x, y) => x.product.price / x.product.ml! - y.product.price / y.product.ml! || x.product.price - y.product.price || byId(x.product, y.product));
   return { forms, form, known, unknown, hidden: knownAll.length - known.length };
 }

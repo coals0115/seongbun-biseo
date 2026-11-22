@@ -20,3 +20,10 @@ Deno.test("실데이터 표기 「레틴알」 제품도 레티노이드라 저�
 Deno.test("「레틴알」 제품도 레티놀 조합 경고를 받는다", () => {
   assertEquals(combosFor([P["A000000254656"], vc]).map(c => c.id).includes("ret-vc"), true);
 });
+Deno.test("조합의 제품 id는 입력 순서와 상관없이 id 순", () => {
+  const ret2 = P["A000000149970"]; // 디오디너리 레티놀 1%
+  const a = combosFor([vc, ret2, ret]);
+  const b = combosFor([ret, ret2, vc]);
+  assertEquals(a, b);
+  for (const c of a) assertEquals(c.productIds, [...c.productIds].sort());
+});
