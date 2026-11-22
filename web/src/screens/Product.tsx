@@ -2,12 +2,10 @@
 import { Fragment, useCallback, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  ACTN,
   amountText,
   claimsOf,
   combosFor,
   compareValue,
-  EV,
   formOf,
   ING,
   isKnown,
@@ -17,7 +15,6 @@ import {
   rangeOf,
   slotOf,
   whyOf,
-  type Combo,
   type Product as P,
 } from "@core/mod.ts";
 import { useAppData, useProductMap } from "../state";
@@ -25,12 +22,12 @@ import { HowLink, HowSheet } from "../components/HowSheet";
 import { IngredientSheet } from "../components/IngredientSheet";
 import { Sec, Toast, TopBar } from "../components/layout";
 import { Art } from "../components/Art";
+import { ComboCard, SAFE } from "../components/ComboCard";
 import { ProductList } from "../components/ProductRow";
 import { GR, Grade, ingKind, LV, perMlText, Stamp, won } from "../components/verdict";
 import { sortedByVerdict } from "./sorted";
 
 const CEV = { yes: "근거 있음", none: "근거 없음·약함", law: "쓸 수 없는 표현" } as const;
-const SAFE = "같이 써도 돼요";
 const SLOT = { am: "아침", pm: "저녁", both: "아침·저녁" } as const;
 
 const CHECK = (
@@ -38,28 +35,6 @@ const CHECK = (
     <path d="m5 12.5 4.5 4.5L19 7.5" />
   </svg>
 );
-
-function ComboCard({ c, keys, names }: { c: Combo & { productIds: string[] }; keys: P[]; names: Map<string, P> }) {
-  const sun = keys.some((p) => p.cat === "선크림");
-  const act = c.id === "aha-sun" && !sun ? "저녁에 바르고, 선크림부터 갖추세요" : c.act;
-  return (
-    <div className="cb">
-      <div className="cbh">
-        <span className="cbn">{c.b ? `${ACTN[c.a]} + ${ACTN[c.b]}` : ACTN[c.a]}</span>
-        <span className={`evi ${c.ev}`}>{EV[c.ev]}</span>
-      </div>
-      <span className="cba">{act}</span>
-      <p className="cbc">「{c.claim}」는 말</p>
-      <p>
-        {c.say} <span className="cite">{c.src}</span>
-      </p>
-      <div className="cbm">
-        <span className="ktag">{c.type}</span>
-        <span>{c.productIds.map((id) => names.get(id)?.displayName ?? id).join(" · ")}</span>
-      </div>
-    </div>
-  );
-}
 
 export default function Product() {
   const { id = "" } = useParams();

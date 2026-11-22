@@ -13,7 +13,15 @@ export interface AppData {
   rules: Set<RuleId>;
   setRule(id: RuleId, on: boolean): Promise<void>;
   concerns: ConcernId[];
+  setConcerns(ids: ConcernId[]): Promise<void>;
+  /** 고민마다 되물은 갈래(REFKW 라벨). 아직 저장하지 않고 이번 방문 동안만 쓴다 */
+  refs: Partial<Record<ConcernId, string>>;
+  setRef(c: ConcernId, label: string | null): void;
+  /** 피부 타입. 아직 저장하지 않는다 */
+  skin: string | null;
+  setSkin(t: string | null): void;
   shelf: string[];
+  shelfReady: boolean;
   addToShelf(id: string): Promise<void>;
   removeFromShelf(id: string): Promise<void>;
   recent: string[];
@@ -38,6 +46,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const profile = useProfile();
   const shelf = useShelf();
   const [recent, setRecent] = useState<string[]>(readRecent);
+  const [refs, setRefs] = useState<Partial<Record<ConcernId, string>>>({});
+  const [skin, setSkin] = useState<string | null>(null);
+  const setRef = useCallback((c: ConcernId, label: string | null) => {
+    setRefs((r) => {
+      const next = { ...r };
+      if (label) next[c] = label;
+      else delete next[c];
+      return next;
+    });
+  }, []);
   const markRecent = useCallback((id: string) => {
     setRecent((r) => {
       const next = [id, ...r.filter((x) => x !== id)].slice(0, 10);
@@ -56,7 +74,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     rules: profile.rules,
     setRule: profile.setRule,
     concerns: profile.concerns,
+    setConcerns: profile.setConcerns,
+    refs,
+    setRef,
+    skin,
+    setSkin,
     shelf: shelf.ids,
+    shelfReady: shelf.ready,
     addToShelf: shelf.add,
     removeFromShelf: shelf.remove,
     recent,

@@ -6,6 +6,9 @@ import Home from "./screens/Home";
 import Search from "./screens/Search";
 import Topic from "./screens/Topic";
 import Product from "./screens/Product";
+import Shelf from "./screens/Shelf";
+import Criteria from "./screens/Criteria";
+import Care from "./screens/Care";
 
 const stroke = {
   viewBox: "0 0 24 24",
@@ -14,19 +17,6 @@ const stroke = {
   strokeWidth: 1.8,
   "aria-hidden": true,
 } as const;
-
-function Placeholder({ title }: { title: string }) {
-  return (
-    <>
-      <div className="top">
-        <div className="logo">{title}</div>
-      </div>
-      <main className="screen">
-        <p className="note">{title} 화면은 뒤 작업에서 옮긴다.</p>
-      </main>
-    </>
-  );
-}
 
 function Tab({ to, icon, children }: { to: string; icon: ReactNode; children: string }) {
   return (
@@ -48,9 +38,9 @@ export default function App() {
         <Route path="/search" element={<Search />} />
         <Route path="/topic/:id" element={<Topic />} />
         <Route path="/product/:id" element={<Product />} />
-        <Route path="/shelf" element={<Placeholder title="내 화장대" />} />
-        <Route path="/criteria" element={<Placeholder title="내 기준" />} />
-        <Route path="/care/:state" element={<Placeholder title="루틴" />} />
+        <Route path="/shelf" element={<Shelf />} />
+        <Route path="/criteria" element={<Criteria />} />
+        <Route path="/care/:state" element={<Care />} />
       </Routes>
       <nav className="tabs" aria-label="주요 화면">
         <Tab to="/" icon={<svg {...stroke} strokeLinejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z" /></svg>}>홈</Tab>
