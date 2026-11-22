@@ -1,6 +1,7 @@
 // KR1: 판정 코어(judge)가 사용자 손 판정표(립·쿠션)와 얼마나 맞는가.
 //   deno run -A scripts/eval/kr1.ts [--model]
 // 표본: data/kr1_sample.json (sample_kr1.ts), 전성분: data/kr1_products.json (collect_kr1.ts)
+// --sample kr1_holdout_sample.json 이면 그 표본으로 돈다(결과 out/kr1_holdout_<날짜>.json)
 // 결과: out/kr1_<날짜>.json + 표 출력. --model 이면 모델 단독 구성도 돈다(NVIDIA_API_KEY 없으면 건너뛴다)
 import { fromRaw, judge } from "../../supabase/functions/_shared/core/mod.ts";
 import type { Level, RawProduct, RuleId } from "../../supabase/functions/_shared/core/mod.ts";
@@ -90,7 +91,11 @@ async function modelVerdict(apiKey: string, name: string, inci: string[]): Promi
 
 async function main() {
   const dir = new URL(".", import.meta.url).pathname;
-  const sample = JSON.parse(await Deno.readTextFile(dir + "data/kr1_sample.json")).items as SampleItem[];
+  const si = Deno.args.indexOf("--sample");
+  const sampleFile = si >= 0 ? Deno.args[si + 1] : "kr1_sample.json";
+  const sampleDoc = JSON.parse(await Deno.readTextFile(dir + "data/" + sampleFile));
+  const sample = sampleDoc.items as SampleItem[];
+  const label = sampleFile.replace(/^kr1_|_?sample\.json$/g, "") || "main";
   const products = JSON.parse(await Deno.readTextFile(dir + "data/kr1_products.json")) as Record<string, RawProduct>;
 
   const rows: (SampleItem & ReturnType<typeof coreVerdict> & { actual: Level; evidence: ReturnType<typeof reasonEvidence> })[] = [];
@@ -111,6 +116,13 @@ async function main() {
   );
   const mismatches = rows.filter((r) => r.expected !== r.actual);
 
+  const transcribed = rows.filter((r) => r.source === "daiso").map((r) => r.id);
+  console.log(`표본: ${sampleFile} — ${sampleDoc.description ?? ""}`);
+  for (const [c, st] of Object.entries(sampleDoc.stats ?? {}) as [string, { parsed: number; excluded: Record<string, number> }][]) {
+    console.log(`  ${c}: 판정표 ${st.parsed}줄 중 코어에 규칙이 없는 기준이라 뺀 줄 ` + JSON.stringify(st.excluded));
+  }
+  console.log(`  다이소 ${transcribed.length}개 전성분은 OCR 원문을 사람이 옮겨 적은 것(data/ocr_text/edits.json)`);
+  console.log(`\naccuracy over table rows the core has a rule for (balanced sample)`);
   console.log(`KR1 판정 코어 vs 사용자 판정표: ${all.correct}/${all.n} = ${fmtPct(all.accuracy)}`);
   for (const [c, s] of Object.entries(byCat)) console.log(`  ${c}: ${s.correct}/${s.n} = ${fmtPct(s.accuracy)}`);
   console.log("\n" + confusionTable(all));
@@ -134,19 +146,39 @@ async function main() {
       model = { skipped: "NVIDIA_API_KEY 없음" };
     } else {
       const mrows: { id: string; expected: Level; actual: Level }[] = [];
-      for (const r of rows) mrows.push({ id: r.id, expected: r.expected, actual: (await modelVerdict(key, r.name, r.inci)) ?? "pass" as Level });
+      const unparsed: string[] = [];
+      for (const r of rows) {
+        const v = await modelVerdict(key, r.name, r.inci);
+        if (v) mrows.push({ id: r.id, expected: r.expected, actual: v });
+        else unparsed.push(r.id);
+      }
       const ms = scoreKr1(mrows);
-      console.log(`\n모델 단독(${MODEL}): ${ms.correct}/${ms.n} = ${fmtPct(ms.accuracy)}\n` + confusionTable(ms));
-      model = { model: MODEL, score: ms, rows: mrows };
+      console.log(`\n모델 단독(${MODEL}): ${ms.correct}/${ms.n} = ${fmtPct(ms.accuracy)} (답을 못 읽어 뺀 것 ${unparsed.length}개)\n` + confusionTable(ms));
+      model = { model: MODEL, score: ms, rows: mrows, unparsed };
     }
   }
 
   const date = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
-  const outPath = `${dir}out/kr1_${date}.json`;
+  const outPath = `${dir}out/kr1_${label === "main" ? "" : label + "_"}${date}.json`;
   await Deno.mkdir(dir + "out", { recursive: true });
   await Deno.writeTextFile(
     outPath,
-    JSON.stringify({ date, score: all, byCat, missing: missing.map((m) => m.id), mismatches, rows, model }, null, 2) + "\n",
+    JSON.stringify(
+      {
+        date,
+        sample: { file: sampleFile, description: sampleDoc.description, stats: sampleDoc.stats },
+        scoreLabel: "accuracy over table rows the core has a rule for (balanced sample)",
+        humanTranscribedInci: { ids: transcribed, how: "다이소 상세 이미지 OCR 원문을 사람이 옮겨 적음. data/ocr_text/" },
+        score: all,
+        byCat,
+        missing: missing.map((m) => m.id),
+        mismatches,
+        rows,
+        model,
+      },
+      null,
+      2,
+    ) + "\n",
   );
   console.log(`\n저장: ${outPath}`);
 }

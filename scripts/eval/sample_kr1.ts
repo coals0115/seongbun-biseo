@@ -1,11 +1,14 @@
 // KR1 표본 뽑기: 사용자 전수 판정표(립·쿠션) → 고정 시드 표본 50개(립 25·쿠션 25) → data/kr1_sample.json
 //   deno run -A scripts/eval/sample_kr1.ts [판정표 폴더=~/obsidian-vault/02_Areas/health]
+//   deno run -A scripts/eval/sample_kr1.ts --holdout   → data/kr1_holdout_sample.json (첫 표본과 겹치지 않는 50개)
 // 판정표 기준 중 코어에 없는 것(쿨링·UV 필터·산화철 개수)만으로 ⚠️ 가 된 줄, 선쿠션, ⚠전성분 표시 못찾음 줄은 표본 후보에서 뺀다
 import type { Level } from "../../supabase/functions/_shared/core/mod.ts";
 import { type JudgedItem, parseJudgmentTable } from "./lib/judgment_table.ts";
 import type { SampleItem } from "./kr1.ts";
 
 export const SEED = 20261123;
+/** 두 번째 표본(held-out). 첫 표본에 든 줄은 후보에서 뺀다 */
+export const HOLDOUT_SEED = 20261124;
 const PER_CAT = 25;
 /** 묶음 안에서 판정별 목표(합 25). 모자라면 다른 판정에서 채운다 */
 const TARGET: Record<Level, number> = { pass: 8, cut: 8, out: 9 };
@@ -56,12 +59,17 @@ function shuffled<T>(xs: T[], r: () => number): T[] {
   return a;
 }
 
-export function sampleCat(cat: SampleItem["cat"], items: JudgedItem[], seed: number): SampleItem[] {
+export function sampleCat(
+  cat: SampleItem["cat"],
+  items: JudgedItem[],
+  seed: number,
+  used: ReadonlySet<string> = new Set(),
+): SampleItem[] {
   const r = rng(seed);
   const seen = new Set<string>();
   const pool = items.filter((it) => {
     const id = idOf(it);
-    if (seen.has(id) || exclusionOf(it)) return false;
+    if (seen.has(id) || used.has(id) || exclusionOf(it)) return false;
     seen.add(id);
     return true;
   });
@@ -104,7 +112,14 @@ export function sampleCat(cat: SampleItem["cat"], items: JudgedItem[], seed: num
 }
 
 async function main() {
-  const dir = Deno.args[0] ?? `${Deno.env.get("HOME")}/obsidian-vault/02_Areas/health`;
+  const holdout = Deno.args.includes("--holdout");
+  const dir = Deno.args.find((a) => !a.startsWith("--")) ?? `${Deno.env.get("HOME")}/obsidian-vault/02_Areas/health`;
+  const seed = holdout ? HOLDOUT_SEED : SEED;
+  const used = new Set<string>();
+  if (holdout) {
+    const first = JSON.parse(await Deno.readTextFile(new URL("./data/kr1_sample.json", import.meta.url).pathname));
+    for (const it of first.items as SampleItem[]) used.add(it.id);
+  }
   const items: SampleItem[] = [];
   const stats: Record<string, unknown> = {};
   for (const t of TABLES) {
@@ -114,7 +129,7 @@ async function main() {
       const e = exclusionOf(it);
       if (e) excluded[e] = (excluded[e] ?? 0) + 1;
     }
-    const got = sampleCat(t.cat, all, SEED + (t.cat === "립" ? 0 : 1));
+    const got = sampleCat(t.cat, all, seed + (t.cat === "립" ? 0 : 1), used);
     if (got.length !== PER_CAT) throw new Error(`${t.cat} 표본이 ${got.length}개다(목표 ${PER_CAT})`);
     items.push(...got);
     const count = (f: (x: SampleItem) => boolean) => got.filter(f).length;
@@ -130,8 +145,11 @@ async function main() {
       },
     };
   }
-  const out = new URL("./data/kr1_sample.json", import.meta.url).pathname;
-  await Deno.writeTextFile(out, JSON.stringify({ seed: SEED, stats, items }, null, 2) + "\n");
+  const out = new URL(holdout ? "./data/kr1_holdout_sample.json" : "./data/kr1_sample.json", import.meta.url).pathname;
+  const description = holdout
+    ? `held-out: 첫 표본(kr1_sample.json)의 ${used.size}줄을 뺀 나머지에서 같은 제외 규칙·같은 판정별 목표로 시드 ${seed}`
+    : `판정별 목표 pass 8·cut 8·out 9(모자라면 다른 판정에서 채움), 다이소 몫 25%, 시드 ${seed}`;
+  await Deno.writeTextFile(out, JSON.stringify({ seed, description, stats, items }, null, 2) + "\n");
   console.log(JSON.stringify(stats, null, 2));
   console.log(`저장: ${out} (${items.length}개)`);
 }

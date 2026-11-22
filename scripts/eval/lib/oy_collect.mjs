@@ -15,11 +15,15 @@ await main(async (p) => {
         const t = document.body.innerText;
         const sale = t.match(/\d+%\s*([\d,]+)원/);
         const any = t.match(/\n([\d,]+)원\n/);
-        return { title: document.title.replace(/ \| 올리브영$/, ''), price: (sale || any || [])[1] || null };
+        const title = document.title.replace(/ \| 올리브영$/, '');
+        // 상품 영역은 「브랜드」 줄 바로 다음에 상품명 줄이 온다
+        const lines = t.split('\n').map((x) => x.trim());
+        const at = lines.indexOf(title);
+        return { title, brand: at > 0 ? lines[at - 1] : null, price: (sale || any || [])[1] || null };
       });
       const d = await api(p, '/goods/api/v1/article', { goodsNumber: g, liquorFlag: false, goodsOptionInfoList: [{ standardCode: '0', optionName: '' }] });
       const items = (d?.articleInfoList || []).flatMap((a) => (a.items || []).map((it) => ({ title: it.title, content: String(it.content || '') })));
-      console.log(JSON.stringify({ goodsNo: g, status: 'ok', title: page.title, price: page.price ? Number(page.price.replace(/,/g, '')) : null, items }));
+      console.log(JSON.stringify({ goodsNo: g, status: 'ok', title: page.title, brand: page.brand, price: page.price ? Number(page.price.replace(/,/g, '')) : null, items }));
     } catch (e) {
       const m = String(e.message);
       const status = /HTTP 429/.test(m) ? 429 : 'error';

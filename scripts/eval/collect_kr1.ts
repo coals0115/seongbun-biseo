@@ -1,9 +1,12 @@
 // KR1 표본의 전성분·가격·용량을 사용자 Mac 의 수집 스킬로 받는다 → data/kr1_products.json (RawProduct 모양, 이어 받기)
 //   deno run -A scripts/eval/collect_kr1.ts            수집(이미 받은 id 는 건너뛴다)
+//   deno run -A scripts/eval/collect_kr1.ts --sample kr1_holdout_sample.json   다른 표본(전성분은 같은 kr1_products.json 에 쌓는다)
 //   deno run -A scripts/eval/collect_kr1.ts --ingest   받은 것을 로컬 products 에 넣는다(toProductRow)
 // 올리브영: oliveyoung-product 스킬 lib(창 없는 Chrome)로 고시표 텍스트. 429 면 멈추고 받은 것까지 저장한다
 // 다이소: daiso-product 스킬로 상세 이미지 → macOS Vision OCR. 결과 글자는 data/ocr/ 에 남기고,
-//   전성분은 data/kr1_daiso_inci.json(사람이 OCR 조각을 보고 확인한 목록)에서 읽는다
+//   전성분은 data/kr1_daiso_inci.json(사람이 OCR 글자를 옮겨 적고 고친 목록)에서 읽는다. OCR 원문은 data/ocr_text/,
+//   무엇을 왜 고쳤는지는 data/ocr_text/edits.json
+import { TextLineStream } from "jsr:@std/streams@1/text-line-stream";
 import type { RawProduct } from "../../supabase/functions/_shared/core/mod.ts";
 import { adminClient, isLocalUrl, localStackAdmin } from "../lib/env.ts";
 import { toProductRow } from "../lib/product_row.ts";
@@ -75,18 +78,21 @@ async function run(cmd: string, args: string[]): Promise<string> {
   return new TextDecoder().decode(o.stdout);
 }
 
+/** 도우미가 한 줄씩 내보내는 대로 저장한다. 중간에 죽거나 429 로 멈춰도 받은 것은 남는다 */
 async function collectOy(todo: SampleItem[], products: Record<string, RawProduct>): Promise<{ ok: number; stopped429: boolean; errors: string[] }> {
   if (!todo.length) return { ok: 0, stopped429: false, errors: [] };
-  const lines = (await run("node", [OY_HELPER, ...todo.map((s) => s.id)])).split("\n").filter((l) => l.startsWith("{"));
+  const child = new Deno.Command("node", { args: [OY_HELPER, ...todo.map((s) => s.id)], stdout: "piped", stderr: "inherit" }).spawn();
   let ok = 0, stopped429 = false;
   const errors: string[] = [];
-  for (const line of lines) {
+  const lines = child.stdout.pipeThrough(new TextDecoderStream()).pipeThrough(new TextLineStream());
+  for await (const line of lines) {
+    if (!line.startsWith("{")) continue;
     const r = JSON.parse(line);
     const s = todo.find((t) => t.id === r.goodsNo)!;
     if (r.status === 429) {
       stopped429 = true;
       errors.push(`${r.goodsNo}: 429`);
-      break;
+      continue;
     }
     if (r.status !== "ok") {
       errors.push(`${r.goodsNo}: ${r.error}`);
@@ -105,6 +111,7 @@ async function collectOy(todo: SampleItem[], products: Record<string, RawProduct
     products[s.id] = {
       ...baseRaw(s),
       name: r.title || baseRaw(s).name,
+      brand: r.brand || brandOf(s),
       price: r.price ?? s.price ?? 0,
       ml: mlOf(vol, r.title ?? ""),
       vol: vol.slice(0, 30),
@@ -116,6 +123,7 @@ async function collectOy(todo: SampleItem[], products: Record<string, RawProduct
     ok++;
     await save(products);
   }
+  await child.status;
   return { ok, stopped429, errors };
 }
 
@@ -139,6 +147,8 @@ while y<h:
   }
   const text = tiles.length ? await run(ocrBin, tiles) : "";
   await Deno.writeTextFile(`${DIR}data/ocr/${pdNo}.txt`, text);
+  await Deno.mkdir(`${DIR}data/ocr_text`, { recursive: true });
+  await Deno.writeTextFile(`${DIR}data/ocr_text/${pdNo}.txt`, text.replaceAll(`${DIR}data/ocr/`, ""));
   return text;
 }
 
@@ -191,7 +201,9 @@ async function ingest(products: Record<string, RawProduct>) {
 }
 
 async function main() {
-  const sample = JSON.parse(await Deno.readTextFile(DIR + "data/kr1_sample.json")).items as SampleItem[];
+  const si = Deno.args.indexOf("--sample");
+  const sampleFile = si >= 0 ? Deno.args[si + 1] : "kr1_sample.json";
+  const sample = JSON.parse(await Deno.readTextFile(DIR + "data/" + sampleFile)).items as SampleItem[];
   let products: Record<string, RawProduct> = {};
   try {
     products = JSON.parse(await Deno.readTextFile(OUT));
@@ -207,7 +219,7 @@ async function main() {
   console.log(`올리브영: ${oy.ok}/${todo.filter((s) => s.source === "oliveyoung").length}개 ${((t1 - t0) / 1000).toFixed(1)}초${oy.stopped429 ? " — 429 로 멈춤" : ""}`);
   console.log(`다이소: ${daiso.ok}/${todo.filter((s) => s.source === "daiso").length}개 ${((t2 - t1) / 1000).toFixed(1)}초`);
   for (const e of [...oy.errors, ...daiso.errors]) console.log("  " + e);
-  console.log(`저장: ${OUT} (전체 ${Object.keys(products).length}/${sample.length}개)`);
+  console.log(`저장: ${OUT} (이 표본 ${sample.filter((x) => products[x.id]).length}/${sample.length}개, 파일 전체 ${Object.keys(products).length}개)`);
 }
 
 if (import.meta.main) await main();
