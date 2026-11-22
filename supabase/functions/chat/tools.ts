@@ -21,7 +21,13 @@ import {
   TOPIC,
   weekPlan,
 } from "../_shared/core/mod.ts";
-import type { CareState, ConcernId, Product, RuleId, ValueRow } from "../_shared/core/mod.ts";
+import type {
+  CareState,
+  ConcernId,
+  Product,
+  RuleId,
+  ValueRow,
+} from "../_shared/core/mod.ts";
 import type { Store } from "./lib/store.ts";
 import { byId } from "./lib/store.ts";
 import type { Embedder } from "./lib/embed.ts";
@@ -51,7 +57,9 @@ export interface Row {
 
 const LEVEL_ORD: Record<Row["level"], number> = { pass: 0, cut: 1, out: 2 };
 
-const perMlOf =(p: Product): number | null => (p.ml ? Math.round(p.price / p.ml) : null);
+const perMlOf = (
+  p: Product,
+): number | null => (p.ml ? Math.round(p.price / p.ml) : null);
 
 function rowOf(p: Product, rules: ReadonlySet<RuleId>): Row {
   const j = judge(p, rules);
@@ -89,7 +97,8 @@ function valueRowOf(r: ValueRow): Row {
   };
 }
 
-const progress = (ctx: ToolCtx, tool: string) => ctx.writer?.({ type: "progress", data: { tool } });
+const progress = (ctx: ToolCtx, tool: string) =>
+  ctx.writer?.({ type: "progress", data: { tool } });
 
 // ---- 순수 함수 ----
 
@@ -106,10 +115,21 @@ export async function searchEvidence(
   ctx: ToolCtx,
   { query, kinds }: { query: string; kinds?: ("paper" | "law" | "service")[] },
 ): Promise<{
-  hits: { docId: string; title: string; url: string; kind: string; content: string; similarity: number }[];
+  hits: {
+    docId: string;
+    title: string;
+    url: string;
+    kind: string;
+    content: string;
+    similarity: number;
+  }[];
 }> {
   const [vec] = await ctx.embed([query], "query");
-  const hits = await ctx.store.searchDocs(vec, 5, kinds?.length ? kinds : undefined);
+  const hits = await ctx.store.searchDocs(
+    vec,
+    5,
+    kinds?.length ? kinds : undefined,
+  );
   return {
     hits: hits.map((h) => ({
       docId: h.docId,
@@ -130,11 +150,17 @@ export interface FindProductsResult {
 
 export async function findProducts(
   ctx: ToolCtx,
-  { ingredient, category, maxPrice }: { ingredient: string; category?: string; maxPrice?: number },
+  { ingredient, category, maxPrice }: {
+    ingredient: string;
+    category?: string;
+    maxPrice?: number;
+  },
 ): Promise<FindProductsResult> {
   const incis = normalizeIngredient(ingredient);
   if (!incis.length) return { incis: [], groups: [], others: [] };
-  const products = await ctx.store.products(category ? { cat: category } : undefined);
+  const products = await ctx.store.products(
+    category ? { cat: category } : undefined,
+  );
   const priceOk = (r: Row) => maxPrice == null || r.price <= maxPrice;
 
   // 형태 표에 있는 성분: (활성, 형태) 쌍마다 종류별 가성비 비교. 같은 형태 표기(레티날·레틴알)는 한 번
@@ -147,20 +173,34 @@ export async function findProducts(
   const groups: FindProductsResult["groups"] = [];
   for (const cat of cats) {
     for (const { act, form } of pairs.values()) {
-      const r = compareValue(products, act, { cat, form, on: ctx.rules, passOnly: false, inRangeOnly: false });
+      const r = compareValue(products, act, {
+        cat,
+        form,
+        on: ctx.rules,
+        passOnly: false,
+        inRangeOnly: false,
+      });
       // 그 종류에 이 형태가 없으면 compareValue 가 다른 형태로 넘어간다. 물은 형태가 아니면 뺀다
       if (r.form !== form) continue;
       // passOnly: false 라 제외(out) 제품도 남긴다. 순서는 판정(pass → cut → out)으로 먼저 나누고,
       // 같은 판정 안에서는 코어(compareValue)의 ml당 가격 순서를 그대로 둔다(안정 정렬)
-      const known = r.known.map(valueRowOf).filter(priceOk).sort((x, y) => LEVEL_ORD[x.level] - LEVEL_ORD[y.level]);
+      const known = r.known.map(valueRowOf).filter(priceOk).sort((x, y) =>
+        LEVEL_ORD[x.level] - LEVEL_ORD[y.level]
+      );
       const unknown = r.unknown.map(valueRowOf).filter(priceOk);
-      if (known.length || unknown.length) groups.push({ cat, form: r.form, known, unknown });
+      if (known.length || unknown.length) {
+        groups.push({ cat, form: r.form, known, unknown });
+      }
     }
   }
 
   // 형태 표에 없는 성분(PDRN 등): 든 제품을 판정만 붙여 id 순으로
   const rest = incis.filter((i) => !formIndex(i));
-  const others = rest.length ? productsWith(products, rest).map((p) => rowOf(p, ctx.rules)).filter(priceOk) : [];
+  const others = rest.length
+    ? productsWith(products, rest).map((p) => rowOf(p, ctx.rules)).filter(
+      priceOk,
+    )
+    : [];
   return { incis, groups, others };
 }
 
@@ -183,15 +223,27 @@ export async function getProduct(
   ctx: ToolCtx,
   { query }: { query: string },
 ): Promise<
-  { product: Row & { inci: string[] }; claims: ReturnType<typeof claimsOf>; topic: string | null } | {
+  {
+    product: Row & { inci: string[] };
+    claims: ReturnType<typeof claimsOf>;
+    topic: string | null;
+  } | {
     notFound: true;
   }
 > {
   const p = await ctx.store.findProduct(query);
   if (!p) return { notFound: true };
   const pa = primaryAct(p);
-  const topic = pa ? Object.values(TOPIC).map((t) => t.id).sort().find((id) => TOPIC[id].act === pa) ?? null : null;
-  return { product: { ...rowOf(p, ctx.rules), inci: [...p.inci] }, claims: claimsOf(p), topic };
+  const topic = pa
+    ? Object.values(TOPIC).map((t) => t.id).sort().find((id) =>
+      TOPIC[id].act === pa
+    ) ?? null
+    : null;
+  return {
+    product: { ...rowOf(p, ctx.rules), inci: [...p.inci] },
+    claims: claimsOf(p),
+    topic,
+  };
 }
 
 export interface RoutineItem {
@@ -210,9 +262,12 @@ export async function checkRoutine(
   week: string[] | null;
   combos: ReturnType<typeof combosFor>;
 }> {
-  const ids = productIds ?? await ctx.store.shelfIds();
+  // 빈 목록도 「제품을 안 골랐다」로 보고 화장대를 쓴다
+  const ids = productIds?.length ? productIds : await ctx.store.shelfIds();
   const ps = await ctx.store.productsByIds(ids);
-  const item = (x: { product: Product; why: string; days: string }): RoutineItem => ({
+  const item = (
+    x: { product: Product; why: string; days: string },
+  ): RoutineItem => ({
     id: x.product.id,
     name: x.product.displayName,
     why: x.why,
@@ -253,34 +308,48 @@ export function careFor(
 const CARE_STATES = Object.keys(CARE) as [CareState, ...CareState[]];
 
 export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
-  const wrap = <I>(name: string, fn: (input: I) => unknown) => async (input: I) => {
-    progress(ctx, name);
-    return JSON.stringify(await fn(input));
-  };
+  const wrap =
+    <I>(name: string, fn: (input: I) => unknown) => async (input: I) => {
+      progress(ctx, name);
+      return JSON.stringify(await fn(input));
+    };
   return [
-    tool(wrap("concernIngredients", (i: { concern: string }) => concernIngredients(ctx, i)), {
-      name: "concernIngredients",
-      description: "피부 고민 글(예: 「모공이 넓어요」)에서 고민 종류와, 그 고민에 근거가 있는 성분 목록을 찾는다",
-      schema: z.object({ concern: z.string().describe("사용자가 말한 피부 고민 글") }),
-    }),
+    tool(
+      wrap(
+        "concernIngredients",
+        (i: { concern: string }) => concernIngredients(ctx, i),
+      ),
+      {
+        name: "concernIngredients",
+        description:
+          "피부 고민 글(예: 「모공이 넓어요」)에서 고민 종류와, 그 고민에 근거가 있는 성분 목록을 찾는다",
+        schema: z.object({
+          concern: z.string().describe("사용자가 말한 피부 고민 글"),
+        }),
+      },
+    ),
     tool(
       wrap(
         "searchEvidence",
-        (i: { query: string; kinds?: ("paper" | "law" | "service")[] }) => searchEvidence(ctx, i),
+        (i: { query: string; kinds?: ("paper" | "law" | "service")[] }) =>
+          searchEvidence(ctx, i),
       ),
       {
         name: "searchEvidence",
-        description: "성분·효능에 대한 근거 문서(논문·법령·서비스 안내)를 의미 검색으로 5개 찾는다. 출처는 결과의 title·url 만 쓴다",
+        description:
+          "성분·효능에 대한 근거 문서(논문·법령·서비스 안내)를 의미 검색으로 5개 찾는다. 출처는 결과의 title·url 만 쓴다",
         schema: z.object({
           query: z.string().describe("찾을 내용(예: 「PDRN 피부 재생 효과」)"),
-          kinds: z.array(z.enum(["paper", "law", "service"])).optional().describe("문서 종류로 거르기"),
+          kinds: z.array(z.enum(["paper", "law", "service"])).optional()
+            .describe("문서 종류로 거르기"),
         }),
       },
     ),
     tool(
       wrap(
         "findProducts",
-        (i: { ingredient: string; category?: string; maxPrice?: number }) => findProducts(ctx, i),
+        (i: { ingredient: string; category?: string; maxPrice?: number }) =>
+          findProducts(ctx, i),
       ),
       {
         name: "findProducts",
@@ -288,31 +357,52 @@ export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
           "성분 이름으로 그 성분이 든 제품을 찾는다. 비교할 수 있는 성분(비타민C·레티놀·나이아신아마이드 등)은 종류별로 ml당 가격 순, 나머지는 others 로 준다. 모르는 성분이면 빈 결과",
         schema: z.object({
           ingredient: z.string().describe("성분 이름(오타·별칭 가능)"),
-          category: z.string().optional().describe("제품 종류(세럼, 크림, 토너 등)"),
+          category: z.string().optional().describe(
+            "제품 종류(세럼, 크림, 토너 등)",
+          ),
           maxPrice: z.number().optional().describe("최대 가격(원)"),
         }),
       },
     ),
-    tool(wrap("findCategory", (i: { category: string }) => findCategory(ctx, i)), {
-      name: "findCategory",
-      description: "제품 종류 하나의 제품을 사용자 기준 판정(pass·cut·out)으로 나눠 가격 순으로 준다",
-      schema: z.object({ category: z.string().describe("제품 종류(세럼, 크림, 선크림 등)") }),
-    }),
+    tool(
+      wrap("findCategory", (i: { category: string }) => findCategory(ctx, i)),
+      {
+        name: "findCategory",
+        description:
+          "제품 종류 하나의 제품을 사용자 기준 판정(pass·cut·out)으로 나눠 가격 순으로 준다",
+        schema: z.object({
+          category: z.string().describe("제품 종류(세럼, 크림, 선크림 등)"),
+        }),
+      },
+    ),
     tool(wrap("getProduct", (i: { query: string }) => getProduct(ctx, i)), {
       name: "getProduct",
-      description: "올리브영 링크나 제품 이름으로 제품 하나를 찾아 판정·함량·전성분·효능 문구 검사·관련 주제를 준다",
-      schema: z.object({ query: z.string().describe("올리브영 상품 링크 또는 제품 이름") }),
-    }),
-    tool(wrap("checkRoutine", (i: { productIds?: string[] }) => checkRoutine(ctx, i)), {
-      name: "checkRoutine",
-      description: "제품들(없으면 사용자 화장대)로 아침·저녁 루틴, 레티놀·AHA 요일 배치, 성분 조합 등급을 준다",
+      description:
+        "올리브영 링크나 제품 이름으로 제품 하나를 찾아 판정·함량·전성분·효능 문구 검사·관련 주제를 준다",
       schema: z.object({
-        productIds: z.array(z.string()).optional().describe("제품 id 목록. 비우면 화장대"),
+        query: z.string().describe("올리브영 상품 링크 또는 제품 이름"),
       }),
     }),
+    tool(
+      wrap(
+        "checkRoutine",
+        (i: { productIds?: string[] }) => checkRoutine(ctx, i),
+      ),
+      {
+        name: "checkRoutine",
+        description:
+          "제품들(없으면 사용자 화장대)로 아침·저녁 루틴, 레티놀·AHA 요일 배치, 성분 조합 등급을 준다",
+        schema: z.object({
+          productIds: z.array(z.string()).optional().describe(
+            "제품 id 목록. 비우면 화장대",
+          ),
+        }),
+      },
+    ),
     tool(wrap("careFor", (i: { state: CareState }) => careFor(ctx, i)), {
       name: "careFor",
-      description: "트러블 상태별 처치 순서·하지 말 것·약국에서 물어볼 것을 판정표 그대로 준다",
+      description:
+        "트러블 상태별 처치 순서·하지 말 것·약국에서 물어볼 것을 판정표 그대로 준다",
       schema: z.object({ state: z.enum(CARE_STATES).describe("트러블 상태") }),
     }),
   ] as StructuredToolInterface[];

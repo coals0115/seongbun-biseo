@@ -1,10 +1,10 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
 import { loadProducts } from "../_shared/core/testdata/load.ts";
 import { CARE } from "../_shared/core/mod.ts";
 import type { RuleId } from "../_shared/core/mod.ts";
 import { memoryStore } from "./lib/store.ts";
 import type { DocHit } from "./lib/store.ts";
-import { fakeEmbedder } from "./lib/embed.ts";
+import { fakeEmbedder, nvidiaEmbedder } from "./lib/embed.ts";
 import type { Embedder } from "./lib/embed.ts";
 import {
   careFor,
@@ -22,9 +22,18 @@ const PRODUCTS = Object.values(loadProducts());
 const RULES: RuleId[] = ["frag", "come", "alc", "talc"];
 const fake = fakeEmbedder();
 
-function ctxWith(opts: { shelf?: string[]; docs?: (DocHit & { vec: number[] })[]; embed?: Embedder } = {}): ToolCtx {
+function ctxWith(
+  opts: {
+    shelf?: string[];
+    docs?: (DocHit & { vec: number[] })[];
+    embed?: Embedder;
+  } = {},
+): ToolCtx {
   return {
-    store: memoryStore(PRODUCTS, opts.docs ?? [], { rules: RULES, shelf: opts.shelf ?? [] }),
+    store: memoryStore(PRODUCTS, opts.docs ?? [], {
+      rules: RULES,
+      shelf: opts.shelf ?? [],
+    }),
     embed: opts.embed ?? fake,
     rules: new Set(RULES),
   };
@@ -32,14 +41,20 @@ function ctxWith(opts: { shelf?: string[]; docs?: (DocHit & { vec: number[] })[]
 const ctx = ctxWith();
 
 Deno.test("오타 성분도 찾고, 세럼 1등은 더마팩토리 20%", async () => {
-  const r = await findProducts(ctx, { ingredient: "니아신아마이드", category: "세럼" });
+  const r = await findProducts(ctx, {
+    ingredient: "니아신아마이드",
+    category: "세럼",
+  });
   assertEquals(r.incis, ["나이아신아마이드"]);
   assertEquals(r.groups[0].known[0].id, "A000000225217");
   assertEquals(r.groups[0].known[0].outOfRange, true);
 });
 
 Deno.test("제외 제품도 남기되 판정 순(pass → cut → out), 같은 판정 안은 ml당 가격 순", async () => {
-  const r = await findProducts(ctx, { ingredient: "나이아신아마이드", category: "세럼" });
+  const r = await findProducts(ctx, {
+    ingredient: "나이아신아마이드",
+    category: "세럼",
+  });
   const known = r.groups[0].known;
   // 달바(185원/ml)는 향료로 제외라 ml당 가격은 더 싸도 뒤로 간다
   const dalba = known.find((x) => x.id === "A000000260054")!;
@@ -47,12 +62,19 @@ Deno.test("제외 제품도 남기되 판정 순(pass → cut → out), 같은 �
   const ord = { pass: 0, cut: 1, out: 2 };
   for (let i = 1; i < known.length; i++) {
     const [x, y] = [known[i - 1], known[i]];
-    assert(ord[x.level] < ord[y.level] || (ord[x.level] === ord[y.level] && x.perMl! <= y.perMl!));
+    assert(
+      ord[x.level] < ord[y.level] ||
+        (ord[x.level] === ord[y.level] && x.perMl! <= y.perMl!),
+    );
   }
 });
 
 Deno.test("모르는 성분은 빈 결과(추측 안 함)", async () => {
-  assertEquals(await findProducts(ctx, { ingredient: "유니콘추출물" }), { incis: [], groups: [], others: [] });
+  assertEquals(await findProducts(ctx, { ingredient: "유니콘추출물" }), {
+    incis: [],
+    groups: [],
+    others: [],
+  });
 });
 
 Deno.test("PDRN 처럼 형태 비교가 없는 성분은 others 로", async () => {
@@ -62,22 +84,30 @@ Deno.test("PDRN 처럼 형태 비교가 없는 성분은 others 로", async () =
 });
 
 Deno.test("종류별 그룹은 cat 이름 순, maxPrice 로 거른다", async () => {
-  const r = await findProducts(ctx, { ingredient: "나이아신아마이드", maxPrice: 15000 });
+  const r = await findProducts(ctx, {
+    ingredient: "나이아신아마이드",
+    maxPrice: 15000,
+  });
   const cats = r.groups.map((g) => g.cat);
   assertEquals(cats, [...cats].sort());
   assert(r.groups.length > 0);
-  for (const g of r.groups) for (const row of [...g.known, ...g.unknown]) assert(row.price <= 15000);
+  for (const g of r.groups) {
+    for (const row of [...g.known, ...g.unknown]) assert(row.price <= 15000);
+  }
 });
 
 Deno.test("상세페이지 문구는 판정을 못 바꾼다", async () => {
   const a = await getProduct(ctx, {
-    query: "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000246297",
+    query:
+      "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A000000246297",
   });
   assertEquals("product" in a && a.product.level, "out");
 });
 
 Deno.test("getProduct: 없는 제품은 notFound, topic 은 주 성분 주제", async () => {
-  assertEquals(await getProduct(ctx, { query: "goodsNo=A999999999999" }), { notFound: true });
+  assertEquals(await getProduct(ctx, { query: "goodsNo=A999999999999" }), {
+    notFound: true,
+  });
   const a = await getProduct(ctx, { query: "goodsNo=A000000225217" });
   assert("product" in a);
   assertEquals(a.topic, "nia");
@@ -96,6 +126,49 @@ Deno.test("findCategory: 판정별로 가격 순", async () => {
     }
   }
   for (const row of r.out) assertEquals(row.level, "out");
+});
+
+Deno.test("checkRoutine: productIds 가 빈 목록이면 화장대를 쓴다", async () => {
+  const retinol = PRODUCTS.find((p) => p.pa === "ret")!;
+  const r = await checkRoutine(ctxWith({ shelf: [retinol.id] }), {
+    productIds: [],
+  });
+  assert(r.pm.some((x) => x.id === retinol.id));
+});
+
+Deno.test("nvidiaEmbedder: 응답이 없으면 시간 제한으로 끊고, 오류 글에 키가 없다", async () => {
+  const KEY = "nvapi-secret-test-key";
+  // 끊기 신호가 올 때까지 기다리는 가짜 fetch
+  const hang: typeof fetch = (_url, init) =>
+    new Promise((_res, rej) => {
+      const s = init?.signal;
+      s?.addEventListener("abort", () => rej(s.reason));
+    });
+  const embed = nvidiaEmbedder(KEY, { fetch: hang, timeoutMs: 50 });
+  const err = await assertRejects(() => embed(["질문"], "query"));
+  assert(err instanceof Error);
+  assert(err.message.includes("시간 초과"), err.message);
+  assert(!err.message.includes(KEY));
+  assert(!String(err.stack).includes(KEY));
+});
+
+Deno.test("nvidiaEmbedder: input_type 은 kind, 결과는 index 순", async () => {
+  let body: { input_type?: string } = {};
+  const ok: typeof fetch = (_url, init) => {
+    body = JSON.parse(String(init?.body));
+    return Promise.resolve(Response.json({
+      data: [{ index: 1, embedding: new Array(2048).fill(2) }, {
+        index: 0,
+        embedding: new Array(2048).fill(1),
+      }],
+    }));
+  };
+  const [a, b] = await nvidiaEmbedder("k", { fetch: ok })(
+    ["x", "y"],
+    "passage",
+  );
+  assertEquals(body.input_type, "passage");
+  assertEquals([a[0], b[0]], [1, 2]);
 });
 
 Deno.test("화장대가 없으면 checkRoutine 은 빈 루틴", async () => {
@@ -117,7 +190,8 @@ Deno.test("checkRoutine 은 화장대를 읽어 아침·저녁으로 나눈다",
   assertEquals(JSON.parse(JSON.stringify(r)), r);
 });
 
-Deno.test("careFor 는 판정표 그대로", () => assertEquals(careFor(ctx, { state: "red" }).title, CARE.red.t));
+Deno.test("careFor 는 판정표 그대로", () =>
+  assertEquals(careFor(ctx, { state: "red" }).title, CARE.red.t));
 
 Deno.test("concernIngredients: 고민 글에서 고민과 성분", () => {
   const r = concernIngredients(ctx, { concern: "모공이 넓어요" });
@@ -131,17 +205,41 @@ Deno.test("searchEvidence 는 query 임베딩으로 찾는다", async () => {
     kinds.push(kind);
     return fake(texts, kind);
   };
-  const [va, vb] = await fake(["PDRN 상처 회복 임상", "나이아신아마이드 미백 근거"], "passage");
+  const [va, vb] = await fake([
+    "PDRN 상처 회복 임상",
+    "나이아신아마이드 미백 근거",
+  ], "passage");
   const docs = [
-    { id: "a#0", docId: "a", kind: "paper", title: "A", url: "https://a", content: "PDRN 상처 회복 임상", similarity: 0, vec: va },
-    { id: "b#0", docId: "b", kind: "law", title: "B", url: "https://b", content: "나이아신아마이드 미백 근거", similarity: 0, vec: vb },
+    {
+      id: "a#0",
+      docId: "a",
+      kind: "paper",
+      title: "A",
+      url: "https://a",
+      content: "PDRN 상처 회복 임상",
+      similarity: 0,
+      vec: va,
+    },
+    {
+      id: "b#0",
+      docId: "b",
+      kind: "law",
+      title: "B",
+      url: "https://b",
+      content: "나이아신아마이드 미백 근거",
+      similarity: 0,
+      vec: vb,
+    },
   ];
   const c = ctxWith({ docs, embed: spy });
   const r = await searchEvidence(c, { query: "나이아신아마이드 미백 근거" });
   assertEquals(r.hits[0].docId, "b");
   assert(Math.abs(r.hits[0].similarity - 1) < 1e-9);
   assertEquals(kinds, ["query"]);
-  const onlyPaper = await searchEvidence(c, { query: "나이아신아마이드 미백 근거", kinds: ["paper"] });
+  const onlyPaper = await searchEvidence(c, {
+    query: "나이아신아마이드 미백 근거",
+    kinds: ["paper"],
+  });
   assertEquals(onlyPaper.hits.map((h) => h.docId), ["a"]);
 });
 
@@ -164,7 +262,13 @@ Deno.test("makeTools: 이름 7개, 부르면 progress 를 보내고 JSON 글을 
     "careFor",
   ]);
   const fp = tools.find((t) => t.name === "findProducts")!;
-  const out = await fp.invoke({ ingredient: "나이아신아마이드", category: "세럼" });
-  assertEquals(JSON.parse(out as string).groups[0].known[0].id, "A000000225217");
+  const out = await fp.invoke({
+    ingredient: "나이아신아마이드",
+    category: "세럼",
+  });
+  assertEquals(
+    JSON.parse(out as string).groups[0].known[0].id,
+    "A000000225217",
+  );
   assertEquals(sent, [{ type: "progress", data: { tool: "findProducts" } }]);
 });

@@ -3,7 +3,8 @@ import type { Product } from "../../_shared/core/mod.ts";
 import type { DocHit, Store } from "./store.ts";
 import { byId, goodsNoOf, matchByName, toRuleIds } from "./store.ts";
 
-const COLS = "id,name,display_name,brand,price,ml,cat,kind,fn_any,fn,pa,pct,inci,tags,url";
+const COLS =
+  "id,name,display_name,brand,price,ml,cat,kind,fn_any,fn,pa,pct,inci,tags,url";
 const PAGE = 1000;
 
 interface ProductRow {
@@ -24,7 +25,9 @@ interface ProductRow {
   url: string;
 }
 
-const num = (x: number | string | null): number | null => (x == null ? null : Number(x));
+const num = (
+  x: number | string | null,
+): number | null => (x == null ? null : Number(x));
 
 /** DB 행 → Product. fn 은 다시 계산하지 않고 행 값을 쓴다 */
 function toProduct(r: ProductRow): Product {
@@ -70,14 +73,22 @@ export function supabaseStore(client: SupabaseClient): Store {
     async productsByIds(ids) {
       const want = [...new Set(ids)];
       if (!want.length) return [];
-      const { data, error } = await client.from("products").select(COLS).in("id", want).order("id");
+      const { data, error } = await client.from("products").select(COLS).in(
+        "id",
+        want,
+      ).order("id");
       if (error) throw new Error(`products 읽기 실패: ${error.message}`);
-      return ((data ?? []) as unknown as ProductRow[]).map(toProduct).sort(byId);
+      return ((data ?? []) as unknown as ProductRow[]).map(toProduct).sort(
+        byId,
+      );
     },
     async findProduct(query) {
       const no = goodsNoOf(query);
       if (no) {
-        const { data, error } = await client.from("products").select(COLS).eq("id", no).maybeSingle();
+        const { data, error } = await client.from("products").select(COLS).eq(
+          "id",
+          no,
+        ).maybeSingle();
         if (error) throw new Error(`products 읽기 실패: ${error.message}`);
         return data ? toProduct(data as unknown as ProductRow) : null;
       }
@@ -110,14 +121,19 @@ export function supabaseStore(client: SupabaseClient): Store {
       }));
     },
     async userRules() {
-      const { data, error } = await client.from("profiles").select("rules").maybeSingle();
+      const { data, error } = await client.from("profiles").select("rules")
+        .maybeSingle();
       if (error) throw new Error(`profiles 읽기 실패: ${error.message}`);
       return toRuleIds((data as { rules: string[] } | null)?.rules);
     },
     async shelfIds() {
-      const { data, error } = await client.from("shelf_items").select("product_id").order("product_id");
+      const { data, error } = await client.from("shelf_items").select(
+        "product_id",
+      ).order("product_id");
       if (error) throw new Error(`shelf_items 읽기 실패: ${error.message}`);
-      return ((data ?? []) as { product_id: string }[]).map((r) => r.product_id);
+      return ((data ?? []) as { product_id: string }[]).map((r) =>
+        r.product_id
+      );
     },
   };
 }

@@ -20,9 +20,18 @@ export interface Store {
   shelfIds(): Promise<string[]>;
 }
 
-export const byId = (x: { id: string }, y: { id: string }): number => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
+export const byId = (
+  x: { id: string },
+  y: { id: string },
+): number => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
 
-const RULE_IDS: ReadonlySet<string> = new Set<RuleId>(["frag", "come", "alc", "talc", "ster"]);
+const RULE_IDS: ReadonlySet<string> = new Set<RuleId>([
+  "frag",
+  "come",
+  "alc",
+  "talc",
+  "ster",
+]);
 /** DB·입력에서 온 규칙 이름 중 아는 것만, 중복 없이 */
 export const toRuleIds = (xs: readonly string[] | null | undefined): RuleId[] =>
   [...new Set((xs ?? []).filter((x) => RULE_IDS.has(x)))] as RuleId[];
@@ -36,8 +45,13 @@ export function goodsNoOf(query: string): string | null {
  * 링크가 아닌 질의: 공백을 뺀 질의 글자가 displayName 에 모두 들어간 첫 제품(id 순).
  * 대소문자는 가리지 않는다
  */
-export function matchByName(products: Product[], query: string): Product | null {
-  const chars = [...new Set([...query.normalize("NFC").toLowerCase().replace(/\s+/g, "")])];
+export function matchByName(
+  products: Product[],
+  query: string,
+): Product | null {
+  const chars = [
+    ...new Set([...query.normalize("NFC").toLowerCase().replace(/\s+/g, "")]),
+  ];
   if (!chars.length) return null;
   return [...products].sort(byId).find((p) => {
     const name = p.displayName.normalize("NFC").toLowerCase();
@@ -63,9 +77,16 @@ export function memoryStore(
   const all = [...new Map(products.map((p) => [p.id, p])).values()].sort(byId);
   const ix = new Map(all.map((p) => [p.id, p]));
   return {
-    products: (filter) => Promise.resolve(filter?.cat ? all.filter((p) => p.cat === filter.cat) : [...all]),
+    products: (filter) =>
+      Promise.resolve(
+        filter?.cat ? all.filter((p) => p.cat === filter.cat) : [...all],
+      ),
     productsByIds: (ids) =>
-      Promise.resolve([...new Set(ids)].map((id) => ix.get(id)).filter((p): p is Product => !!p).sort(byId)),
+      Promise.resolve(
+        [...new Set(ids)].map((id) => ix.get(id)).filter((p): p is Product =>
+          !!p
+        ).sort(byId),
+      ),
     findProduct: (query) => {
       const no = goodsNoOf(query);
       return Promise.resolve(no ? ix.get(no) ?? null : matchByName(all, query));
