@@ -1,9 +1,41 @@
 // 트러블 처치 (프로토타입 vCare): 지금 할 일, 하지 마세요, 약국·병원에서 물어볼 것. 집 처치 단계가 아니면 피부과 안내
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { CARE, type CareState } from "@core/mod.ts";
+import { CARE, CARE_DRUG_NOTE, type CareState, drugsForCare } from "@core/mod.ts";
 import { HowLink, HowSheet } from "../components/HowSheet";
 import { Sec, TopBar } from "../components/layout";
+import { useDrugs } from "../data/drugs";
+
+/** 판정표가 고른 성분이 든 실제 약(식약처 허가정보). 목록도 이유도 없으면 아무것도 그리지 않는다 */
+function DrugList({ state }: { state: CareState }) {
+  const { drugs, loading, error } = useDrugs();
+  const list = drugsForCare(state, drugs);
+  const note = CARE_DRUG_NOTE[state];
+  if (loading || (!list.length && !note)) return null;
+  return (
+    <div>
+      <Sec label="이 성분이 든 약 (식약처 허가)" />
+      {error ? <p className="note">약 목록을 못 불러왔어요.</p> : null}
+      {list.length
+        ? (
+          <div className="ask-ph drugs">
+            {list.map((d) => (
+              <div key={d.id}>
+                <div className="ing-line">
+                  <b>{d.name}</b>
+                  <span className="cite">{d.class}</span>
+                </div>
+                <p>{d.company} · {d.ingredients}</p>
+              </div>
+            ))}
+          </div>
+        )
+        : null}
+      {note ? <p className="note">{note}</p> : null}
+      {list.length ? <p className="note">식약처 의약품 제품 허가정보(공공데이터포털)에서 일반의약품 외용제만 골랐어요. 사기 전에 약사에게 확인하세요.</p> : null}
+    </div>
+  );
+}
 
 export default function Care() {
   const { state = "" } = useParams();
@@ -72,6 +104,7 @@ export default function Care() {
             </div>
           )
           : null}
+        <DrugList state={state as CareState} />
         <p className="note">이전 리서치를 옮긴 예시예요. 진단을 대신하지 않아요. 붉기가 번지거나 2-3주가 지나도 그대로면 피부과에 가세요.</p>
         <HowLink onClick={() => setHow(true)} />
       </main>

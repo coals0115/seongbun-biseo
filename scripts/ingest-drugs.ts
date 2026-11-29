@@ -4,20 +4,30 @@
 //  --fixture : 가짜 응답(scripts/data/drug_fixture.json)으로 거르기까지만 돌리고 행 수를 출력한다.
 //              DB 에는 쓰지 않는다(키·DB 불필요, 흐름 확인용)
 import { supabaseAdmin } from "./lib/env.ts";
-import { extractItems, fetchAllPages, filterAcneScar, maskKey, parseApiBody } from "./lib/drugs.ts";
+import {
+  DETAIL_OP,
+  extractItems,
+  fetchAllPages,
+  filterAcneScar,
+  INGREDIENT_NAME_QUERIES,
+  maskKey,
+  parseApiBody,
+  TOPICAL_NAME_QUERIES,
+} from "./lib/drugs.ts";
 
-const BASE = "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnInq08";
+// 상세정보 오퍼레이션에만 효능·성상·주성분·전문/일반 구분이 있다. 전체 의약품을 주므로 제품명 검색어로 좁혀 받는다
+const BASE = `https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/${DETAIL_OP}`;
 const PAGE = 100;
-const MAX_PAGES = 200;
+const MAX_PAGES = 50;
 const args = Deno.args;
 
-async function fetchPage(key: string, pageNo: number): Promise<unknown> {
+async function fetchPage(key: string, pageNo: number, itemName: string): Promise<unknown> {
   const u = new URL(BASE);
   u.searchParams.set("serviceKey", key);
   u.searchParams.set("pageNo", String(pageNo));
   u.searchParams.set("numOfRows", String(PAGE));
   u.searchParams.set("type", "json");
-  u.searchParams.set("spclty_pblc", "일반의약품");
+  u.searchParams.set("item_name", itemName);
   const res = await fetch(u);
   const text = await res.text();
   if (!res.ok) throw new Error(`식약처 API HTTP ${res.status}. 앞 200자: ${maskKey(text, key).slice(0, 200)}`);
@@ -43,13 +53,19 @@ if (!key) {
 let items: Record<string, unknown>[];
 try {
   if (args.includes("--probe")) {
-    const got = extractItems(await fetchPage(key, 1));
+    const got = extractItems(await fetchPage(key, 1, "연고"));
     console.log("필드:", got[0] ? Object.keys(got[0]).join(", ") : "(빈 응답)");
     Deno.exit(got[0] ? 0 : 1);
   }
-  const r = await fetchAllPages((p) => fetchPage(key, p), PAGE, MAX_PAGES);
-  items = r.items;
-  if (r.hitMaxPages) {
+  const seen = new Map<string, Record<string, unknown>>();
+  let hitMax = false;
+  for (const q of [...TOPICAL_NAME_QUERIES, ...INGREDIENT_NAME_QUERIES]) {
+    const r = await fetchAllPages((p) => fetchPage(key, p, q), PAGE, MAX_PAGES);
+    hitMax ||= r.hitMaxPages;
+    for (const it of r.items) seen.set(String(it.ITEM_SEQ), it);
+  }
+  items = [...seen.values()];
+  if (hitMax) {
     console.warn(
       `경고: 쪽 한도 MAX_PAGES=${MAX_PAGES}(${MAX_PAGES * PAGE}건)까지 꽉 차서 멈췄다. 뒤에 품목이 더 있을 수 있다. ` +
         "scripts/ingest-drugs.ts 의 MAX_PAGES 를 올리고 다시 돌린다.",

@@ -190,8 +190,8 @@ Deno.test("checkRoutine 은 화장대를 읽어 아침·저녁으로 나눈다",
   assertEquals(JSON.parse(JSON.stringify(r)), r);
 });
 
-Deno.test("careFor 는 판정표 그대로", () =>
-  assertEquals(careFor(ctx, { state: "red" }).title, CARE.red.t));
+Deno.test("careFor 는 판정표 그대로", async () =>
+  assertEquals((await careFor(ctx, { state: "red" })).title, CARE.red.t));
 
 Deno.test("concernIngredients: 고민 글에서 고민과 성분", () => {
   const r = concernIngredients(ctx, { concern: "모공이 넓어요" });
@@ -293,4 +293,15 @@ Deno.test("makeTools: 저장소·임베딩 오류는 모델·화면에 일반 �
   }
   assert(logged.some((l) => l.includes("findCategory") && l.includes("secret_table")), logged.join("\n"));
   assert(logged.some((l) => l.includes("searchEvidence") && l.includes("401")), logged.join("\n"));
+});
+
+Deno.test("careFor 는 처치 상태에 맞는 허가 약을 같이 준다(빨갛게 올라옴 → 과산화벤조일)", async () => {
+  const drugs = [
+    { id: "1", name: "파티마겔2.5%(가수과산화벤조일)", company: "제약사", ingredients: "가수과산화벤조일", efficacy: "심상성 여드름", class: "일반의약품" as const },
+    { id: "2", name: "마데카솔연고(센텔라정량추출물)", company: "제약사", ingredients: "센텔라정량추출물", efficacy: "상처", class: "일반의약품" as const },
+  ];
+  const c = { ...ctx, store: memoryStore(PRODUCTS, [], { rules: RULES, shelf: [] }, drugs) };
+  assertEquals((await careFor(c, { state: "red" })).drugs.map((d) => d.name), ["파티마겔2.5%(가수과산화벤조일)"]);
+  assertEquals((await careFor(c, { state: "popped" })).drugs.map((d) => d.name), ["마데카솔연고(센텔라정량추출물)"]);
+  assertEquals((await careFor(c, { state: "pus" })).drugs, []);
 });

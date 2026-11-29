@@ -6,9 +6,8 @@
  *  - 목록 오퍼레이션 getDrugPrdtPrmsnInq08 (영문 페이지에 표기)
  *  - 요청: serviceKey(필수), pageNo, numOfRows, type=json, item_name, entp_name, spclty_pblc(전문/일반 구분) ...
  *  - 응답: header / body 두 항목만 문서에 있다.
- * 미확인: 문서 페이지에 응답 필드 목록·예시가 없다. 아래 필드 이름(ITEM_SEQ, ITEM_NAME, ENTP_NAME,
- * ETC_OTC_CODE, CLASS_NO, CHART, MAIN_ITEM_INGR, EE_DOC_DATA)은 과제 지시서가 준 이름이다.
- * 키가 오면 실제 응답 한 건을 보고 이 파일의 FIELD 를 고친다(`ingest-drugs.ts --probe`).
+ * 확인(2026-11-30 실제 응답): 아래 FIELD 이름은 상세정보 오퍼레이션 getDrugPrdtPrmsnDtlInq08 응답에 모두 있다.
+ * 목록 오퍼레이션에는 ETC_OTC_CODE·CHART·MAIN_ITEM_INGR·EE_DOC_DATA 가 없다.
  *
  * TODO(의약외품·의료기기): 이 API 는 의약품만 준다. 의료기기(창상피복재 등)는 별도 데이터
  *  「의료기기 품목허가 정보」https://www.data.go.kr/data/15057456/openapi.do
@@ -98,30 +97,64 @@ export async function fetchAllPages(
   return { items, hitMaxPages: true };
 }
 
-/** XML 조각에서 태그를 걷어 글만 남긴다. */
+/**
+ * XML 조각에서 글만 남긴다. 식약처 문서(EE_DOC_DATA 등)는 본문을 `<ARTICLE title="1. 여드름" />` 처럼
+ * title 속성에 넣기도 해서, 태그를 지우기 전에 title 값을 글로 꺼낸다(맨 위 DOC 제목 「효능효과」는 뺀다).
+ */
 export function stripTags(s: string): string {
-  return s.replace(/<[^>]*>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+  return s
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, " $1 ")
+    .replace(/<DOC\b[^>]*>/gi, " ")
+    .replace(/<[^>]*\btitle="([^"]*)"[^>]*>/gi, (_, t: string) => (/^\s*(효능효과|용법용량)?\s*$/.test(t) ? " " : ` ${t} `))
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
     .replace(/\s+/g, " ").trim();
 }
 
-const TOPICAL = /연고|겔|젤|크림|로션|패치|외용|도포|액$/;
-const EFFICACY = /여드름|흉터|상처|창상/;
+/** 상세정보 오퍼레이션. 목록(getDrugPrdtPrmsnInq08)에는 효능·성상·주성분·전문/일반 구분이 없다(2026-11-30 실제 응답) */
+export const DETAIL_OP = "getDrugPrdtPrmsnDtlInq08";
+/** 외용제를 찾는 제품명 검색어. 상세정보는 전체 의약품을 주므로 이름으로 좁혀 받는다 */
+export const TOPICAL_NAME_QUERIES = ["연고", "겔", "젤", "크림", "로션", "패치", "외용"];
+/**
+ * 성분 이름 검색어. 국내 제품명은 괄호에 주성분을 적어서(「벤작에이씨겔2.5%(과산화벤조일)」) 이름 검색으로 찾힌다.
+ * 제형 검색만으로는 빠지는 제품이 있었다(「겔」 검색 400건에 벤작에이씨겔이 없음, 2026-11-30 실측)
+ */
+export const INGREDIENT_NAME_QUERIES = [
+  "과산화벤조일", "살리실산", "아젤라", "아크네", "노스카나", "헤파린", "알란토인", "양파", "덱스판테놀", "판테놀",
+  "센텔라", "마데카", "퓨시드산", "바시트라신", "포비돈",
+];
+
+const TOPICAL = /연고|겔|젤|크림|로션|패치|외용|도포|스프레이|액$/;
+/** 먹거나 주사하는 제형. 괄호 앞 제품 이름만 본다(괄호 속 「정량추출물」의 「정」에 걸리지 않게) */
+const SYSTEMIC = /캡슐|정$|시럽|현탁|주사|과립|산$/;
+const EFFICACY = /여드름|흉터|켈로이드|상처|창상|찰과상|화상/;
+/** 「외상(상처)성 염증」처럼 근육·관절 진통제 효능에 상처가 섞인 경우를 뺀다 */
+const PAIN = /관절|근육|류마티스|요통|타박|삠/;
 
 /** `[M000000]양파추출물` 앞의 코드 꼬리표를 뗀다. 여러 성분은 쉼표로 잇는다. */
 function cleanIngredients(s: string): string {
   return s.split(/[|;]/).map((p) => p.replace(/^\s*\[[^\]]*\]\s*/, "").trim()).filter(Boolean).join(", ");
 }
 
-/** 외용제 + 여드름·흉터·상처·창상 효능 + 일반의약품만. 전문의약품은 넣지 않는다(설계 5.5). */
+/**
+ * 외용제 + 여드름·흉터·상처·창상 효능 + 일반의약품만. 전문의약품은 넣지 않는다(설계 5.5).
+ * 수출용과 허가가 취소된 제품(CANCEL_NAME 이 「정상」이 아님)도 뺀다.
+ */
 export function filterAcneScar(items: Item[], updatedAt: string): DrugRow[] {
   const rows: DrugRow[] = [];
   for (const it of items) {
     if (str(it[FIELD.etcOtc]) !== "일반의약품") continue;
+    const cancel = str(it.CANCEL_NAME);
+    if (cancel && cancel !== "정상") continue;
     const name = str(it[FIELD.name]);
+    if (/수출/.test(name)) continue;
+    const base = name.split("(")[0].trim();
+    if (SYSTEMIC.test(base)) continue;
     const form = str(it[FIELD.form]);
     if (!TOPICAL.test(name) && !TOPICAL.test(form)) continue;
     const efficacy = stripTags(str(it[FIELD.efficacy]));
     if (!EFFICACY.test(efficacy)) continue;
+    if (PAIN.test(efficacy) && !/여드름|흉터|켈로이드/.test(efficacy)) continue;
     const id = str(it[FIELD.id]);
     if (!id || !name) continue;
     rows.push({

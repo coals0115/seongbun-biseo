@@ -295,8 +295,8 @@ export function buildGraph(deps: GraphDeps) {
     return { messages: [new AIMessageChunk({ content: ASK_TEXT, id: `fixed-${crypto.randomUUID()}` })] };
   }
 
-  function care(s: S, config: Cfg) {
-    const data = careFor(deps.ctx, { state: s.state! });
+  async function care(s: S, config: Cfg) {
+    const data = await careFor(deps.ctx, { state: s.state! });
     config.writer?.({ type: "care", id: `care-${s.messages.length}`, data });
     return { toolResults: [JSON.stringify(data)] };
   }
@@ -304,7 +304,7 @@ export function buildGraph(deps: GraphDeps) {
   async function agent(s: S, config: Cfg) {
     const prompt: BaseMessage[] = [new SystemMessage(SYSTEM_PROMPT)];
     if (isTrouble(s.route) && s.state) {
-      const c = JSON.stringify(careFor(deps.ctx, { state: s.state }));
+      const c = JSON.stringify(await careFor(deps.ctx, { state: s.state }));
       prompt.push(
         new SystemMessage(
           `사용자 트러블 상태의 처치 판정표 결과다. 이 순서와 내용만 옮겨 설명한다.\n${wrapData("careFor", c)}`,

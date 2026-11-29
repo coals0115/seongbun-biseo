@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Product } from "../../_shared/core/mod.ts";
+import type { Drug, Product } from "../../_shared/core/mod.ts";
 import {
   PRODUCT_COLS,
   type ProductRow,
@@ -96,6 +96,13 @@ export function supabaseStore(client: SupabaseClient): Store {
       return ((data ?? []) as { product_id: string }[]).map((r) =>
         r.product_id
       );
+    },
+    async drugs() {
+      const { data, error } = await client.from("drugs").select(
+        "id, name, company, ingredients, efficacy, class",
+      ).order("name").limit(2000);
+      if (error) throw new Error(`drugs 읽기 실패: ${error.message}`);
+      return (data ?? []) as Drug[];
     },
   };
 }

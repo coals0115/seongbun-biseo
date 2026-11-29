@@ -1,8 +1,31 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import Care from "./Care";
 import { fakeData, renderAt } from "./testkit";
 
+vi.mock("../data/drugs", () => ({
+  useDrugs: () => ({
+    loading: false,
+    error: null,
+    drugs: [
+      { id: "1", name: "파티마겔2.5%(가수과산화벤조일)", company: "제약사", ingredients: "가수과산화벤조일", efficacy: "심상성 여드름", class: "일반의약품" },
+      { id: "2", name: "마데카솔연고(센텔라정량추출물)", company: "제약사", ingredients: "센텔라정량추출물", efficacy: "상처", class: "일반의약품" },
+    ],
+  }),
+}));
+
 describe("처치 /care/:state", () => {
+  it("빨갛게 올라옴: 과산화벤조일이 든 허가 약을 일반의약품 표시와 함께 보인다", () => {
+    const { getByText, queryByText } = renderAt("/care/red", "/care/:state", <Care />, fakeData());
+    getByText("이 성분이 든 약 (식약처 허가)");
+    getByText("파티마겔2.5%(가수과산화벤조일)");
+    expect(queryByText("마데카솔연고(센텔라정량추출물)")).toBeNull();
+  });
+
+  it("고름: 약 목록 대신 패치가 의료기기라 없다는 안내", () => {
+    const { getByText } = renderAt("/care/pus", "/care/:state", <Care />, fakeData());
+    getByText(/하이드로콜로이드 패치는 의료기기라/);
+  });
+
   it("빨갛게 올라옴: 지금 할 일·하지 마세요·물어볼 것, 피부과 안내 없음", () => {
     const { getByText, container } = renderAt("/care/red", "/care/:state", <Care />, fakeData());
     getByText("빨갛게 올라옴 (고름 없음)", { selector: "h2" });

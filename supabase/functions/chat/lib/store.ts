@@ -1,4 +1,4 @@
-import type { Product, RuleId } from "../../_shared/core/mod.ts";
+import type { Drug, Product, RuleId } from "../../_shared/core/mod.ts";
 
 export interface DocHit {
   id: string;
@@ -18,6 +18,8 @@ export interface Store {
   searchDocs(vec: number[], k: number, kinds?: string[]): Promise<DocHit[]>;
   userRules(): Promise<RuleId[]>;
   shelfIds(): Promise<string[]>;
+  /** 식약처 허가 일반의약품 외용제(drugs 표) */
+  drugs(): Promise<Drug[]>;
 }
 
 export const byId = (
@@ -73,6 +75,7 @@ export function memoryStore(
   products: Product[],
   docs: (DocHit & { vec: number[] })[] = [],
   user: { rules: RuleId[]; shelf: string[] } = { rules: [], shelf: [] },
+  drugs: Drug[] = [],
 ): Store {
   const all = [...new Map(products.map((p) => [p.id, p])).values()].sort(byId);
   const ix = new Map(all.map((p) => [p.id, p]));
@@ -101,5 +104,6 @@ export function memoryStore(
       ),
     userRules: () => Promise.resolve(toRuleIds(user.rules)),
     shelfIds: () => Promise.resolve([...user.shelf]),
+    drugs: () => Promise.resolve([...drugs]),
   };
 }

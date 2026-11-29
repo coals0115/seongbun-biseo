@@ -5,6 +5,8 @@ import { z } from "zod";
 import {
   amountText,
   CARE,
+  CARE_DRUG_NOTE,
+  drugsForCare,
   claimsOf,
   combosFor,
   compareValue,
@@ -24,6 +26,7 @@ import {
 import type {
   CareState,
   ConcernId,
+  Drug,
   Product,
   RuleId,
   ValueRow,
@@ -282,18 +285,27 @@ export async function checkRoutine(
   };
 }
 
-export function careFor(
-  _ctx: ToolCtx,
+export async function careFor(
+  ctx: ToolCtx,
   { state }: { state: CareState },
-): {
+): Promise<{
   state: CareState;
   title: string;
   steps: [string, string][];
   dont: string;
   asks: [string, string, string][];
   doctor?: string;
-} {
+  /** 판정표가 고른 성분이 든 실제 약(식약처 허가 일반의약품 외용제). 못 읽으면 빈 목록 */
+  drugs: { name: string; company: string; ingredients: string; class: string }[];
+  drugNote?: string;
+}> {
   const c = CARE[state];
+  let drugs: Drug[] = [];
+  try {
+    drugs = drugsForCare(state, await ctx.store.drugs(), 6);
+  } catch (e) {
+    logError("tool_error", e, { tool: "careFor.drugs" });
+  }
   return {
     state,
     title: c.t,
@@ -301,6 +313,8 @@ export function careFor(
     dont: c.dont,
     asks: c.asks.map(([a, b, s]) => [a, b, s]),
     ...(c.doctor ? { doctor: c.doctor } : {}),
+    drugs: drugs.map((d) => ({ name: d.name, company: d.company, ingredients: d.ingredients, class: d.class })),
+    ...(CARE_DRUG_NOTE[state] ? { drugNote: CARE_DRUG_NOTE[state] } : {}),
   };
 }
 

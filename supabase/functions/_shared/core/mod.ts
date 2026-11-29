@@ -31,3 +31,5 @@ export type { Grade, Topic } from "../data/topics.ts";
 export { ING } from "../data/ings.ts";
 export { ASK_OPTIONS, CARE } from "../data/care.ts";
 export type { Care, CareState } from "../data/care.ts";
+export { CARE_DRUG_NOTE, drugsForCare } from "./care_drugs.ts";
+export type { Drug } from "./care_drugs.ts";
