@@ -13,6 +13,7 @@ import Product from "./screens/Product";
 import Shelf from "./screens/Shelf";
 import Criteria from "./screens/Criteria";
 import Care from "./screens/Care";
+import Privacy from "./screens/Privacy";
 
 const stroke = {
   viewBox: "0 0 24 24",
@@ -66,6 +67,7 @@ function Shell() {
         <Route path="/shelf" element={<Shelf />} />
         <Route path="/criteria" element={<Criteria />} />
         <Route path="/care/:state" element={<Care />} />
+        <Route path="/privacy" element={<Privacy />} />
       </Routes>
       <nav className="tabs" aria-label="주요 화면">
         <Tab to="/" icon={<svg {...stroke} strokeLinejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z" /></svg>}>홈</Tab>
