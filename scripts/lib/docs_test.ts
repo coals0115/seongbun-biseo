@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { chunk, lawFrom, papersFrom, pmidsFromCsv, pruneDecision, staleIds, withEmbedding } from "./docs.ts";
+import { chunk, lawFrom, papersFrom, pmidsFromCsv, pruneDecision, type ServiceData, serviceFrom, staleIds, withEmbedding } from "./docs.ts";
 
 Deno.test("초록 없는 논문은 건너뛴다", () => {
   const r = papersFrom({ "1": { title: "T", abstract: "A", journal: "J", year: "2020" }, "2": null, "3": { title: "T3", abstract: "", journal: "", year: "" } });
@@ -32,14 +32,47 @@ Deno.test("CSV 에서 PMID 만 뽑는다(따옴표·URL 제외)", () => {
   assertEquals(pmidsFromCsv(csv), ["123", "456"]);
 });
 
-Deno.test("이번에 넣지 않은 paper·law 조각 id 를 고른다", () => {
+Deno.test("이번에 넣지 않은 paper·law·service 조각 id 를 고른다", () => {
   const existing = [
     { id: "pmid-1#0", kind: "paper" },
     { id: "pmid-1#1", kind: "paper" },
     { id: "law-a#0", kind: "law" },
     { id: "svc-1#0", kind: "service" },
+    { id: "svc-2#0", kind: "service" },
   ];
-  assertEquals(staleIds(existing, new Set(["pmid-1#0", "law-a#0"])), ["pmid-1#1"]);
+  assertEquals(staleIds(existing, new Set(["pmid-1#0", "law-a#0", "svc-2#0"])), ["pmid-1#1", "svc-1#0"]);
+});
+
+const svcData: ServiceData = {
+  TOPIC: {
+    pdrn: {
+      name: "PDRN", alias: "소듐디엔에이", line: "연어 DNA 조각이에요.", home: [1, "바르면 근거 거의 없음"],
+      rows: [["주사 · 상처 회복", 3, "완전 회복 37.3% vs 위약 18.9%", "RCT 216명"], ["고농도", 2, "예시 문구", "예시"]],
+      sum: "마케팅 비중이 커요.",
+    },
+  },
+  COMBO: [{ id: "vc-nia", claim: "같이 쓰면 효과가 없다", act: "같이 써도 돼요", type: "효과 감소", ev: "none", say: "연구를 못 찾았어요.", src: "원출처 미확인" }],
+  CARE: { pus: { t: "고름이 올라옴", d: "노란 머리", steps: [["짜지 않기", "오래가요"]], dont: "바늘", asks: [] } },
+  ING: { 라놀린: ["보습 성분이에요.", "Draelos 2006", 1] },
+  EV: { none: "근거 없음" },
+};
+
+Deno.test("serviceFrom 은 주제·같이 쓰기·처치·성분을 service 문서로 만든다", () => {
+  const docs = serviceFrom(svcData);
+  assertEquals(docs.map((d) => d.id), ["svc-topic-pdrn", "svc-combo-vc-nia", "svc-care-pus", "svc-ing-라놀린"]);
+  assertEquals(docs.every((d) => d.kind === "service" && d.pmid === null), true);
+  const topic = docs[0];
+  assertEquals(topic.url, "https://seongbun-biseo.vercel.app/topic/pdrn");
+  assertEquals(topic.text.includes("바르면 근거 거의 없음"), true);
+  assertEquals(topic.text.includes("37.3% vs 위약 18.9% (출처: RCT 216명)"), true);
+  assertEquals(docs[1].text.includes("판정: 근거 없음"), true);
+  assertEquals(docs[3].text, "라놀린: 보습 성분이에요. 근거 수준: 근거 거의 없음. (출처: Draelos 2006)");
+});
+
+Deno.test("serviceFrom 은 예시 문구 행을 근거로 넣지 않는다", () => {
+  const topic = serviceFrom(svcData)[0];
+  assertEquals(topic.text.includes("예시"), false);
+  assertEquals(topic.text.includes("고농도"), false);
 });
 
 const row = { id: "p#0", doc_id: "p", kind: "paper" as const, title: "t", url: "u", pmid: "1", chunk: 0, content: "새 본문" };

@@ -1,6 +1,8 @@
+export type DocKind = "paper" | "law" | "service";
+
 export interface SourceDoc {
   id: string;
-  kind: "paper" | "law";
+  kind: DocKind;
   title: string;
   url: string;
   pmid: string | null;
@@ -12,7 +14,7 @@ export interface DocRow {
   id: string;
   /** 조각 id 의 `#` 앞, 문서 단위 id */
   doc_id: string;
-  kind: "paper" | "law";
+  kind: DocKind;
   title: string;
   url: string;
   pmid: string | null;
@@ -45,6 +47,74 @@ export function papersFrom(abstracts: Record<string, Abstract | null>): { docs: 
 
 export function lawFrom(items: { id: string; title: string; url: string; text: string }[]): SourceDoc[] {
   return items.map((i) => ({ id: i.id, kind: "law" as const, title: i.title, url: i.url, pmid: null, text: i.text }));
+}
+
+/** 서비스 근거 정리를 만들 때 읽는 앱 데이터(prototype.json)의 부분. */
+export interface ServiceData {
+  TOPIC: Record<string, { name: string; alias: string; line: string; home: [number, string]; rows: [string, number, string, string][]; sum: string }>;
+  COMBO: { id: string; claim: string; act: string; type: string; ev: string; say: string; src: string }[];
+  CARE: Record<string, { t: string; d: string; steps: [string, string][]; dont: string; asks: [string, string, string][]; doctor?: string }>;
+  ING: Record<string, [string, string, number?]>;
+  EV: Record<string, string>;
+}
+
+const SITE = "https://seongbun-biseo.vercel.app";
+const GRADE = ["", "근거 거의 없음", "근거 약함", "근거 있음"];
+/** 자리만 채운 예시 문구는 근거로 넣지 않는다(모델이 「예시」를 출처로 인용하지 않게). */
+const isPlaceholder = (...s: string[]) => s.some((x) => /예시/.test(x));
+
+/**
+ * 판정표·주제 카드·같이 쓰기·처치 화면의 근거 설명을 서비스 문서로 바꾼다(설계 「ingest-docs」의 서비스 근거 정리).
+ * 출처는 문장마다 원래 표기(논문 저자·연도, 고시)를 그대로 단다.
+ */
+export function serviceFrom(d: ServiceData): SourceDoc[] {
+  const docs: SourceDoc[] = [];
+  for (const [id, t] of Object.entries(d.TOPIC)) {
+    const rows = t.rows.filter(([what, , result, src]) => !isPlaceholder(what, result, src))
+      .map(([what, g, result, src]) => `- ${what}: ${GRADE[g] ?? ""}. ${result} (출처: ${src})`);
+    docs.push({
+      id: `svc-topic-${id}`,
+      kind: "service",
+      title: `${t.name} 근거 정리 (성분 비서)`,
+      url: `${SITE}/topic/${id}`,
+      pmid: null,
+      text: `${t.name} (${t.alias})\n\n${t.line} 한 줄 판정: ${t.home[1]}.\n\n${rows.join("\n")}\n\n${t.sum}`,
+    });
+  }
+  for (const c of d.COMBO) {
+    docs.push({
+      id: `svc-combo-${c.id}`,
+      kind: "service",
+      title: `같이 써도 되나: ${c.claim} (성분 비서)`,
+      url: SITE,
+      pmid: null,
+      text: `주장: ${c.claim}\n\n판정: ${d.EV[c.ev] ?? c.ev}. 걱정하는 것: ${c.type}. 권하는 사용법: ${c.act}.\n\n${c.say} (출처: ${c.src})`,
+    });
+  }
+  for (const [id, c] of Object.entries(d.CARE)) {
+    const steps = c.steps.map(([s, why]) => `- ${s}: ${why}`).join("\n");
+    const asks = c.asks.map(([name, how, src]) => `- ${name}: ${how} (출처: ${src})`).join("\n");
+    docs.push({
+      id: `svc-care-${id}`,
+      kind: "service",
+      title: `트러블 처치: ${c.t} (성분 비서)`,
+      url: `${SITE}/care/${id}`,
+      pmid: null,
+      text: [`${c.t}: ${c.d}`, `할 일\n${steps}`, `하지 말 것: ${c.dont}`, asks && `약국·병원에 물어볼 것\n${asks}`, c.doctor]
+        .filter(Boolean).join("\n\n"),
+    });
+  }
+  for (const [name, [desc, src, g]] of Object.entries(d.ING)) {
+    docs.push({
+      id: `svc-ing-${name}`,
+      kind: "service",
+      title: `성분 설명: ${name} (성분 비서)`,
+      url: `${SITE}/search?q=${encodeURIComponent(name)}`,
+      pmid: null,
+      text: `${name}: ${desc}${g ? ` 근거 수준: ${GRADE[g]}.` : ""} (출처: ${src})`,
+    });
+  }
+  return docs;
 }
 
 /** 한 문단이 max 를 넘으면 문장 경계(`. `·`다. `)로, 문장도 넘으면 글자 수로 자른다. */
@@ -94,9 +164,10 @@ export function chunk(doc: SourceDoc, maxChars = 1200): DocRow[] {
   }));
 }
 
-/** 이미 있는 paper·law 조각 중 이번에 넣지 않은 id. service 조각은 건드리지 않는다. */
+/** 이미 있는 조각 중 이번에 넣지 않은 id(paper·law·service 모두 이 스크립트가 만든다). */
 export function staleIds(existing: { id: string; kind: string }[], ingested: Set<string>): string[] {
-  return existing.filter((r) => (r.kind === "paper" || r.kind === "law") && !ingested.has(r.id)).map((r) => r.id);
+  return existing.filter((r) => (r.kind === "paper" || r.kind === "law" || r.kind === "service") && !ingested.has(r.id))
+    .map((r) => r.id);
 }
 
 /** 한 번에 지울 수 있는 옛 조각의 비율 상한(기존 paper·law 행 대비). */

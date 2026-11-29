@@ -9,11 +9,35 @@ import { ComboCard } from "../components/ComboCard";
 import { perMlText, Stamp, won, type Level } from "../components/verdict";
 import type { ShownText } from "./ground";
 
+/**
+ * 모델 글 한 줄을 그린다. `**굵게**` 는 굵은 글씨로, https 주소는 새 창 링크로 바꾸고,
+ * 줄 머리의 `#` 제목 기호는 뗀다. 나머지는 글자 그대로(HTML 로 해석하지 않는다).
+ */
+export function InlineText({ line }: { line: string }) {
+  const text = line.replace(/^\s*#{1,6}\s+/, "");
+  const out: ReactNode[] = [];
+  const re = /\*\*([^*]+)\*\*|(https:\/\/[^\s)）]+)/g;
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    const i = m.index ?? 0;
+    if (i > last) out.push(text.slice(last, i));
+    if (m[1] !== undefined) out.push(<strong key={i}>{m[1]}</strong>);
+    else {
+      const url = m[2].replace(/[.,]+$/, "");
+      out.push(<a key={i} href={url} target="_blank" rel="noopener noreferrer">{url}</a>);
+      if (url.length < m[2].length) out.push(m[2].slice(url.length));
+    }
+    last = i + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return <>{out}</>;
+}
+
 export function TextBubble({ t }: { t: ShownText }) {
   const lines = t.text.split(/\n+/).filter((l) => l.trim());
   return (
     <div className={"msg bot" + (t.state === "checking" ? " checking" : "")} aria-busy={t.state === "checking"}>
-      {lines.length ? lines.map((l, i) => <p key={i}>{l}</p>) : <p>…</p>}
+      {lines.length ? lines.map((l, i) => <p key={i}><InlineText line={l} /></p>) : <p>…</p>}
       {t.state === "checking" ? <span className="chk-tag">근거 확인 중</span> : null}
     </div>
   );

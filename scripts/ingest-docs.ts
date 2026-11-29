@@ -1,4 +1,15 @@
-import { type Abstract, chunk, type DocRow, lawFrom, papersFrom, pruneDecision, staleIds, withEmbedding } from "./lib/docs.ts";
+import {
+  type Abstract,
+  chunk,
+  type DocRow,
+  lawFrom,
+  papersFrom,
+  pruneDecision,
+  type ServiceData,
+  serviceFrom,
+  staleIds,
+  withEmbedding,
+} from "./lib/docs.ts";
 import { embedBatches, nvidiaEmbed } from "./lib/embed.ts";
 import { supabaseAdmin } from "./lib/env.ts";
 
@@ -16,7 +27,17 @@ const law = JSON.parse(await Deno.readTextFile(new URL("law.json", DATA)));
 
 const { docs: papers, skipped } = papersFrom(abstracts);
 const laws = lawFrom(law);
-const rows: DocRow[] = [...papers, ...laws].flatMap((d) => chunk(d));
+const appData = JSON.parse(
+  await Deno.readTextFile(new URL("../supabase/functions/_shared/data/prototype.json", import.meta.url)),
+) as ServiceData;
+// 손으로 쓴 서비스 근거 정리. 문장마다 근거 DB 에 있는 논문(PMID)이나 앱 데이터를 출처로 단다
+const notes = JSON.parse(await Deno.readTextFile(new URL("service_notes.json", DATA))) as
+  { id: string; title: string; url: string; text: string }[];
+const services = [
+  ...serviceFrom(appData),
+  ...notes.map((n) => ({ ...n, kind: "service" as const, pmid: null })),
+];
+const rows: DocRow[] = [...papers, ...laws, ...services].flatMap((d) => chunk(d));
 
 let vectors: number[][] | null = null;
 if (apiKey && !noEmbed) {
@@ -26,10 +47,10 @@ if (apiKey && !noEmbed) {
 const db = supabaseAdmin();
 const BATCH = 100;
 
-// 기존 paper·law 행(id·kind·본문). 본문이 바뀐 행의 옛 벡터를 지우고, 이번에 없는 행을 지우는 데 쓴다
+// 기존 paper·law·service 행(id·kind·본문). 본문이 바뀐 행의 옛 벡터를 지우고, 이번에 없는 행을 지우는 데 쓴다
 const existing: { id: string; kind: string; content: string }[] = [];
 for (let from = 0; ; from += 1000) {
-  const { data, error } = await db.from("documents").select("id, kind, content").in("kind", ["paper", "law"])
+  const { data, error } = await db.from("documents").select("id, kind, content").in("kind", ["paper", "law", "service"])
     .order("id").range(from, from + 999);
   if (error) {
     console.error(`기존 행 조회 실패: ${error.message}`);
@@ -71,6 +92,6 @@ if (decision.prune) {
   console.log(`prune skipped: ${decision.reason} (use --force-prune)`);
 }
 if (reset) console.log(`본문이 바뀐 ${reset} 조각은 embedding 을 비웠다(다시 임베딩 필요).`);
-console.log(`documents: ${rows.length} chunks (${papers.length} papers, ${laws.length} law, skipped ${skipped.length})`);
+console.log(`documents: ${rows.length} chunks (${papers.length} papers, ${laws.length} law, ${services.length} service, skipped ${skipped.length})`);
 if (skipped.length) console.log(`skipped PMIDs: ${skipped.join(", ")}`);
 if (!vectors) console.log("임베딩은 넣지 않았다(--no-embed). match_documents 는 embedding 이 있는 행만 찾는다.");

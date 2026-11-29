@@ -17,8 +17,16 @@ const BASE_URL = "https://integrate.api.nvidia.com/v1";
 function llmFromEnv(): Llm | null {
   const apiKey = Deno.env.get("NVIDIA_API_KEY");
   if (!apiKey) return null;
+  // 함수 벽시계 한도가 150초라 한 번 부를 때 60초에서 끊고 한 번만 다시 시도한다(deploy.md 14단계 8번)
   const chat = (temperature: number) =>
-    new ChatOpenAI({ model: CHAT_MODEL, apiKey, temperature, configuration: { baseURL: BASE_URL } });
+    new ChatOpenAI({
+      model: CHAT_MODEL,
+      apiKey,
+      temperature,
+      timeout: 60_000,
+      maxRetries: 1,
+      configuration: { baseURL: BASE_URL },
+    });
   const model = chat(0.3);
   // checker 는 근거 검사(graph.ts)와 3층 분류(makeLlmRoute)에서 withStructuredOutput 으로 쓴다.
   // @langchain/openai 는 gpt 가 아닌 모델에 기본으로 method "jsonSchema"(response_format json_schema)를 고른다.
