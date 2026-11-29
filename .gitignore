@@ -13,3 +13,4 @@ supabase/functions/.env
 
 # 다이소 상세 이미지·OCR 조각(136MB). 확인한 전성분은 scripts/eval/data/kr1_daiso_inci.json
 scripts/eval/data/ocr/
+.vercel
