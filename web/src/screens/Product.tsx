@@ -203,7 +203,7 @@ export default function Product() {
                 {cl.map((o) => (
                   <div className="cb" key={o.tag}>
                     <div className="cbh">
-                      <span className="cbn">「{o.tag}」</span>
+                      <span className="cbn">{o.tag}</span>
                       <span className={`evi ${o.verdict === "yes" ? "yes" : ""}`}>{CEV[o.verdict]}</span>
                     </div>
                     <span className="cba">{o.title}</span>

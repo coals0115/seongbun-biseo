@@ -23,7 +23,7 @@ describe("제품 화면", () => {
   it("제품이 내세우는 말과 담기 버튼이 있다", () => {
     const { getByText, getByRole } = renderAt(`/product/${ID}`, "/product/:id", <Product />, fakeData());
     getByText("제품이 내세우는 말");
-    getByText("「저자극기미크림」");
+    getByText("저자극기미크림");
     getByRole("button", { name: "내 화장대에 담기" });
   });
 
