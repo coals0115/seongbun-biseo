@@ -33,7 +33,7 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
   const linked = no ? products.find((p) => p.id.toUpperCase() === no.toUpperCase()) : undefined;
   let body: ReactNode;
   if (isLink && !linked) {
-    body = <p className="note">아직 모아 두지 않은 제품 링크예요.</p>;
+    body = <p className="note">아직 성분 비서에 없는 제품이에요.</p>;
   } else {
     const ks = linked ? [linked] : products.filter((p) =>
       p.cat !== "패치" &&
@@ -79,7 +79,7 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
                           </>
                         )}
                         <br />
-                        {n.length ? `같이 쓸 때 지킬 것: ${n.map((c) => c.act).join(" / ")}` : "지금 화장대와 걸리는 조합이 없어요."}
+                        {n.length ? `같이 쓸 때 지킬 것: ${n.map((c) => c.act).join(" / ")}` : "화장대 제품과 같이 써도 괜찮아요."}
                       </>,
                     );
                   } catch {
@@ -92,7 +92,7 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
             </div>
           );
         })}
-        {!ks.length ? <p className="note">아직 모아 두지 않은 제품이에요. 올리브영 링크를 붙여 보세요.</p> : null}
+        {!ks.length ? <p className="note">검색 결과가 없어요. 올리브영 링크를 붙여 넣어 보세요.</p> : null}
       </div>
     );
   }

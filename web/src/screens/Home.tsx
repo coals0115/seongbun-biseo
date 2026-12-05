@@ -32,7 +32,7 @@ export default function Home() {
           <div className="crit">
             {head ? <b>{head}</b> : null}
             {on.map((r) => <i key={r.id}>{r.label}</i>)}
-            {!head && !on.length ? <span>아직 켜 둔 기준이 없어요. 안전 규칙만 늘 적용해요.</span> : null}
+            {!head && !on.length ? <span>기준을 정하면 내 피부에 맞춰 판정해요. 지금은 안전 규칙만 적용해요.</span> : null}
           </div>
         </div>
         <div>

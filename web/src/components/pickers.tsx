@@ -81,7 +81,7 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
           if (!t) return;
           const got = concernsFromText(t);
           if (!got.length) {
-            setMsg(`「${t}」는 아직 알아듣지 못했어요. 어디가 어떤지 적어 주세요(예: 볼이 자주 빨개져요).`);
+            setMsg(`‘${t}’는 아직 이해하지 못했어요. 어디가 어떤지 적어 주세요. 예: 볼이 자주 빨개져요`);
             return;
           }
           const ids = got.map((g) => g.id);
@@ -95,7 +95,7 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
             }
           }
           if (ids.includes("acne")) jobs.push(setRule("come", true));
-          setMsg(`「${t}」를 ${ids.map((c) => concernName(c, nextRefs)).join(", ")}(으)로 이해했어요.`);
+          setMsg(`‘${t}’를 ${ids.map((c) => concernName(c, nextRefs)).join(", ")}(으)로 이해했어요.`);
           setV("");
           Promise.all(jobs).catch(fail);
         }}
@@ -141,8 +141,8 @@ export function AvoidPicker() {
       </div>
       <p className="note" style={{ margin: 0 }}>
         {on.length
-          ? `내 기준: ${on.map((r) => r.label).join(" · ")}. 성분 목록은 「내 기준」에서 볼 수 있어요.`
-          : "성분 이름을 몰라도 돼요. 고르면 내 기준의 성분 목록으로 바뀌어 저장돼요. 없으면 건너뛰어도 돼요."}
+          ? `내 기준: ${on.map((r) => r.label).join(" · ")}. 성분 목록은 내 기준 탭에서 볼 수 있어요.`
+          : "성분 이름을 몰라도 괜찮아요. 고르면 피할 성분 목록으로 저장해요. 없으면 건너뛰세요."}
       </p>
       {err ? <p className="live" aria-live="polite">{SAVE_FAIL}</p> : null}
     </div>

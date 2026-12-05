@@ -16,7 +16,7 @@ vi.mock("../data/drugs", () => ({
 describe("처치 /care/:state", () => {
   it("빨갛게 올라옴: 과산화벤조일이 든 허가 약을 일반의약품 표시와 함께 보인다", () => {
     const { getByText, queryByText } = renderAt("/care/red", "/care/:state", <Care />, fakeData());
-    getByText("이 성분이 든 약 (식약처 허가)");
+    getByText("약국에서 살 수 있는 약 (식약처 허가)");
     getByText("파티마겔2.5%(가수과산화벤조일)");
     expect(queryByText("마데카솔연고(센텔라정량추출물)")).toBeNull();
   });
@@ -37,12 +37,12 @@ describe("처치 /care/:state", () => {
 
   it("깊고 단단하고 아픔: 피부과 안내가 먼저 나온다", () => {
     const { getByText } = renderAt("/care/deep", "/care/:state", <Care />, fakeData());
-    getByText("피부과로 가세요");
+    getByText("피부과 진료를 받아 보세요");
     getByText(/병변 내 주사/);
   });
 
   it("모르는 상태는 안내 문장", () => {
     const { getByText } = renderAt("/care/zzz", "/care/:state", <Care />, fakeData());
-    getByText(/모르는 상태예요/);
+    getByText(/아직 안내가 없어요/);
   });
 });

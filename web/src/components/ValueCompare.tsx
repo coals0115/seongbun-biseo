@@ -13,7 +13,7 @@ export function rangeNote(ing: string): string {
   if (r) {
     return `* 표시는 이 함량으로 시험한 연구가 없다는 뜻이에요. 효과가 없다는 뜻은 아니에요. 연구로 확인된 함량은 ${r[0]}-${r[1]}%예요(${r[2]}).`;
   }
-  return GOSI[ing] ? `범위: 이 형태는 기능성 고시 함량(${GOSI[ing]})으로 봐요.` : "";
+  return GOSI[ing] ? `이 형태는 기능성 고시 함량(${GOSI[ing]})을 기준으로 봐요.` : "";
 }
 
 /** 이 활성 성분이 주 성분인 제품들의 종류(처음 나온 순서) */

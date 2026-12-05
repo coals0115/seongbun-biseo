@@ -83,7 +83,7 @@ export function CarePart({ d, onOpen }: { d: CareData; onOpen: () => void }) {
       {d.doctor
         ? (
           <div className="doctor">
-            <b>피부과로 가세요</b>
+            <b>피부과 진료를 받아 보세요</b>
             <span>{d.doctor}</span>
           </div>
         )
@@ -136,8 +136,8 @@ export interface ToolRow {
 
 const RULE_LABEL = new Map([...SAFETY, ...RULES].map((r) => [r.id as string, r.label]));
 
-export const TOOL_BROKEN = "결과를 보여 줄 수 없어요";
-const OUT_OF_RANGE_NOTE = "* 이 함량 연구 없음";
+export const TOOL_BROKEN = "결과를 표시하지 못했어요";
+const OUT_OF_RANGE_NOTE = "* 이 함량으로 한 연구 없음";
 
 // ---- 모양 검사: 함수가 보낸 도구 결과도 모양이 다를 수 있다고 보고 걸러 낸다 ----
 const LEVELS = new Set(["pass", "cut", "out"]);
@@ -311,7 +311,7 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
     );
   }
   if (name === "getProduct") {
-    if (o.notFound) return <p className="note">그 제품을 모아 둔 목록에서 찾지 못했어요.</p>;
+    if (o.notFound) return <p className="note">그 제품은 아직 성분 비서에 없어요.</p>;
     const p = rowOf(o.product);
     if (!p) return <p className="note">{TOOL_BROKEN}</p>;
     return (
@@ -325,7 +325,7 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
   const am = arr(o.am).map(itemOf).filter((x): x is RoutineItem => x !== null);
   const pm = arr(o.pm).map(itemOf).filter((x): x is RoutineItem => x !== null);
   const combos = arr(o.combos).filter(isCombo);
-  if (!am.length && !pm.length) return <p className="note">화장대가 비어 있어 루틴을 짤 제품이 없어요.</p>;
+  if (!am.length && !pm.length) return <p className="note">화장대에 제품을 담으면 루틴을 짜 드려요.</p>;
   return (
     <div className="tool-card">
       <table className="rt-table">

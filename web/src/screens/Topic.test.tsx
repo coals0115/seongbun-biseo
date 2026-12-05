@@ -6,7 +6,7 @@ describe("성분 화면 /topic/nia", () => {
   it("함량 확인 칸 첫 제품이 더마팩토리, 함량 옆 *, 함량 모름 칸에는 ml당 가격이 없다", () => {
     const { container, getByText } = renderAt("/topic/nia", "/topic/:id", <Topic />, fakeData({ rules: new Set(ALL_RULES) }));
     getByText("나이아신아마이드", { selector: "h2" });
-    getByText("어디에 근거가 있나");
+    getByText("어디에 근거가 있나요");
 
     const known = container.querySelector('[aria-label="함량 확인됨"]')!;
     expect(known).not.toBeNull();

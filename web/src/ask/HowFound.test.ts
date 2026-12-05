@@ -25,13 +25,13 @@ describe("howSteps", () => {
     const s = howSteps([{ step: "classify", route: "evidence", layer: 3 }], m);
     expect(s.map(([t, k]) => `${t}/${k}`)).toEqual([
       "질문 이해/llm",
-      "근거 문서에서 뜻으로 찾기/rag",
+      "근거 문서 검색(RAG)/rag",
       "근거 검사/chk",
       "근거 검사/chk",
     ]);
     expect(howSteps([{ step: "classify", route: "derm", layer: 1 }], undefined)[0][1]).toBe("db");
     expect(s[1][2]).toBe("query: PDRN");
-    expect(s[2][2]).toContain("다시 쓰게 함");
+    expect(s[2][2]).toContain("다시 씀");
     expect(s[3][2]).toContain("다시 쓴 답");
   });
 

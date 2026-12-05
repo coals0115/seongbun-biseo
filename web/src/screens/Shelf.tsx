@@ -57,7 +57,7 @@ export default function Shelf() {
         <TopBar />
         <main className="screen">
           <h1 className="hello">내 화장대</h1>
-          <p className="note">화장대를 불러오지 못했어요. 위의 「다시 시도」를 눌러 주세요.</p>
+          <p className="note">화장대를 불러오지 못했어요. 위의 다시 시도를 눌러 주세요.</p>
         </main>
       </>
     );
@@ -83,15 +83,15 @@ export default function Shelf() {
           <h1 className="hello">내 화장대</h1>
           <div className="empty">
             <b>내 루틴 점검하기</b>
-            <p>고민과 피하고 싶은 것, 지금 쓰는 제품을 알려 주면 내 기준으로 판정하고, 아침·저녁 루틴과 같이 쓸 때 지킬 것을 맞춰 봐요.</p>
-            <div className="stepn"><span>1</span>고민 고르기 · 여러 개 골라도 돼요</div>
+            <p>고민과 지금 쓰는 제품을 알려 주면 아침·저녁 루틴을 짜 드려요.</p>
+            <div className="stepn"><span>1</span>고민 (여러 개 골라도 돼요)</div>
             <ConcernPicker />
-            <div className="stepn"><span>2</span>피하고 싶은 것 · 여러 개 골라도 돼요</div>
+            <div className="stepn"><span>2</span>피하고 싶은 것 (여러 개 골라도 돼요)</div>
             <AvoidPicker />
             <div className="stepn"><span>3</span>지금 쓰는 제품 담기</div>
             <button type="button" className="addbtn" onClick={() => setAdding(true)}>{PLUS}제품 담기</button>
           </div>
-          <p className="note">제품 화면의 「내 화장대에 담기」로도 담을 수 있어요.</p>
+          <p className="note">제품 화면에서도 바로 담을 수 있어요.</p>
         </main>
         {sheet}
         {toastEl}
@@ -129,7 +129,7 @@ export default function Shelf() {
       <TopBar />
       <main className="screen">
         <h1 className="hello">내 화장대</h1>
-        <p className="note">담아 둔 제품으로 내 고민에 맞는 성분이 있는지 보고, 아침·저녁 루틴을 짜요.</p>
+        <p className="note">담은 제품으로 아침·저녁 루틴을 짜고, 고민에 맞는 성분이 있는지 봐요.</p>
         <button type="button" className="addbtn" onClick={() => setAdding(true)}>
           {PLUS}제품 담기 · 지금 {shelf.length}개
         </button>
@@ -137,7 +137,7 @@ export default function Shelf() {
         <div>
           <Sec label="내 고민에 맞는 성분" />
           <ConcernPicker style={{ marginBottom: 10 }} />
-          {!mc.length ? <p className="note">고민을 고르면 화장대에 맞는 성분이 있는지 맞춰 봐요.</p> : (
+          {!mc.length ? <p className="note">고민을 고르면 화장대에 맞는 성분이 있는지 알려 드려요.</p> : (
             <div className="cov">
               {mc.map((c) => {
                 const C = CONCERN[c];
@@ -227,7 +227,7 @@ export default function Shelf() {
                 {need.map((c) => <ComboCard key={c.id} c={c} keys={shelf} names={byId} isNew={newc.has(c.id)} />)}
               </div>
             )
-            : <p className="note">지킬 조합이 없어요.</p>}
+            : <p className="note">지킬 것이 없어요.</p>}
         </div>
         {ok.length
           ? (
@@ -239,7 +239,7 @@ export default function Shelf() {
             </div>
           )
           : null}
-        <p className="note">「같이 쓰면 안 된다」는 말마다 연구를 찾아 근거가 있는지 표시해요. 한 제품 안에 같이 든 성분은 보지 않아요.</p>
+        <p className="note">‘같이 쓰면 안 된다’는 말마다 연구를 찾아 근거가 있는지 표시했어요. 한 제품 안에 함께 든 성분은 따지지 않아요.</p>
         {nia.length > 1
           ? (
             <div className="callout">

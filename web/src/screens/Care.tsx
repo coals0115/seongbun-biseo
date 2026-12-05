@@ -14,8 +14,8 @@ function DrugList({ state }: { state: CareState }) {
   if (loading || (!list.length && !note)) return null;
   return (
     <div>
-      <Sec label="이 성분이 든 약 (식약처 허가)" />
-      {error ? <p className="note">약 목록을 못 불러왔어요.</p> : null}
+      <Sec label="약국에서 살 수 있는 약 (식약처 허가)" />
+      {error ? <p className="note">약 목록을 불러오지 못했어요. 새로고침해 주세요.</p> : null}
       {list.length
         ? (
           <div className="ask-ph drugs">
@@ -32,7 +32,7 @@ function DrugList({ state }: { state: CareState }) {
         )
         : null}
       {note ? <p className="note">{note}</p> : null}
-      {list.length ? <p className="note">식약처 의약품 제품 허가정보(공공데이터포털)에서 일반의약품 외용제만 골랐어요. 사기 전에 약사에게 확인하세요.</p> : null}
+      {list.length ? <p className="note">식약처 허가 정보에서 바르는 일반의약품만 골랐어요. 사기 전에 약사와 한 번 확인해 보세요.</p> : null}
     </div>
   );
 }
@@ -46,7 +46,7 @@ export default function Care() {
       <>
         <TopBar title="처치" />
         <main className="screen">
-          <p className="note">모르는 상태예요. 검색에서 상태를 다시 골라 주세요.</p>
+          <p className="note">이 상태는 아직 안내가 없어요. 검색에서 상태를 다시 골라 주세요.</p>
         </main>
       </>
     );
@@ -62,7 +62,7 @@ export default function Care() {
         {c.doctor
           ? (
             <div className="doctor">
-              <b>피부과로 가세요</b>
+              <b>피부과 진료를 받아 보세요</b>
               <span>{c.doctor}</span>
             </div>
           )
@@ -105,7 +105,7 @@ export default function Care() {
           )
           : null}
         <DrugList state={state as CareState} />
-        <p className="note">이전 리서치를 옮긴 예시예요. 진단을 대신하지 않아요. 붉기가 번지거나 2-3주가 지나도 그대로면 피부과에 가세요.</p>
+        <p className="note">진단을 대신하지는 않아요. 붉은 기가 번지거나 2-3주가 지나도 그대로면 피부과에 가 보세요.</p>
         <HowLink onClick={() => setHow(true)} />
       </main>
       {how ? <HowSheet topic="care" onClose={() => setHow(false)} /> : null}

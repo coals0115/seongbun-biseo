@@ -41,5 +41,5 @@ export function drugsForCare(state: CareState, drugs: readonly Drug[], limit = 8
 
 /** 약 목록이 비는 상태에서 화면에 적을 이유 */
 export const CARE_DRUG_NOTE: Partial<Record<CareState, string>> = {
-  pus: "하이드로콜로이드 패치는 의료기기라 식약처 의약품 허가정보에는 없어요. 약국에서 「여드름 패치」로 물어보세요.",
+  pus: "하이드로콜로이드 패치는 의료기기라 이 약 목록에는 없어요. 약국에서 ‘여드름 패치’를 찾아보세요.",
 };

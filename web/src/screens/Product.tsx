@@ -54,7 +54,7 @@ export default function Product() {
         <TopBar title="제품" />
         <main className="screen">
           <p className="note">
-            {loading ? "제품을 불러오는 중이에요." : error ? `제품을 불러오지 못했어요. ${error}` : "아직 모아 두지 않은 제품이에요."}
+            {loading ? "제품을 불러오는 중이에요." : error ? `제품을 불러오지 못했어요. ${error}` : "아직 성분 비서에 없는 제품이에요."}
           </p>
         </main>
       </>
@@ -103,7 +103,7 @@ export default function Product() {
                 {r ? " · " + r.label : ""}
               </>
             )
-            : `이 제품은 함량을 알 수 없어 가성비를 계산하지 않아요. 같은 형태(${f.form}) 중 함량이 확인된 제품이에요.`}
+            : `이 제품은 함량이 공개되지 않아 가성비를 계산할 수 없어요. 아래는 같은 형태(${f.form}) 중 함량을 아는 제품이에요.`}
         </p>
         {alts.length ? <ProductList products={alts.map((x) => x.product)} why={why} /> : (
           <p className="note">
@@ -133,7 +133,7 @@ export default function Product() {
     try {
       await data.addToShelf(p.id);
     } catch {
-      setToast({ msg: "담지 못했어요. 다시 해 주세요" });
+      setToast({ msg: "담지 못했어요. 다시 눌러 주세요" });
       return;
     }
     const k = combosFor([...others, p], p.id).filter((c) => c.act !== SAFE).length;
@@ -234,7 +234,7 @@ export default function Product() {
         <div className="label">
           <div className="lh">
             <b>전성분 {p.inci.length}개</b>
-            <span>누르면 설명이 나와요</span>
+            <span>성분을 누르면 설명을 볼 수 있어요</span>
           </div>
           <div className="inci">
             {p.inci.map((i, ix) => {
@@ -273,14 +273,14 @@ export default function Product() {
               {!others.length
                 ? (
                   <>
-                    <p className="note">지금 쓰는 제품을 담으면, 이 제품과 같이 써도 되는지 맞춰 봐요.</p>
+                    <p className="note">지금 쓰는 제품을 담으면 이 제품과 같이 써도 되는지 알려 드려요.</p>
                     <button type="button" className="btn-line" style={{ width: "100%", marginTop: 8 }} onClick={() => navigate("/shelf")}>
                       지금 쓰는 제품 담기
                     </button>
                   </>
                 )
                 : !cs.length
-                ? <p className="note">지금 화장대 제품과 같이 써도 걸리는 조합이 없어요.</p>
+                ? <p className="note">화장대 제품과 같이 써도 괜찮아요.</p>
                 : null}
             </div>
           )

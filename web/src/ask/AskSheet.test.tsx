@@ -233,7 +233,7 @@ describe("AskSheet", () => {
     renderSheet(t);
     ask("세럼");
     expect(await screen.findByText(/20%\*/)).toBeInTheDocument();
-    expect(screen.getByText("* 이 함량 연구 없음")).toBeInTheDocument();
+    expect(screen.getByText("* 이 함량으로 한 연구 없음")).toBeInTheDocument();
   });
 
   it("보내기는 내 기준 저장 줄이 빌 때까지 기다린다(서버가 최신 기준을 읽게)", async () => {

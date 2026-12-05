@@ -195,7 +195,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
         <form className="composer" onSubmit={submit}>
           <input
             aria-label="질문"
-            placeholder="이 화면에 대해 물어보세요"
+            placeholder="궁금한 걸 물어보세요"
             autoComplete="off"
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -206,7 +206,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
     >
       <span className="ctx">{ctxLabel} · 내 기준 적용</span>
       <div className="msg bot">
-        <p>지금 보는 화면과 내 기준을 알고 있어요.</p>
+        <p>보고 있는 화면과 내 기준에 맞춰 답해요.</p>
       </div>
       {messages.length === 0
         ? (
@@ -267,7 +267,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
           </div>
         )
         : null}
-      {saveFailed ? <p className="note">대화를 저장하지 못했어요. 다음 답이 끝나면 다시 저장해요.</p> : null}
+      {saveFailed ? <p className="note">대화를 저장하지 못했어요. 다음 답을 받으면 다시 저장할게요.</p> : null}
       <div ref={end} />
     </Sheet>
   );

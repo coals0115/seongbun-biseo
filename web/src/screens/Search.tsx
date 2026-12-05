@@ -57,7 +57,7 @@ export default function Search() {
     if (!q) {
       return (
         <div>
-          <Sec label="이렇게 찾아보세요" />
+          <Sec label="이렇게 검색해 보세요" />
           <div className="sugg">
             {SUGG.map(([v, lab]) => (
               <button key={v} type="button" onClick={() => setQ(v)}>
@@ -71,7 +71,7 @@ export default function Search() {
     if (loading) return <p className="note">제품을 불러오는 중이에요.</p>;
     if (error) return <p className="note">제품을 불러오지 못했어요. {error}</p>;
     if (isLink) {
-      return linked ? null : <p className="note">아직 모아 두지 않은 제품 링크예요.</p>;
+      return linked ? null : <p className="note">아직 성분 비서에 없는 제품이에요.</p>;
     }
     // 「여드름 자국」은 자국 고민이다. 트러블 상태 고르기보다 먼저 본다
     if (mark) {
@@ -140,7 +140,7 @@ export default function Search() {
             )
             : (
               <>
-                <p className="note">모아 둔 제품에 없는 검색어예요. 물어보기에 고민을 그대로 적어 보세요.</p>
+                <p className="note">검색 결과가 없어요. 물어보기에 고민을 그대로 적어 보세요.</p>
                 <button
                   type="button"
                   className="btn-line"

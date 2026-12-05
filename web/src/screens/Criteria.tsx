@@ -41,7 +41,7 @@ export default function Criteria() {
       <TopBar />
       <main className="screen">
         <h1 className="hello">내 기준</h1>
-        <p className="note">한 번 정하면 검색, 제품, 물어보기 어디서나 이 기준으로 판정해요. 바꾸면 모든 판정이 바로 다시 계산돼요.</p>
+        <p className="note">한 번 정하면 모든 화면에서 이 기준으로 판정해요. 바꾸면 바로 다시 계산해요.</p>
 
         <div>
           <Sec label="피부 타입" />
@@ -127,7 +127,7 @@ export default function Criteria() {
         </div>
 
         <div>
-          <Sec label="판정 표시 읽는 법" />
+          <Sec label="판정 보는 법" />
           <div className="legend2">
             <div><Stamp level="pass" /><span>켜 둔 기준에 걸리는 성분이 없어요</span></div>
             <div><Stamp level="cut" /><span>감점 기준에 걸린 성분이 있어요</span></div>
@@ -141,7 +141,7 @@ export default function Criteria() {
         {recentPs.length
           ? (
             <div>
-              <Sec label="지금 기준으로 다시 본 최근 제품" />
+              <Sec label="바뀐 기준으로 본 최근 제품" />
               <ProductList products={recentPs} label="최근 제품" />
             </div>
           )

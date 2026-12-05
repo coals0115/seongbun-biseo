@@ -11,7 +11,7 @@ describe("내 화장대 /shelf", () => {
   it("화장대가 비면 빈 상태 안내를 보이고 오류가 없다", () => {
     const { getByText, getByRole, container } = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
     getByText("내 루틴 점검하기");
-    getByText(/고민과 피하고 싶은 것, 지금 쓰는 제품을 알려 주면/);
+    getByText(/고민과 지금 쓰는 제품을 알려 주면/);
     // 고민 칩 8개
     const seg = getByRole("group", { name: "내 고민" });
     expect(within(seg).getAllByRole("button")).toHaveLength(8);

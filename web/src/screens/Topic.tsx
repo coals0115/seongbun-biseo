@@ -42,7 +42,7 @@ export default function Topic() {
           <p>{t.line}</p>
         </div>
         <div>
-          <Sec label="어디에 근거가 있나" />
+          <Sec label="어디에 근거가 있나요" />
           <div className="board">
             {t.rows.map(([use, n, d, s]) => (
               <div className="brow" key={use}>

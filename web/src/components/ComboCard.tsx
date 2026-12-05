@@ -12,7 +12,7 @@ export function ComboCard(
   },
 ) {
   const sun = keys.some((p) => p.cat === "선크림");
-  const act = c.id === "aha-sun" && !sun ? "저녁에 바르고, 선크림부터 갖추세요" : c.act;
+  const act = c.id === "aha-sun" && !sun ? "저녁에 바르고, 선크림을 먼저 챙기세요" : c.act;
   return (
     <div className="cb" data-combo={c.id}>
       <div className="cbh">

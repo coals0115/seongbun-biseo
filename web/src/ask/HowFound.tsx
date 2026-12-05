@@ -22,10 +22,10 @@ const ROUTE: Record<string, string> = {
   mark: "자국·색소",
   derm: "피부과 안내",
 };
-const LAYER: Record<number, string> = { 0: "분류 실패", 1: "정해 둔 낱말", 2: "예시 문장과 뜻 비교", 3: "LLM 분류" };
+const LAYER: Record<number, string> = { 0: "분류 실패", 1: "키워드 규칙", 2: "예시 문장과 비교(임베딩)", 3: "LLM 분류" };
 
 const TOOL: Record<string, [string, Kind]> = {
-  searchEvidence: ["근거 문서에서 뜻으로 찾기", "rag"],
+  searchEvidence: ["근거 문서 검색(RAG)", "rag"],
   concernIngredients: ["고민에 맞는 성분 찾기", "db"],
   findProducts: ["성분이 든 제품 찾기 · 판정", "db"],
   findCategory: ["종류별 제품 찾기 · 판정", "db"],
@@ -52,7 +52,7 @@ export function howSteps(progress: Progress[], message: UIMessage | undefined): 
       steps.push([
         "질문 이해",
         p.layer === 3 ? "llm" : p.layer === 2 ? "rag" : "db",
-        p.error ? "분류에 실패해 근거 찾기로 진행" : `${ROUTE[p.route ?? ""] ?? p.route} (${LAYER[p.layer] ?? p.layer})`,
+        p.error ? "분류하지 못해 근거 검색으로 넘어감" : `${ROUTE[p.route ?? ""] ?? p.route} (${LAYER[p.layer] ?? p.layer})`,
       ]);
     }
   }
@@ -68,15 +68,15 @@ export function howSteps(progress: Progress[], message: UIMessage | undefined): 
       steps.push([label, kind, brief(t.input) + (t.state === "output-error" ? " · 실패" : "")]);
       continue;
     }
-    if (part.type === "data-ask") steps.push(["상태 되묻기", "llm", "상태를 모르면 처치를 정할 수 없어 고르게 함"]);
+    if (part.type === "data-ask") steps.push(["상태 되묻기", "llm", "상태마다 처치가 달라서 먼저 물어봄"]);
     if (part.type === "data-care") steps.push(["처치 판정표 찾기", "db", "고른 상태의 처치 순서와 하지 말 것"]);
     const g = dataOf<GroundData>(part, "ground");
     if (!g || g.preamble || g.empty || g.fixed || fixed.has(g.draftId)) continue;
-    if (g.error) steps.push(["근거 검사", "chk", "오류로 멈춰 쓰던 답을 숨김"]);
+    if (g.error) steps.push(["근거 검사", "chk", "오류가 나서 답을 숨김"]);
     else if (g.pass && Array.isArray(g.scrubbed)) {
-      steps.push(["근거 검사", "chk", g.fallback ? "다시 쓴 답도 받쳐지지 않아 고정 안내로 바꿈" : `받쳐지지 않는 문장 ${g.scrubbed.length}개를 지움`]);
-    } else if (g.pass) steps.push(["근거 검사", "chk", g.replaces ? "다시 쓴 답의 출처 확인 → 통과" : "문장마다 출처가 그 말을 하는지 확인 → 통과"]);
-    else steps.push(["근거 검사", "chk", `받쳐지지 않는 문장 ${g.unsupported?.length ?? 0}개 → 다시 쓰게 함`]);
+      steps.push(["근거 검사", "chk", g.fallback ? "다시 쓴 답도 출처와 맞지 않아 기본 안내로 바꿈" : `출처와 맞지 않는 문장 ${g.scrubbed.length}개를 지움`]);
+    } else if (g.pass) steps.push(["근거 검사", "chk", g.replaces ? "다시 쓴 답을 출처와 대조 → 통과" : "문장마다 출처와 대조 → 통과"]);
+    else steps.push(["근거 검사", "chk", `출처와 맞지 않는 문장 ${g.unsupported?.length ?? 0}개 → 다시 씀`]);
   }
   if (progress.some((p) => "step" in p && p.step === "error")) steps.push(["오류", "chk", "답을 끝까지 만들지 못함"]);
   return steps;
