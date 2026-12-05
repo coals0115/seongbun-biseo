@@ -52,7 +52,8 @@ export function lawFrom(items: { id: string; title: string; url: string; text: s
 /** 서비스 근거 정리를 만들 때 읽는 앱 데이터(prototype.json)의 부분. */
 export interface ServiceData {
   TOPIC: Record<string, { name: string; alias: string; line: string; home: [number, string]; rows: [string, number, string, string][]; sum: string }>;
-  COMBO: { id: string; claim: string; act: string; type: string; ev: string; say: string; src: string }[];
+  COMBO: { id: string; a: string; b: string; claim: string; act: string; type: string; ev: string; say: string; src: string }[];
+  ACTN: Record<string, string>;
   CARE: Record<string, { t: string; d: string; steps: [string, string][]; dont: string; asks: [string, string, string][]; doctor?: string }>;
   ING: Record<string, [string, string, number?]>;
   EV: Record<string, string>;
@@ -85,7 +86,8 @@ export function serviceFrom(d: ServiceData): SourceDoc[] {
     docs.push({
       id: `svc-combo-${c.id}`,
       kind: "service",
-      title: `같이 써도 되나: ${c.claim} (성분 비서)`,
+      // 제목에 주장(「같이 쓰면 안 된다」)을 그대로 쓰면 출처 줄이 답과 반대 말처럼 읽혀서 성분 이름만 둔다
+      title: `같이 쓰기 근거: ${d.ACTN[c.a] ?? c.a} + ${d.ACTN[c.b] ?? c.b} (성분 비서)`,
       url: SITE,
       pmid: null,
       text: `주장: ${c.claim}\n\n판정: ${d.EV[c.ev] ?? c.ev}. 걱정하는 것: ${c.type}. 권하는 사용법: ${c.act}.\n\n${c.say} (출처: ${c.src})`,
