@@ -89,7 +89,7 @@ export function HowFound({ progress, message }: { progress: Progress[]; message:
   return (
     <div className="howfound">
       <button type="button" className="how" aria-expanded={open} onClick={() => setOpen(!open)}>
-        이 결과를 어떻게 찾았나
+        이 결과를 어떻게 찾았나요
       </button>
       {open
         ? (

@@ -67,7 +67,7 @@ export function HowSheet({ topic, judgement, onClose }: { topic: string; judgeme
     );
   }
   return (
-    <Sheet title="이 결과를 어떻게 찾았나" onClose={onClose}>
+    <Sheet title="이 결과를 어떻게 찾았나요" onClose={onClose}>
       <ol className="steps">
         {st.map(([t, k, d], i) => (
           <li className="step" key={i}>
@@ -83,13 +83,13 @@ export function HowSheet({ topic, judgement, onClose }: { topic: string; judgeme
         ))}
       </ol>
       <p className="note">
-        <span className="kind db">DB</span> 제품 목록 읽기 · <span className="kind chk">규칙</span> 판정 코어의 규칙 검사 ·{" "}
-        <span className="kind rag">출처</span> 판정표에 적어 둔 출처 이름. 이 화면은 AI 를 부르지 않아요.
+        <span className="kind db">DB</span> 제품 목록 읽기 · <span className="kind chk">규칙</span> 내 기준으로 전성분 검사 ·{" "}
+        <span className="kind rag">출처</span> 판정표의 출처. 이 화면은 AI 없이 규칙으로만 판정해요.
       </p>
     </Sheet>
   );
 }
 
 export function HowLink({ onClick }: { onClick: () => void }) {
-  return <button type="button" className="how" onClick={onClick}>이 결과를 어떻게 찾았나</button>;
+  return <button type="button" className="how" onClick={onClick}>이 결과를 어떻게 찾았나요</button>;
 }
