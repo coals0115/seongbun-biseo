@@ -16,7 +16,7 @@ try {
   // 배포에서 환경변수가 빠졌으면 빈 화면 대신 이유를 보이고 멈춘다
   supabaseConfig(import.meta.env);
 } catch (e) {
-  root.textContent = `앱을 시작하지 못했어요. ${(e as Error).message}`;
+  root.textContent = "앱을 열지 못했어요. 새로고침해 주세요.";
   sentry?.captureException(e);
   throw e;
 }

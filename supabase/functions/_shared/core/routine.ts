@@ -25,11 +25,11 @@ const CAT_WHY: Record<string, string> = {
 
 export function whyOf(p: Product): string {
   const a = actsOf(p);
-  if (p.cat === "선크림") return "마지막 단계 · 매일";
+  if (p.cat === "선크림") return "마지막 단계, 매일";
   if (a.includes("ret")) return "빛에 분해돼서 저녁에";
   if (a.includes("aha")) return "햇빛에 민감해져서 저녁에";
   if (a.includes("bpo")) return "그 자리에만 얇게";
-  if (a.includes("vc")) return "아침에 (예시 기준)";
+  if (a.includes("vc")) return "아침에";
   return CAT_WHY[p.cat] ?? "";
 }
 

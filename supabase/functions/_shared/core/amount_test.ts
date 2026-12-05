@@ -7,7 +7,7 @@ const P = loadProducts();
 Deno.test("더마팩토리 20%는 함량 확인, 근거 범위 밖", () => {
   const p = P["A000000225217"];
   assertEquals(pctFor(p, "나이아신아마이드"), 20);
-  assertEquals(rangeOf(p, "나이아신아마이드"), { inRange: false, label: "이 함량 연구 없음" });
+  assertEquals(rangeOf(p, "나이아신아마이드"), { inRange: false, label: "이 함량으로 한 연구 없음" });
   assertEquals(amountText(p, "나이아신아마이드"), "20%");
 });
 Deno.test("디오디너리 레티놀 0.5%는 레티놀 형태, 범위(0.025-0.25%) 밖", () => {

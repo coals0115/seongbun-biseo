@@ -69,7 +69,7 @@ export default function Search() {
       );
     }
     if (loading) return <p className="note">제품을 불러오는 중이에요.</p>;
-    if (error) return <p className="note">제품을 불러오지 못했어요. {error}</p>;
+    if (error) return <p className="note">제품을 불러오지 못했어요. 새로고침해 주세요.</p>;
     if (isLink) {
       return linked ? null : <p className="note">아직 성분 비서에 없는 제품이에요.</p>;
     }

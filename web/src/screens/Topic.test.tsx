@@ -28,7 +28,7 @@ describe("성분 화면 /topic/nia", () => {
     }
     // 함량 모름 설명은 실제로 읽은 제품 수로 말한다(예시 숫자 없음)
     expect(container.textContent).not.toContain("160개 중 17%");
-    getByText(new RegExp(`이 ${"[^ ]+"} 세럼 \\d+개 중 ${rows.length}개가 그래요`));
+    getByText(new RegExp(`이 ${"[^ ]+"} 세럼 \\d+개 중 ${rows.length}개예요`));
   });
 
   it("「내 기준 통과만」·「근거 범위 안만」 토글이 있다", () => {

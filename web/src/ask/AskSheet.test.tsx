@@ -111,7 +111,7 @@ describe("AskSheet", () => {
     const { t, calls } = fakeTransport([err, [{ type: "start" }, ...fixedText("fixed-d", "피부과에 가 보세요."), { type: "finish" }]]);
     renderSheet(t);
     ask("트레티노인 써도 돼?");
-    expect(await screen.findByRole("alert")).toHaveTextContent("로그인");
+    expect(await screen.findByRole("alert")).toHaveTextContent("연결이 끊겼어요");
     fireEvent.click(screen.getByRole("button", { name: "다시 보내기" }));
     await screen.findByText("피부과에 가 보세요.");
     expect(calls).toHaveLength(2);
@@ -168,7 +168,7 @@ describe("AskSheet", () => {
     const { t } = fakeTransport([err]);
     renderSheet(t);
     ask("아주 긴 질문");
-    expect(await screen.findByRole("alert")).toHaveTextContent("대화가 너무 길어요. 새 대화를 시작해 주세요");
+    expect(await screen.findByRole("alert")).toHaveTextContent("대화가 길어져 더 이어 갈 수 없어요. 새 대화를 눌러 주세요.");
     expect(screen.queryByRole("button", { name: "다시 보내기" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "새 대화" }));
     await waitFor(() => expect(screen.queryByText("아주 긴 질문")).toBeNull());
@@ -176,11 +176,11 @@ describe("AskSheet", () => {
     expect(screen.getByRole("button", { name: "그중 2만 원 이하로 통과한 거?" })).toBeInTheDocument();
   });
 
-  it("세션 준비 실패는 로그인 준비 문장", async () => {
+  it("세션 준비 실패는 연결 준비 문장", async () => {
     const { t } = fakeTransport([new SessionError(new Error("auth down"))]);
     renderSheet(t);
     ask("질문");
-    expect(await screen.findByRole("alert")).toHaveTextContent("로그인을 준비하지 못했어요");
+    expect(await screen.findByRole("alert")).toHaveTextContent("연결을 준비하지 못했어요");
   });
 
   it("findProducts 도구 결과를 제품 카드로 그린다", async () => {

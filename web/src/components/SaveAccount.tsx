@@ -8,7 +8,7 @@ export function SaveAccount() {
     return (
       <div className="callout" role="status">
         <b>구글 계정으로 저장됨</b>
-        이 브라우저 기록이 구글 계정에 묶여 있어요.
+        이 브라우저 기록을 구글 계정에 연결했어요.
       </div>
     );
   }
@@ -20,7 +20,7 @@ export function SaveAccount() {
         ? (
           <>
             <b>저장해 두기</b>
-            지금 기록은 이 브라우저에만 있어요. 버튼을 누르면 이 브라우저 기록을 구글 계정에 묶어 둬요.
+            지금 기록은 이 브라우저에만 있어요. 버튼을 누르면 구글 계정에 연결해요.
             <button type="button" className="btn-line" disabled={busy} onClick={() => void link()} style={{ marginTop: 10 }}>
               {busy ? "구글로 이동하는 중이에요" : "구글 계정으로 저장하기"}
             </button>

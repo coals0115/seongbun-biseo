@@ -27,7 +27,7 @@ import { ProductList } from "../components/ProductRow";
 import { GR, Grade, ingKind, LV, perMlText, Stamp, won } from "../components/verdict";
 import { sortedByVerdict } from "./sorted";
 
-const CEV = { yes: "근거 있음", none: "근거 없음·약함", law: "쓸 수 없는 표현" } as const;
+const CEV = { yes: "근거 있음", none: "근거 없음·약함", law: "화장품에 쓸 수 없는 표현" } as const;
 const SLOT = { am: "아침", pm: "저녁", both: "아침·저녁" } as const;
 
 const CHECK = (
@@ -54,7 +54,7 @@ export default function Product() {
         <TopBar title="제품" />
         <main className="screen">
           <p className="note">
-            {loading ? "제품을 불러오는 중이에요." : error ? `제품을 불러오지 못했어요. ${error}` : "아직 성분 비서에 없는 제품이에요."}
+            {loading ? "제품을 불러오는 중이에요." : error ? "제품을 불러오지 못했어요. 새로고침해 주세요." : "아직 성분 비서에 없는 제품이에요."}
           </p>
         </main>
       </>
@@ -91,8 +91,8 @@ export default function Product() {
     alt = (
       <div>
         <Sec
-          label={me ? `같은 성분 · 용량 대비 더 싼 ${p.cat}` : `같은 성분 · 함량이 확인된 ${p.cat}`}
-          btn={["가성비 비교 전체", () =>
+          label={me ? `같은 성분, 더 싼 ${p.cat}` : `같은 성분, 함량이 확인된 ${p.cat}`}
+          btn={["가성비 전체 보기", () =>
             navigate(`/topic/${pa}?cat=${encodeURIComponent(p.cat)}&form=${encodeURIComponent(f.form)}`)]}
         />
         <p className="fitline">
@@ -103,11 +103,11 @@ export default function Product() {
                 {r ? " · " + r.label : ""}
               </>
             )
-            : `이 제품은 함량이 공개되지 않아 가성비를 계산할 수 없어요. 아래는 같은 형태(${f.form}) 중 함량을 아는 제품이에요.`}
+            : `이 제품은 함량이 공개되지 않아 가성비를 계산할 수 없어요. 아래는 같은 형태(${f.form}) 중 함량이 확인된 제품이에요.`}
         </p>
         {alts.length ? <ProductList products={alts.map((x) => x.product)} why={why} /> : (
           <p className="note">
-            {me ? "내 기준을 통과한 것 중 ml당 더 싼 같은 형태 제품이 없어요." : "함량이 확인된 같은 형태 제품이 아직 없어요."}
+            {me ? "내 기준을 통과한 같은 형태 중에서는 이 제품이 ml당 가장 싸요." : "함량이 확인된 같은 형태 제품이 아직 없어요."}
           </p>
         )}
       </div>
@@ -138,7 +138,7 @@ export default function Product() {
     }
     const k = combosFor([...others, p], p.id).filter((c) => c.act !== SAFE).length;
     setToast({
-      msg: k ? `내 화장대에 담았어요 · 같이 쓸 때 지킬 것 ${k}개` : "내 화장대에 담았어요",
+      msg: k ? `내 화장대에 담았어요. 같이 쓸 때 지킬 것이 ${k}개 있어요` : "내 화장대에 담았어요",
       undo: () => void data.removeFromShelf(p.id).catch(() => {}),
     });
   };
@@ -169,10 +169,10 @@ export default function Product() {
             <span className={`vbig ${j.level}`}>{LV[j.level][1]}</span>
             <Stamp level={j.level} />
           </div>
-          {j.found.length ? null : <p className="note" style={{ margin: 0 }}>켜 둔 기준에 걸리는 성분이 없어요.</p>}
+          {j.found.length ? null : <p className="note" style={{ margin: 0 }}>내 기준에 걸리는 성분이 없어요.</p>}
           {j.found.flatMap((f) =>
             f.items.map((i) => {
-              const d = ING[i] ?? { text: "설명 없음", source: "-" };
+              const d = ING[i] ?? { text: "아직 설명이 없어요", source: "-" };
               return (
                 <div className="reason" key={`${f.rule.id}-${i}`}>
                   <span className="who" style={{ color: `var(--${f.rule.kind})` }}>{i}</span>
@@ -214,7 +214,7 @@ export default function Product() {
                 ))}
               </div>
               <p className="note" style={{ marginTop: 8 }}>
-                제품명에 붙은 홍보 문구예요. 상세페이지 문구는 물어보기에 붙여 넣으면 확인해요.
+                제품명에 붙은 홍보 문구를 확인했어요. 상세페이지 문구는 물어보기에 붙여 넣으면 확인해 드려요.
               </p>
             </div>
           )
@@ -289,7 +289,7 @@ export default function Product() {
         {alt}
 
         <button type="button" className="btn-line" onClick={add}>
-          {inShelf ? "내 화장대에 있음 · 보러 가기" : "내 화장대에 담기"}
+          {inShelf ? "화장대에서 보기" : "내 화장대에 담기"}
         </button>
       </main>
       {ing ? <IngredientSheet name={ing} onClose={() => setIng(null)} /> : null}

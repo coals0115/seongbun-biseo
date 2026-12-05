@@ -61,7 +61,7 @@ export function SearchBox({ value, onQuery }: { value?: string; onQuery: (q: str
         <path d="m16 16 4 4" />
       </svg>
       <input
-        placeholder="제품, 성분, 링크, 고민(뾰루지·자국)"
+        placeholder="제품, 성분, 올리브영 링크, 고민"
         aria-label="검색"
         value={v}
         onChange={(e) => setV(e.target.value)}

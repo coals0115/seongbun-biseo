@@ -24,7 +24,7 @@ export default function Topic() {
       <>
         <TopBar title="성분" />
         <main className="screen">
-          <p className="note">이 성분 페이지는 아직 없어요.</p>
+          <p className="note">이 성분은 아직 정리하지 못했어요. 물어보기에서 물어보세요.</p>
         </main>
       </>
     );
@@ -59,7 +59,7 @@ export default function Topic() {
           <p className="verdict-line">{t.sum}</p>
           <HowLink onClick={() => setHow(true)} />
         </div>
-        {error ? <p className="note">제품을 불러오지 못했어요. {error}</p> : null}
+        {error ? <p className="note">제품을 불러오지 못했어요. 새로고침해 주세요.</p> : null}
         {loading ? <p className="note">제품을 불러오는 중이에요.</p> : t.act
           ? (
             <ValueCompare

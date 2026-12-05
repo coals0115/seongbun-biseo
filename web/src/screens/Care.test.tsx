@@ -29,7 +29,7 @@ describe("처치 /care/:state", () => {
   it("빨갛게 올라옴: 지금 할 일·하지 마세요·물어볼 것, 피부과 안내 없음", () => {
     const { getByText, container } = renderAt("/care/red", "/care/:state", <Care />, fakeData());
     getByText("빨갛게 올라옴 (고름 없음)", { selector: "h2" });
-    getByText("BPO 2.5% 스팟으로 바르기");
+    getByText("BPO 2.5%를 그 자리에만 바르기");
     getByText("짜기, 스크럽");
     getByText("벤조일퍼옥사이드(BPO) 2.5%");
     expect(container.querySelector(".doctor")).toBeNull();

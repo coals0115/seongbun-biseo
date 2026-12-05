@@ -22,7 +22,7 @@ export default function Criteria() {
   const withDiff = (next: ReadonlySet<RuleId>, run: () => Promise<unknown>) => {
     const n = products.filter((p) => judge(p, rules).level !== judge(p, next).level).length;
     run().then(
-      () => setToast(n ? `판정이 바뀐 제품 ${n}개` : "판정이 바뀐 제품은 없어요"),
+      () => setToast(n ? `판정이 바뀐 제품이 ${n}개 있어요` : "판정이 바뀐 제품은 없어요"),
       () => setToast(SAVE_FAIL),
     );
   };
@@ -77,7 +77,7 @@ export default function Criteria() {
             })}
           </div>
           <p className="note" style={{ marginTop: 8 }}>
-            여드름을 켜면 면포 유발 성분 감점도 같이 켜져요. 고민은 내 화장대에서 루틴에 맞는 성분이 있는지 볼 때도 써요.
+            여드름을 고르면 모공 막는 성분 감점도 같이 켜져요. 고른 고민은 내 화장대에서 맞는 성분을 찾을 때도 써요.
           </p>
         </div>
 
@@ -115,7 +115,7 @@ export default function Criteria() {
               <div className="sw locked" key={x.id}>
                 <span>
                   {x.label}
-                  <small>늘 켜 둠 · {x.sub}</small>
+                  <small>항상 적용 · {x.sub}</small>
                 </span>
                 <svg className="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
                   <rect x="5" y="11" width="14" height="9" rx="2" />
@@ -129,7 +129,7 @@ export default function Criteria() {
         <div>
           <Sec label="판정 보는 법" />
           <div className="legend2">
-            <div><Stamp level="pass" /><span>켜 둔 기준에 걸리는 성분이 없어요</span></div>
+            <div><Stamp level="pass" /><span>내 기준에 걸리는 성분이 없어요</span></div>
             <div><Stamp level="cut" /><span>감점 기준에 걸린 성분이 있어요</span></div>
             <div><Stamp level="out" /><span>제외 기준이나 안전 규칙에 걸렸어요</span></div>
             <div><Grade n={3} text="" /><span>칸이 많을수록 연구 근거가 탄탄해요</span></div>

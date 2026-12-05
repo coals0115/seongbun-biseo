@@ -38,7 +38,7 @@ Deno.test("근거 범위 안이면 yes", () => {
 Deno.test("힐그리즈 레티노이드 0.1%: 다른 성분 범위를 붙이지 않고, 범위 표가 없는 형태라고 한다", () => {
   const c = pctClaim(P["A000000251856"]); // 주 성분은 하이드록시피나콜론레티노에이트(기타 레티노이드)
   assertEquals(c.verdict, "none");
-  assertEquals(c.title, "0.1%는 확인했지만, 이 성분(기타 레티노이드)은 근거 함량 범위를 정리하지 않았어요");
+  assertEquals(c.title, "0.1%라고 적혀 있지만, 이 성분(기타 레티노이드)은 아직 효과 범위를 정리하지 않았어요");
 });
 import { CONCERN } from "../data/concerns.ts";
 import type { ConcernId } from "../data/concerns.ts";

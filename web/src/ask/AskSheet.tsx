@@ -40,13 +40,13 @@ function defaultTransport(): ChatTransport<UIMessage> {
 }
 
 /** 오류를 사용자 문장으로. 함수 오류 글(JSON { error })이 있으면 그 글 */
-export const TOO_LONG_TEXT = "대화가 너무 길어요. 새 대화를 시작해 주세요";
+export const TOO_LONG_TEXT = "대화가 길어져 더 이어 갈 수 없어요. 새 대화를 눌러 주세요.";
 
 export function errorText(e: Error): string {
   const { statusCode, responseBody } = e as { statusCode?: number; responseBody?: string };
-  if (e.name === "SessionError") return "로그인을 준비하지 못했어요. 다시 보내 주세요.";
+  if (e.name === "SessionError") return "연결을 준비하지 못했어요. 다시 보내 주세요.";
   if (statusCode === 413) return TOO_LONG_TEXT;
-  if (statusCode === 401 || statusCode === 403) return "로그인 정보를 확인하지 못했어요. 다시 보내 주세요.";
+  if (statusCode === 401 || statusCode === 403) return "연결이 끊겼어요. 새로고침한 뒤 다시 보내 주세요.";
   if (typeof statusCode === "number") {
     try {
       const j = JSON.parse(responseBody ?? "");
@@ -63,7 +63,7 @@ export function errorText(e: Error): string {
 function suggestions(ctx: AskContext): string[] {
   if (ctx.productId) return ["이거 왜 걸렸어?", "내 화장대 제품이랑 같이 써도 돼?"];
   if (ctx.topic) return ctx.topic === "pdrn" ? ["바르는 PDRN은 진짜 효과 없어?", "그중 2만 원 이하로 통과한 거?"] : ["그중 2만 원 이하로 통과한 거?"];
-  return ["턱에 뭐 났어 ㅠ 뭐 발라?", "여드름 자국 지울 수 있어?", "하얘지고 싶어", "PDRN 진짜 효과 있어?"];
+  return ["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?", "하얘지고 싶어", "PDRN 진짜 효과 있어?"];
 }
 
 export interface AskSheetProps {
@@ -206,7 +206,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
     >
       <span className="ctx">{ctxLabel} · 내 기준 적용</span>
       <div className="msg bot">
-        <p>보고 있는 화면과 내 기준에 맞춰 답해요.</p>
+        <p>성분, 제품, 트러블 무엇이든 물어보세요. 답마다 출처를 달아 드려요.</p>
       </div>
       {messages.length === 0
         ? (

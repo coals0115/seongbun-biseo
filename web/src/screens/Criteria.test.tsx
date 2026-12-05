@@ -31,7 +31,7 @@ describe("내 기준 /criteria", () => {
     const lock = getByText("여드름에 스테로이드 금지").closest(".sw")!;
     expect(lock).toHaveClass("locked");
     expect(lock.getAttribute("role")).toBeNull();
-    expect(lock.textContent).toContain("늘 켜 둠");
+    expect(lock.textContent).toContain("항상 적용");
   });
 
   it("켠 규칙은 aria-checked 로 보이고, 끄면 setRule(id, false)", () => {

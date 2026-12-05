@@ -12,7 +12,7 @@ export function ComboCard(
   },
 ) {
   const sun = keys.some((p) => p.cat === "선크림");
-  const act = c.id === "aha-sun" && !sun ? "저녁에 바르고, 선크림을 먼저 챙기세요" : c.act;
+  const act = c.id === "aha-sun" && !sun ? "저녁에 바르고, 선크림을 먼저 챙겨요" : c.act;
   return (
     <div className="cb" data-combo={c.id}>
       <div className="cbh">
@@ -23,7 +23,7 @@ export function ComboCard(
         <span className={`evi ${c.ev}`}>{EV[c.ev]}</span>
       </div>
       <span className="cba">{act}</span>
-      <p className="cbc">「{c.claim}」는 말</p>
+      <p className="cbc">흔히 하는 말: {c.claim}</p>
       <p>
         {c.say} <span className="cite">{c.src}</span>
       </p>

@@ -136,7 +136,7 @@ export interface ToolRow {
 
 const RULE_LABEL = new Map([...SAFETY, ...RULES].map((r) => [r.id as string, r.label]));
 
-export const TOOL_BROKEN = "결과를 표시하지 못했어요";
+export const TOOL_BROKEN = "결과를 표시하지 못했어요. 다시 물어봐 주세요.";
 const OUT_OF_RANGE_NOTE = "* 이 함량으로 한 연구 없음";
 
 // ---- 모양 검사: 함수가 보낸 도구 결과도 모양이 다를 수 있다고 보고 걸러 낸다 ----
@@ -331,9 +331,9 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
       <table className="rt-table">
         <thead>
           <tr>
-            <th scope="col">때</th>
+            <th scope="col">시간</th>
             <th scope="col">제품</th>
-            <th scope="col">왜</th>
+            <th scope="col">이유</th>
           </tr>
         </thead>
         <tbody>

@@ -72,7 +72,7 @@ export function ValueCompare(
         {best
           ? (
             <>
-              함량이 확인된 {r.form} {cat} 중 ml당 가장 싼 건 <b>{best.product.displayName}</b> · {perMlText(best.perMl!)}
+              함량이 확인된 {r.form} {cat} 중 ml당 가장 싼 제품: <b>{best.product.displayName}</b>, {perMlText(best.perMl!)}
             </>
           )
           : "조건에 맞는 제품이 없어요. 위 조건을 풀어 보세요."}
@@ -91,7 +91,7 @@ export function ValueCompare(
           <div style={{ marginTop: 18 }}>
             <Sec label={`함량 모름 ${r.unknown.length}`} />
             <p className="note" style={{ margin: "-4px 0 8px" }}>
-              함량 표시도, 고시 원료 기능성도 없어서 가성비를 계산하지 않아요. 이 {r.form} {cat} {r.known.length + r.hidden + r.unknown.length}개 중 {r.unknown.length}개가 그래요.
+              함량 표시도 기능성 고시도 없어서 가성비를 계산할 수 없어요. 이 {r.form} {cat} {r.known.length + r.hidden + r.unknown.length}개 중 {r.unknown.length}개예요.
             </p>
             <ProductList products={r.unknown.map((x) => x.product)} why={whyUnknown} dim label="함량 모름" />
           </div>

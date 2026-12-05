@@ -4,7 +4,7 @@ import { AVOID, CONCERN, concernsFromText, RULES, type ConcernId } from "@core/m
 import { useAppData, type AppData } from "../state";
 
 export const CONCERN_IDS = Object.keys(CONCERN) as ConcernId[];
-export const SAVE_FAIL = "저장하지 못했어요. 다시 해 주세요";
+export const SAVE_FAIL = "저장하지 못했어요. 다시 눌러 주세요";
 
 export function concernName(c: ConcernId, refs: AppData["refs"]): string {
   return CONCERN[c].t + (refs[c] ? ` · ${refs[c]}` : "");
@@ -101,13 +101,13 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
         }}
       >
         <input
-          placeholder="칩에 없는 고민 적기 (예: 턱에 자꾸 나요)"
+          placeholder="다른 고민 직접 적기 (예: 턱에 자꾸 나요)"
           aria-label="다른 고민 적기"
           autoComplete="off"
           value={v}
           onChange={(e) => setV(e.target.value)}
         />
-        <button type="submit">더하기</button>
+        <button type="submit">추가</button>
       </form>
       {msg ? <p className="live" aria-live="polite">{msg}</p> : null}
     </div>

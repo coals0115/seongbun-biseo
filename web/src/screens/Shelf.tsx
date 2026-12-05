@@ -118,7 +118,7 @@ export default function Shelf() {
     try {
       await removeFromShelf(p.id);
     } catch {
-      setToast({ msg: "빼지 못했어요. 다시 해 주세요" });
+      setToast({ msg: "빼지 못했어요. 다시 눌러 주세요" });
       return;
     }
     setToast({ msg: `화장대에서 뺐어요 · ${p.displayName}`, undo: () => void addToShelf(p.id).catch(() => {}) });
@@ -131,7 +131,7 @@ export default function Shelf() {
         <h1 className="hello">내 화장대</h1>
         <p className="note">담은 제품으로 아침·저녁 루틴을 짜고, 고민에 맞는 성분이 있는지 봐요.</p>
         <button type="button" className="addbtn" onClick={() => setAdding(true)}>
-          {PLUS}제품 담기 · 지금 {shelf.length}개
+          {PLUS}제품 담기 (지금 {shelf.length}개)
         </button>
 
         <div>
@@ -250,8 +250,8 @@ export default function Shelf() {
           : null}
 
         <div>
-          <Sec label={`담아 둔 제품 ${shelf.length}`} btn={[edit ? "완료" : "빼기", () => setEdit(!edit)]} />
-          <div className="list" aria-label="담아 둔 제품">
+          <Sec label={`담은 제품 ${shelf.length}`} btn={[edit ? "완료" : "빼기", () => setEdit(!edit)]} />
+          <div className="list" aria-label="담은 제품">
             {shelf.map((p) =>
               edit
                 ? (

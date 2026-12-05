@@ -31,7 +31,7 @@ const TOOL: Record<string, [string, Kind]> = {
   findCategory: ["종류별 제품 찾기 · 판정", "db"],
   getProduct: ["제품 찾기 · 판정", "db"],
   checkRoutine: ["루틴·같이 쓰기 규칙 검사", "db"],
-  careFor: ["처치 판정표 찾기", "db"],
+  careFor: ["처치표 찾기", "db"],
 };
 
 const KIND_LABEL: Record<Kind, string> = { rag: "RAG", db: "DB", llm: "LLM", chk: "CHECK" };
@@ -50,7 +50,7 @@ export function howSteps(progress: Progress[], message: UIMessage | undefined): 
     if ("step" in p && p.step === "classify") {
       // 1층은 낱말 규칙, 2층은 예시 문장 임베딩 비교, 3층은 LLM
       steps.push([
-        "질문 이해",
+        "질문 분류",
         p.layer === 3 ? "llm" : p.layer === 2 ? "rag" : "db",
         p.error ? "분류하지 못해 근거 검색으로 넘어감" : `${ROUTE[p.route ?? ""] ?? p.route} (${LAYER[p.layer] ?? p.layer})`,
       ]);
@@ -69,7 +69,7 @@ export function howSteps(progress: Progress[], message: UIMessage | undefined): 
       continue;
     }
     if (part.type === "data-ask") steps.push(["상태 되묻기", "llm", "상태마다 처치가 달라서 먼저 물어봄"]);
-    if (part.type === "data-care") steps.push(["처치 판정표 찾기", "db", "고른 상태의 처치 순서와 하지 말 것"]);
+    if (part.type === "data-care") steps.push(["처치표 찾기", "db", "고른 상태의 처치 순서와 하지 말 것"]);
     const g = dataOf<GroundData>(part, "ground");
     if (!g || g.preamble || g.empty || g.fixed || fixed.has(g.draftId)) continue;
     if (g.error) steps.push(["근거 검사", "chk", "오류가 나서 답을 숨김"]);

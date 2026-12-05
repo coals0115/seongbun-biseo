@@ -20,11 +20,11 @@ describe("SaveAccount", () => {
     expect(linkIdentity).toHaveBeenCalledTimes(1);
   });
 
-  it("지금 되는 것만 말한다: 이 브라우저 기록을 구글 계정에 묶는다, 다른 기기 약속은 없다", async () => {
+  it("지금 되는 것만 말한다: 이 브라우저 기록을 구글 계정에 연결한다, 다른 기기 약속은 없다", async () => {
     getUser.mockResolvedValue({ data: { user: { is_anonymous: true } } });
     const { container } = render(<SaveAccount />);
     await screen.findByRole("button", { name: /구글 계정으로 저장하기/ });
-    expect(container.textContent).toContain("이 브라우저 기록을 구글 계정에 묶어 둬요");
+    expect(container.textContent).toContain("버튼을 누르면 구글 계정에 연결해요");
     expect(container.textContent).not.toMatch(/기기/);
   });
 

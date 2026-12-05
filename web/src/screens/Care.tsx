@@ -105,7 +105,7 @@ export default function Care() {
           )
           : null}
         <DrugList state={state as CareState} />
-        <p className="note">진단을 대신하지는 않아요. 붉은 기가 번지거나 2-3주가 지나도 그대로면 피부과에 가 보세요.</p>
+        <p className="note">진단을 대신하지는 않아요. 붉은기가 번지거나 2-3주가 지나도 그대로면 피부과에 가 보세요.</p>
         <HowLink onClick={() => setHow(true)} />
       </main>
       {how ? <HowSheet topic="care" onClose={() => setHow(false)} /> : null}

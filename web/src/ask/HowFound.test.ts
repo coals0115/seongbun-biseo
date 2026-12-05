@@ -24,7 +24,7 @@ describe("howSteps", () => {
     };
     const s = howSteps([{ step: "classify", route: "evidence", layer: 3 }], m);
     expect(s.map(([t, k]) => `${t}/${k}`)).toEqual([
-      "질문 이해/llm",
+      "질문 분류/llm",
       "근거 문서 검색(RAG)/rag",
       "근거 검사/chk",
       "근거 검사/chk",

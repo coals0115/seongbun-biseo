@@ -83,7 +83,7 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
                       </>,
                     );
                   } catch {
-                    setLive("저장하지 못했어요. 다시 해 주세요");
+                    setLive("저장하지 못했어요. 다시 눌러 주세요");
                   }
                 }}
               >
@@ -104,7 +104,7 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
       footer={
         <div className="sfoot">
           <button type="button" className={"save" + (shelf.length ? "" : " ghost")} style={{ width: "100%" }} onClick={close}>
-            {shelf.length ? `완료 · 화장대 ${shelf.length}개` : "닫기"}
+            {shelf.length ? `완료 (화장대 ${shelf.length}개)` : "닫기"}
           </button>
         </div>
       }

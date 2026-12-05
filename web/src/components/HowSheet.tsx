@@ -46,7 +46,7 @@ export const HOW: Record<string, Step[]> = {
   ],
 };
 
-const KIND_LABEL: Record<Kind, string> = { db: "DB", rule: "규칙", src: "출처" };
+const KIND_LABEL: Record<Kind, string> = { db: "데이터", rule: "규칙", src: "출처" };
 // 색은 기존 칩 모양을 쓴다
 const KIND_CLASS: Record<Kind, string> = { db: "db", rule: "chk", src: "rag" };
 
@@ -61,7 +61,7 @@ export function HowSheet({ topic, judgement, onClose }: { topic: string; judgeme
           x[1],
           f
             ? `‘${f.items[0]}’이 ‘${f.rule.label}’ 목록에 있어 ${f.rule.kind === "out" ? "제외" : "감점"}`
-            : "켜 둔 기준에 걸린 성분이 없어 통과",
+            : "내 기준에 걸린 성분이 없어 통과",
         ]
         : x
     );
@@ -83,7 +83,7 @@ export function HowSheet({ topic, judgement, onClose }: { topic: string; judgeme
         ))}
       </ol>
       <p className="note">
-        <span className="kind db">DB</span> 제품 목록 읽기 · <span className="kind chk">규칙</span> 내 기준으로 전성분 검사 ·{" "}
+        <span className="kind db">데이터</span> 제품 목록 읽기 · <span className="kind chk">규칙</span> 내 기준으로 전성분 검사 ·{" "}
         <span className="kind rag">출처</span> 판정표의 출처. 이 화면은 AI 없이 규칙으로만 판정해요.
       </p>
     </Sheet>

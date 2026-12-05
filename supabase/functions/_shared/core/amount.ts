@@ -50,13 +50,13 @@ export function isKnown(p: Product, ing: string): boolean {
 export function rangeOf(
   p: Product,
   ing: string,
-): { inRange: boolean; label: "근거 범위 안" | "이 함량 연구 없음" } | null {
+): { inRange: boolean; label: "근거 범위 안" | "이 함량으로 한 연구 없음" } | null {
   const r = RANGE[ing];
   const pc = pctFor(p, ing);
   if (pc == null) return p.fn === ing ? { inRange: true, label: "근거 범위 안" } : null;
   if (!r) return null;
   return pc < r[0] || pc > r[1]
-    ? { inRange: false, label: "이 함량 연구 없음" }
+    ? { inRange: false, label: "이 함량으로 한 연구 없음" }
     : { inRange: true, label: "근거 범위 안" };
 }
 

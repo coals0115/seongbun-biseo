@@ -70,7 +70,7 @@ function hiddenOf(grounds: Map<string, GroundData>): Set<string> {
 }
 
 /** 끝난 답에 보일 글이 하나도 남지 않았을 때 보이는 고정 문장 */
-export const UNCONFIRMED_TEXT = "답을 확인하지 못했어요. 다시 물어봐 주세요.";
+export const UNCONFIRMED_TEXT = "출처로 확인되지 않아 답을 숨겼어요. 질문을 조금 바꿔 다시 물어봐 주세요.";
 
 /**
  * 화면에 보일 글 파트. 숨긴 초안은 빠지고, 확정 전 초안은 state "checking".

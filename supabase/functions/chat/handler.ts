@@ -22,7 +22,7 @@ import { logError } from "./lib/log.ts";
 import { NoKeyChatModel } from "./lib/nokey_model.ts";
 import { wrapData } from "./prompts.ts";
 
-export const NO_KEY_TEXT = "지금은 AI 연결 키가 없어 답할 수 없어요";
+export const NO_KEY_TEXT = "지금은 AI 답변을 쓸 수 없어요. 잠시 뒤 다시 물어봐 주세요";
 export const ERROR_TEXT = "답을 만드는 중에 문제가 생겼어요. 질문을 조금 바꿔 다시 물어봐 주세요.";
 
 /** NVIDIA_API_KEY 가 있을 때만 만든다. 모듈에서 한 번(예시 임베딩 캐시가 임베더 인스턴스마다라서) */
@@ -338,7 +338,7 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
       rules = await store.userRules();
     } catch (e) {
       logError("user_rules_error", e);
-      return errorResponse(503, "사용자 기준을 읽지 못했어요. 잠시 뒤 다시 해 주세요");
+      return errorResponse(503, "내 기준을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요");
     }
     const ctx: ToolCtx = { store, embed: deps.llm?.embed ?? noKeyEmbed, rules: new Set(rules) };
     const graph = buildGraph({
