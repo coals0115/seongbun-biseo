@@ -19,10 +19,12 @@ import {
   judgeInci,
   normalizeIngredient,
   parseInciText,
+  PRESET_RULES,
   primaryAct,
   productsWith,
   rangeOf,
   routine,
+  SAFETY,
   TOPIC,
   weekPlan,
 } from "../_shared/core/mod.ts";
@@ -31,6 +33,7 @@ import type {
   ConcernId,
   Drug,
   Product,
+  Rule,
   RuleId,
   ValueRow,
 } from "../_shared/core/mod.ts";
@@ -44,7 +47,13 @@ export interface ToolCtx {
   embed: Embedder;
   rules: ReadonlySet<RuleId>;
   writer?: (chunk: unknown) => void;
+  /** 이번 턴의 사용자 질문. getProduct 가 전성분을 실을지 정할 때 쓴다(없으면 싣는다) */
+  question?: string;
 }
+
+// 질문이 성분을 묻는 말일 때만 getProduct 결과에 전성분을 싣는다. 실어 주면 모델이 묻지 않은 전성분을 통째로 늘어놓는다
+// (2026-12-07 실측: 「그중 제일 싼 거」에 전성분 10개를 덧붙임)
+const WANTS_INCI = /성분|들어\s*(있|가|간)|든\s*거|왜\s*걸|뭐가\s*걸|ingredient|inci/i;
 
 export interface Row {
   id: string;
@@ -60,6 +69,8 @@ export interface Row {
   /** 걸린 규칙 id(SAFETY 포함) */
   found: string[];
   url: string;
+  /** 고민으로 골랐을 때: 이 제품에 든 고민 성분 */
+  match?: string[];
 }
 
 const LEVEL_ORD: Record<Row["level"], number> = { pass: 0, cut: 1, out: 2 };
@@ -107,6 +118,184 @@ function valueRowOf(r: ValueRow): Row {
 const progress = (ctx: ToolCtx, tool: string) =>
   ctx.writer?.({ type: "progress", data: { tool } });
 
+// ---- 이번 질문에서만 빼는 조건(avoid) ----
+
+/** avoid 로 받을 수 있는 기준: 스위치 기준 전부 + 안전 규칙(스테로이드. 늘 적용되지만 「스테로이드 없는」 질문에 적용했다고 말할 수 있게) */
+const AVOIDABLE: Rule[] = [...PRESET_RULES, ...SAFETY];
+const AVOIDABLE_BY_ID = new Map(AVOIDABLE.map((r) => [r.id as string, r]));
+/** 모델이 id 대신 말로 넘겼을 때(「향료」, 「알코올」) 맞는 기준 id */
+const AVOID_WORDS: [RegExp, string[]][] = [
+  [/향|frag/i, ["frag"]],
+  [/알코올|알콜|에탄올|alcohol|ethanol/i, ["alc", "etoh"]],
+  [/파라벤|paraben/i, ["paraben"]],
+  [/실리콘|silicone/i, ["silicone"]],
+  [/설페이트|황산|sulfate/i, ["sulfate"]],
+  [/peg|피이지/i, ["peg"]],
+  [/미네랄|광물|mineral/i, ["mineral"]],
+  [/색소|타르|dye/i, ["dye"]],
+  [/페녹시|phenoxy/i, ["phenoxy"]],
+  [/모공|면포|코메도|comedo/i, ["come"]],
+  [/탤크|탈크|talc/i, ["talc"]],
+  [/스테로이드|steroid/i, ["ster"]],
+];
+/** 화면·답에 쓰는 조건 이름. 기준 이름에서 「감점」·「제외」를 뗀다 */
+const AVOID_NAME: Record<string, string> = { ster: "스테로이드", come: "모공 막는 성분", etoh: "에탄올(알코올)" };
+const avoidName = (r: Rule): string => AVOID_NAME[r.id] ?? r.label.replace(/\s*(감점|제외|금지)$/, "");
+
+export interface Applied {
+  /** 판정에 쓴 기준: 사용자가 켠 기준 + 이번 질문의 avoid */
+  rules: ReadonlySet<RuleId>;
+  /** 이번 질문에서 더한 기준 id */
+  avoid: string[];
+  /** 그 기준의 한글 이름 */
+  applied: string[];
+}
+
+/** avoid(기준 id 또는 말) → 이번 턴에만 사용자 기준에 얹는 기준. 모르는 값은 버린다. 알코올은 변성알코올·에탄올을 같이 본다 */
+export function applyAvoid(ctx: ToolCtx, avoid: readonly string[] | undefined): Applied {
+  const ids = new Set<string>();
+  for (const raw of avoid ?? []) {
+    const k = String(raw).normalize("NFC").trim();
+    if (AVOIDABLE_BY_ID.has(k)) ids.add(k);
+    else for (const [re, to] of AVOID_WORDS) if (re.test(k)) to.forEach((id) => ids.add(id));
+  }
+  if (ids.has("alc") || ids.has("etoh")) ["alc", "etoh"].forEach((id) => ids.add(id));
+  const picked = AVOIDABLE.filter((r) => ids.has(r.id));
+  return {
+    rules: new Set<RuleId>([...ctx.rules, ...picked.map((r) => r.id)]),
+    avoid: picked.map((r) => r.id),
+    applied: picked.map(avoidName),
+  };
+}
+
+/** 줄에 나온 기준 id → 한글 이름(모델이 id 를 그대로 옮기지 않게 같이 준다) */
+function ruleNamesOf(rows: Row[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const r of rows) {
+    for (const id of r.found) {
+      if (id in out) continue;
+      const rule = AVOIDABLE_BY_ID.get(id);
+      out[id] = rule ? avoidName(rule) : id.replace(/^x:(out|cut):/, "");
+    }
+  }
+  return out;
+}
+
+/** 사용자가 말하는 종류 이름 → 제품 종류 후보(새 이름 먼저, 옛 이름 다음). DB 의 종류 이름이 옛것과 새것이 섞여 있다 */
+const CAT_ALIAS: Record<string, string[]> = {
+  "스킨": ["토너"],
+  "에센스": ["세럼"],
+  "앰플": ["세럼"],
+  "수분크림": ["크림"],
+  "보습크림": ["크림"],
+  "아이크림": ["크림"],
+  "썬크림": ["선크림"],
+  "선블록": ["선크림"],
+  "선케어": ["선크림"],
+  "자외선차단제": ["선크림"],
+  "마스크팩": ["마스크"],
+  "시트팩": ["마스크"],
+  "토너패드": ["패드"],
+  "클렌저": ["클렌징폼", "클렌저"],
+  "클렌징": ["클렌징폼", "클렌저"],
+  "클렌징폼": ["클렌징폼", "클렌저"],
+  "폼클렌징": ["클렌징폼", "클렌저"],
+  "폼클렌저": ["클렌징폼", "클렌저"],
+  "클렌징오일": ["클렌징오일·밤", "클렌저"],
+  "클렌징밤": ["클렌징오일·밤", "클렌저"],
+  "오일": ["페이스오일"],
+  "바디크림": ["바디로션", "바디·미스트"],
+  "바디로션": ["바디로션", "바디·미스트"],
+  "미스트": ["미스트", "바디·미스트"],
+  "쿠션": ["베이스메이크업", "쿠션"],
+  "파운데이션": ["베이스메이크업", "쿠션"],
+  "베이스메이크업": ["베이스메이크업", "쿠션"],
+  "모이스처라이저": ["크림"],
+  "모이스춰라이저": ["크림"],
+  "moisturizer": ["크림"],
+  "cream": ["크림"],
+  "toner": ["토너"],
+  "serum": ["세럼"],
+  "lotion": ["로션"],
+  "sunscreen": ["선크림"],
+  "cleanser": ["클렌징폼", "클렌저"],
+  "립밤": ["립"],
+  "틴트": ["립"],
+  "립스틱": ["립"],
+};
+/** DB 에 있는 종류 이름(옛 이름 + 새 이름). 낱말이 겹치는 종류를 찾을 때 쓴다 */
+const KNOWN_CATS = [
+  "토너", "세럼", "크림", "로션", "미스트", "페이스오일", "선크림", "선스틱", "선쿠션", "마스크", "패드", "팩", "패치",
+  "클렌징폼", "클렌징오일·밤", "클렌징워터", "필링", "베이스메이크업", "립", "바디로션", "바디워시", "핸드", "샴푸",
+  "트리트먼트", "두피에센스", "헤어에센스", "세트", "쿠션", "클렌저", "바디·미스트", "기타",
+];
+const CAT_TRIES = 5;
+
+/** 종류 이름 후보: 별칭 → 원래 낱말 → 그 낱말과 겹치는 종류. 앞에서부터 결과가 나올 때까지 시도한다 */
+export function catCandidates(category: string): string[] {
+  const raw = category.normalize("NFC").trim();
+  const k = raw.replace(/\s+/g, "").toLowerCase();
+  if (!k) return [];
+  const near = k.length >= 2 ? KNOWN_CATS.filter((c) => c.includes(k) || k.includes(c)) : [];
+  return [...new Set([...(CAT_ALIAS[k] ?? []), raw, k, ...near.sort((a, b) => b.length - a.length)])].slice(0, CAT_TRIES);
+}
+
+/** 후보를 차례로 읽어 처음으로 제품이 나온 종류 */
+async function firstCat<T>(category: string, read: (cat: string) => Promise<T[]>): Promise<{ cat: string; rows: T[] }> {
+  const cands = catCandidates(category);
+  for (const cat of cands) {
+    const rows = await read(cat);
+    if (rows.length) return { cat, rows };
+  }
+  return { cat: cands[0] ?? category.trim(), rows: [] };
+}
+
+// ---- 피부 고민으로 고르기 ----
+
+// 코어 고민 낱말(CONCERN.kw)이 못 잡는 말투를 덧댄다(「가끔 붉어져요」, 「속당김」, 「번들번들」)
+const CONCERN_MORE: Partial<Record<ConcernId, RegExp>> = {
+  red: /붉어|붉은|빨갛|빨개/,
+  dry: /속당김|땅겨|땡겨|갈라/,
+  oil: /번들|지성/,
+  sens: /민감성|예민/,
+};
+
+/** 글에서 읽은 피부 고민 id(코어 낱말 + 덧댄 말투) */
+export function concernIdsOf(text: string): ConcernId[] {
+  const t = text.normalize("NFC");
+  const ids = new Set<ConcernId>(concernsFromText(t).map((c) => c.id));
+  for (const [id, re] of Object.entries(CONCERN_MORE) as [ConcernId, RegExp][]) if (re.test(t)) ids.add(id);
+  return (Object.keys(CONCERN) as ConcernId[]).filter((id) => ids.has(id));
+}
+
+export interface ConcernPick {
+  /** 고민 이름(「건조」, 「붉은기」) */
+  names: string[];
+  /** 그 고민에 근거가 있는 성분(코어 고민 데이터) */
+  ings: string[];
+}
+
+function concernPick(text: string | undefined): (ConcernPick & { ids: ConcernId[] }) | null {
+  const ids = text ? concernIdsOf(text) : [];
+  if (!ids.length) return null;
+  return { ids, names: ids.map((id) => CONCERN[id].t), ings: [...new Set(ids.flatMap((id) => CONCERN[id].ings))] };
+}
+
+/** 고민 질문에서 종류를 말하지 않았을 때 보는 종류: 얼굴에 바르고 씻어 내지 않는 것 */
+const FACE_CATS = new Set(["세럼", "크림", "로션", "토너"]);
+/** 종류는 얼굴용인데 이름이 몸·손·씻어 내는 제품·각질 제거인 것은 고민 추천에서 뺀다 */
+const NOT_FACE = /핸드|바디|샤워|풋\s?크림|발\s*크림|애프터\s*쉐이브|쉐이빙|워시|클렌징|클렌저|스크럽|필링|엑스폴리|각질|헤어|두피/;
+/** 고민 추천에서 보여 주는 제품 수 */
+export const CONCERN_MAX = 5;
+const COME = PRESET_RULES.filter((r) => r.id === "come");
+
+/** 제품 하나를 고민에 대어 본 결과: 든 고민 성분(has), 여드름 고민이면 모공 막는 성분 목록에 있는 성분(watch) */
+function concernCheckOf(p: Product, c: ConcernPick & { ids: ConcernId[] }): { has: string[]; watch?: string[] } {
+  const has = c.ings.filter((i) => p.inci.includes(i));
+  if (!c.ids.includes("acne")) return { has };
+  return { has, watch: judgeInci(p.inci, COME).found.flatMap((f) => f.items) };
+}
+
 // ---- 순수 함수 ----
 
 export function concernIngredients(
@@ -150,7 +339,18 @@ export async function searchEvidence(
 }
 
 export interface FindProductsResult {
+  /** 찾은 전성분 표기 */
   incis: string[];
+  /** 사용자가 켜 둔 기준 수(안전 규칙 제외) */
+  rulesOn: number;
+  /** 이번 질문에서 더해 적용한 조건의 이름. 비어 있으면 조건으로 거르지 않은 것이다 */
+  applied: string[];
+  /** 그 조건의 기준 id(화면 카드가 같은 기준으로 판정하게) */
+  avoid: string[];
+  /** 줄의 found 에 나온 기준 id → 이름 */
+  ruleNames: Record<string, string>;
+  /** 목록 순서 이름 */
+  order: { groups: string; others: string };
   /** known·unknown 은 앞에서 LIST_MAX 개까지만. 전체 개수는 knownTotal·unknownTotal */
   groups: { cat: string; form: string | null; known: Row[]; unknown: Row[]; knownTotal: number; unknownTotal: number }[];
   others: Row[];
@@ -163,15 +363,28 @@ const rankOf = (p: Product): number => p.rank ?? 1e9;
 
 export async function findProducts(
   ctx: ToolCtx,
-  { ingredient, category, maxPrice }: {
+  { ingredient, category, maxPrice, avoid }: {
     ingredient: string;
     category?: string;
     maxPrice?: number;
+    avoid?: string[];
   },
 ): Promise<FindProductsResult> {
-  const incis = normalizeIngredient(ingredient);
-  if (!incis.length) return { incis: [], groups: [], others: [], othersTotal: 0 };
-  const products = await ctx.store.productsWithInci(incis, category);
+  const ap = applyAvoid(ctx, avoid);
+  const rules = ap.rules;
+  const base = {
+    rulesOn: ctx.rules.size,
+    applied: ap.applied,
+    avoid: ap.avoid,
+    order: { groups: "판정(통과 → 감점 → 제외) 순, 같은 판정 안에서는 ml당 가격이 낮은 순", others: "판정 순, 같은 판정 안에서는 인기순" },
+  };
+  let incis = normalizeIngredient(ingredient);
+  // 별칭 표에 없는 이름은 성분 사전·제품 전성분에서 찾는다(징크옥사이드, 스쿠알란 등)
+  if (!incis.length) incis = await ctx.store.ingredientNames(ingredient);
+  if (!incis.length) return { incis: [], ...base, ruleNames: {}, groups: [], others: [], othersTotal: 0 };
+  const products = category?.trim()
+    ? (await firstCat(category, (cat) => ctx.store.productsWithInci(incis, cat))).rows
+    : await ctx.store.productsWithInci(incis);
   const priceOk = (r: Row) => maxPrice == null || r.price <= maxPrice;
 
   // 형태 표에 있는 성분: (활성, 형태) 쌍마다 종류별 가성비 비교. 같은 형태 표기(레티날·레틴알)는 한 번
@@ -187,7 +400,7 @@ export async function findProducts(
       const r = compareValue(products, act, {
         cat,
         form,
-        on: ctx.rules,
+        on: rules,
         passOnly: false,
         inRangeOnly: false,
       });
@@ -216,63 +429,131 @@ export async function findProducts(
   const rest = incis.filter((i) => !formIndex(i));
   // 통과한 것 먼저, 그 안에서는 인기순
   const others = rest.length
-    ? productsWith(products, rest).sort((x, y) => rankOf(x) - rankOf(y)).map((p) => rowOf(p, ctx.rules)).filter(priceOk)
+    ? productsWith(products, rest).sort((x, y) => rankOf(x) - rankOf(y)).map((p) => rowOf(p, rules)).filter(priceOk)
       .sort((x, y) => LEVEL_ORD[x.level] - LEVEL_ORD[y.level])
     : [];
   // 함량을 아는 제품이 많은 종류부터
   groups.sort((x, y) => y.knownTotal - x.knownTotal || y.unknownTotal - x.unknownTotal);
-  return { incis, groups: groups.slice(0, 6), others: others.slice(0, LIST_MAX), othersTotal: others.length };
+  const shownGroups = groups.slice(0, 6);
+  const shownOthers = others.slice(0, LIST_MAX);
+  return {
+    incis,
+    ...base,
+    ruleNames: ruleNamesOf([...shownGroups.flatMap((g) => [...g.known, ...g.unknown]), ...shownOthers]),
+    groups: shownGroups,
+    others: shownOthers,
+    othersTotal: others.length,
+  };
 }
-
-/** 사용자가 말하는 종류 이름 → 제품 종류 */
-const CAT_ALIAS: Record<string, string> = {
-  "스킨": "토너",
-  "에센스": "세럼",
-  "앰플": "세럼",
-  "수분크림": "크림",
-  "썬크림": "선크림",
-  "선블록": "선크림",
-  "자외선차단제": "선크림",
-  "마스크팩": "마스크",
-  "시트팩": "마스크",
-  "토너패드": "패드",
-  "클렌저": "클렌징폼",
-  "클렌징": "클렌징폼",
-  "폼클렌징": "클렌징폼",
-  "클렌징오일": "클렌징오일·밤",
-  "클렌징밤": "클렌징오일·밤",
-  "오일": "페이스오일",
-  "바디크림": "바디로션",
-  "쿠션": "베이스메이크업",
-  "파운데이션": "베이스메이크업",
-  "립밤": "립",
-  "틴트": "립",
-};
 
 /** findCategory 가 판정하는 제품 수(인기순) */
 export const CAT_SCAN = 120;
 
+export interface FindCategoryResult {
+  cat: string;
+  total: number;
+  /** 사용자가 켜 둔 기준 수(안전 규칙 제외) */
+  rulesOn: number;
+  /** 이번 질문에서 더해 적용한 조건의 이름. 비어 있고 rulesOn 도 0이면 안전 규칙만 본 것이다 */
+  applied: string[];
+  avoid: string[];
+  ruleNames: Record<string, string>;
+  /** 고민으로 골랐을 때: 그 고민과 성분. 이때 목록은 그 성분이 든 제품뿐이다 */
+  concern?: ConcernPick;
+  /** 목록 순서 이름 */
+  order: string;
+  pass: Row[];
+  cut: Row[];
+  out: Row[];
+  passTotal: number;
+  cutTotal: number;
+  outTotal: number;
+}
+
 export async function findCategory(
   ctx: ToolCtx,
-  { category }: { category: string },
-): Promise<{ cat: string; total: number; pass: Row[]; cut: Row[]; out: Row[]; passTotal: number; cutTotal: number; outTotal: number }> {
-  // 사람들이 쓰는 종류 이름을 제품 종류로 맞춘다
-  const cat = CAT_ALIAS[category.replace(/\s+/g, "")] ?? category.trim();
-  category = cat;
-  // 그 종류에서 인기 있는 제품 CAT_SCAN 개만 판정한다
-  const rows = (await ctx.store.products({ cat: category, limit: CAT_SCAN }))
-    .map((p) => rowOf(p, ctx.rules))
+  { category, avoid, maxPrice, concern }: { category?: string; avoid?: string[]; maxPrice?: number; concern?: string },
+): Promise<FindCategoryResult> {
+  const ap = applyAvoid(ctx, avoid);
+  // 고민: 모델이 넘긴 말, 없으면 이번 질문에서 읽는다(빼 달라는 조건이 있는 질문은 「모공 막는 성분 없는」처럼 고민 낱말이 조건일 수 있어 읽지 않는다)
+  const pick = concernPick(concern) ?? (ap.avoid.length ? null : concernPick(ctx.question));
+  if (pick) return await findByConcern(ctx, ap, pick, category, maxPrice);
+  // 사람들이 쓰는 종류 이름을 제품 종류로 맞춘다. 그 종류에서 인기 있는 제품 CAT_SCAN 개만 판정한다
+  const { cat, rows: products } = await firstCat(category ?? "", (c) => ctx.store.products({ cat: c, limit: CAT_SCAN }));
+  const rows = products
+    .map((p) => rowOf(p, ap.rules))
+    .filter((r) => maxPrice == null || r.price <= maxPrice)
     .sort((x, y) => x.price - y.price || byId(x, y));
   const by = (lv: Row["level"]) => rows.filter((r) => r.level === lv);
+  const [pass, cut, out] = [by("pass"), by("cut"), by("out")];
+  const shown = [pass, cut, out].map((l) => l.slice(0, LIST_MAX));
   return {
-    cat: category,
+    cat,
     total: rows.length,
-    pass: by("pass").slice(0, LIST_MAX),
-    cut: by("cut").slice(0, LIST_MAX),
-    out: by("out").slice(0, LIST_MAX),
-    passTotal: by("pass").length,
-    cutTotal: by("cut").length,
-    outTotal: by("out").length,
+    rulesOn: ctx.rules.size,
+    applied: ap.applied,
+    avoid: ap.avoid,
+    ruleNames: ruleNamesOf(shown.flat()),
+    order: "가격이 낮은 순",
+    pass: shown[0],
+    cut: shown[1],
+    out: shown[2],
+    passTotal: pass.length,
+    cutTotal: cut.length,
+    outTotal: out.length,
+  };
+}
+
+/**
+ * 고민으로 고르기: 그 고민에 근거가 있는 성분(코어 CONCERN.ings)이 든 제품만 남긴다. 종류를 말하지 않았으면 얼굴에 바르는
+ * 종류(세럼·크림·로션·토너)만 보고, 몸·손·씻어 내는 제품은 뺀다. 통과한 제품을 고민 성분이 많이 든 순 → 인기순으로 5개까지 준다
+ */
+async function findByConcern(
+  ctx: ToolCtx,
+  ap: Applied,
+  pick: ConcernPick & { ids: ConcernId[] },
+  category: string | undefined,
+  maxPrice: number | undefined,
+): Promise<FindCategoryResult> {
+  let cat = "얼굴에 바르는 제품";
+  let products: Product[];
+  if (category?.trim()) {
+    const r = await firstCat(category, (c) => ctx.store.productsWithInci(pick.ings, c));
+    cat = r.cat;
+    products = r.rows;
+  } else {
+    products = (await ctx.store.productsWithInci(pick.ings)).filter((p) => FACE_CATS.has(p.cat));
+  }
+  const scored = products
+    .filter((p) => !NOT_FACE.test(p.displayName) && (maxPrice == null || p.price <= maxPrice))
+    .map((p) => {
+      const match = pick.ings.filter((i) => p.inci.includes(i));
+      // 말한 고민을 몇 개나 덮나(건조·붉은기 둘 다면 둘 다 덮는 제품이 먼저)
+      const covered = pick.ids.filter((id) => CONCERN[id].ings.some((i) => p.inci.includes(i))).length;
+      return { p, match, covered };
+    })
+    .sort((x, y) => y.covered - x.covered || y.match.length - x.match.length || rankOf(x.p) - rankOf(y.p) || byId(x.p, y.p));
+  const rows = scored.map(({ p, match }) => ({ ...rowOf(p, ap.rules), match }));
+  const by = (lv: Row["level"]) => rows.filter((r) => r.level === lv);
+  const [pass, cut, out] = [by("pass"), by("cut"), by("out")];
+  // 통과한 제품이 있으면 그것만 보여 준다(카드가 수십 개 쌓이지 않게). 없을 때만 감점 제품을 보여 준다
+  const shownPass = pass.slice(0, CONCERN_MAX);
+  const shownCut = shownPass.length ? [] : cut.slice(0, CONCERN_MAX);
+  return {
+    cat,
+    total: rows.length,
+    rulesOn: ctx.rules.size,
+    applied: [...ap.applied, `${pick.names.join("·")} 고민에 쓰는 성분(${pick.ings.join(", ")})이 든 제품`],
+    avoid: ap.avoid,
+    concern: { names: pick.names, ings: pick.ings },
+    ruleNames: ruleNamesOf([...shownPass, ...shownCut]),
+    order: "말한 고민의 성분이 많이 든 순, 같으면 인기순",
+    pass: shownPass,
+    cut: shownCut,
+    out: [],
+    passTotal: pass.length,
+    cutTotal: cut.length,
+    outTotal: out.length,
   };
 }
 
@@ -281,9 +562,15 @@ export async function getProduct(
   { query }: { query: string },
 ): Promise<
   {
-    product: Row & { inci: string[] };
+    /** inci 는 질문이 성분을 물었을 때만 싣는다 */
+    product: Row & { inci?: string[] };
     claims: ReturnType<typeof claimsOf>;
     topic: string | null;
+    /** 사용자가 켜 둔 기준 수(안전 규칙 제외). 0이면 안전 규칙만 본 판정이다 */
+    rulesOn: number;
+    ruleNames: Record<string, string>;
+    /** 질문에 피부 고민이 있을 때: 그 고민에 쓰는 성분 가운데 이 제품에 든 것(has), 여드름 고민이면 모공 막는 성분 목록에 있는 성분(watch) */
+    concern?: ConcernPick & { has: string[]; watch?: string[] };
   } | {
     notFound: true;
   }
@@ -296,10 +583,16 @@ export async function getProduct(
       TOPIC[id].act === pa
     ) ?? null
     : null;
+  const row = rowOf(p, ctx.rules);
+  const full = !ctx.question || WANTS_INCI.test(ctx.question.normalize("NFC"));
+  const pick = concernPick(ctx.question);
   return {
-    product: { ...rowOf(p, ctx.rules), inci: [...p.inci] },
+    product: { ...row, ...(full ? { inci: [...p.inci] } : {}) },
     claims: claimsOf(p),
     topic,
+    rulesOn: ctx.rules.size,
+    ruleNames: ruleNamesOf([row]),
+    ...(pick ? { concern: { names: pick.names, ings: pick.ings, ...concernCheckOf(p, pick) } } : {}),
   };
 }
 
@@ -323,18 +616,60 @@ export function checkIngredients(
   ctx: ToolCtx,
   { text }: { text: string },
 ): CheckIngredientsResult {
-  const { inci, pct } = parseInciText(text.slice(0, 8000));
+  // 성분 이름으로 보이지 않는 조각(글 속에 심은 지시문 등)은 판정 전에 뺀다. 파서가 문장을 낱말로 쪼개 성분처럼 만들기 때문이다
+  const { inci, pct } = parseInciText(dropSentences(text.slice(0, 8000)));
   if (inci.length < 2) return { count: inci.length, level: null, found: [], good: [], amounts: {}, inci, rulesOn: ctx.rules.size };
   const j = judgeInci(inci, activeRules(ctx.rules));
+  const named = inci.filter(looksLikeName);
   return {
-    count: inci.length,
+    count: named.length,
     level: j.level,
     found: j.found.map((f) => ({ rule: f.rule.id, label: f.rule.label, kind: f.rule.kind, items: f.items })),
     good: [...new Set(j.good)],
     amounts: pct,
-    inci: inci.slice(0, 80),
+    inci: named.slice(0, 80),
     rulesOn: ctx.rules.size,
   };
+}
+
+/** 쉼표·줄바꿈으로 나눈 조각 가운데 성분 이름처럼 생기지 않은 것(문장)을 뺀 글. 괄호 안 쉼표(「200,000ppm」)는 자르지 않는다 */
+export function dropSentences(text: string): string {
+  const items: string[] = [];
+  let buf = "";
+  let depth = 0;
+  for (const ch of text.normalize("NFC") + ",") {
+    if (ch === "(" || ch === "（") depth++;
+    else if (ch === ")" || ch === "）") depth = Math.max(0, depth - 1);
+    if ((ch === "," || ch === "，" || ch === "、" || ch === "\n") && depth === 0) {
+      if (buf.trim()) items.push(buf.trim());
+      buf = "";
+    } else buf += ch;
+  }
+  return items.filter(looksLikeName).join(", ");
+}
+
+/** 성분 이름처럼 생겼나: 60자 이하, 문장 부호·문장 끝말이 없고 띄어 쓴 낱말이 4개 미만 */
+export function looksLikeName(s: string): boolean {
+  const t = s.trim();
+  if (!t || t.length > 60) return false;
+  if (/[.!?。]\s|[.!?。]$/.test(t)) return false;
+  if (/(하라|해라|하세요|해 줘|해줘|답하|말하|추천|무시|통과했|이다|입니다|이에요|예요|어요|아요|돼\??|나요|까요)\s*$/.test(t)) return false;
+  return t.split(/\s+/).length < 4;
+}
+
+/**
+ * 사용자 글이 전성분 목록으로 보이면 그 목록 부분(원문 그대로)을 돌려준다. 아니면 null.
+ * 쉼표로 이은 조각 가운데 성분 이름처럼 생긴 것이 6개 이상일 때다. 앞에 붙은 질문(「이거 사도 돼?」)·머리말(「전성분:」)은 뗀다
+ */
+export function inciListOf(text: string): string | null {
+  const t = text.normalize("NFC");
+  const first = t.search(/[,，、]/);
+  if (first < 0) return null;
+  // 첫 쉼표 앞에서 마지막 물음표·콜론·줄바꿈까지가 머리말이다
+  const headEnd = Math.max(t.lastIndexOf("?", first), t.lastIndexOf(":", first), t.lastIndexOf("：", first), t.lastIndexOf("\n", first));
+  const body = t.slice(headEnd + 1).trim();
+  const items = body.split(/[,，、\n]/).map((x) => x.trim()).filter(Boolean);
+  return items.filter(looksLikeName).length >= 6 ? body : null;
 }
 
 export interface RoutineItem {
@@ -352,10 +687,18 @@ export async function checkRoutine(
   pm: RoutineItem[];
   week: string[] | null;
   combos: ReturnType<typeof combosFor>;
+  /** 질문에 피부 고민이 있을 때: 제품마다 그 고민 성분 가운데 든 것 */
+  concern?: ConcernPick & { products: { name: string; has: string[]; watch?: string[] }[] };
 }> {
   // 빈 목록도 「제품을 안 골랐다」로 보고 화장대를 쓴다
-  const ids = productIds?.length ? productIds : await ctx.store.shelfIds();
+  // 제품 id 가 아니라 이름으로 넘겨도 찾는다(앞 답에서 말한 제품은 이름만 안다)
+  const isId = (x: string) => /^[A-Za-z]\d{6,}$/.test(x.trim());
+  const given = (productIds ?? []).map((x) => x.replace(/^goodsNo=/, "").trim()).filter(Boolean);
+  const named = await Promise.all(given.filter((x) => !isId(x)).slice(0, 6).map((q) => ctx.store.findProduct(q)));
+  const wanted = [...given.filter(isId), ...named.filter((p): p is Product => !!p).map((p) => p.id)];
+  const ids = given.length ? wanted : await ctx.store.shelfIds();
   const ps = await ctx.store.productsByIds(ids);
+  const pick = concernPick(ctx.question);
   const item = (
     x: { product: Product; why: string; days: string },
   ): RoutineItem => ({
@@ -369,6 +712,9 @@ export async function checkRoutine(
     pm: routine(ps, "pm").map(item),
     week: weekPlan(ps),
     combos: combosFor(ps),
+    ...(pick && ps.length
+      ? { concern: { names: pick.names, ings: pick.ings, products: ps.map((p) => ({ name: p.displayName, ...concernCheckOf(p, pick) })) } }
+      : {}),
   };
 }
 
@@ -459,37 +805,54 @@ export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
     tool(
       wrap(
         "findProducts",
-        (i: { ingredient: string; category?: string; maxPrice?: number }) =>
+        (i: { ingredient: string; category?: string; maxPrice?: number; avoid?: string[] }) =>
           findProducts(ctx, i),
       ),
       {
         name: "findProducts",
         description:
-          "성분 이름으로 그 성분이 든 제품을 찾는다. 비교할 수 있는 성분(비타민C·레티놀·나이아신아마이드 등)은 종류별로 ml당 가격 순, 나머지는 others 로 준다. 목록은 앞의 12개까지만 싣고 전체 개수는 knownTotal·unknownTotal·othersTotal 에 있다. 모르는 성분이면 빈 결과",
+          "성분 이름으로 그 성분이 든 제품을 찾는다. 비교할 수 있는 성분(비타민C·레티놀·나이아신아마이드 등)은 종류별로 ml당 가격 순, 나머지는 others 로 준다. 목록은 앞의 12개까지만 싣고 전체 개수는 knownTotal·unknownTotal·othersTotal 에 있다. 모르는 성분이면 빈 결과. 사용자가 빼 달라고 한 성분 묶음은 avoid 로 넘기면 그 조건으로 판정한다(applied 에 적용한 조건이 나온다)",
         schema: z.object({
-          ingredient: z.string().describe("성분 이름(오타·별칭 가능)"),
+          ingredient: z.string().describe(
+            "성분 이름 하나(오타·별칭 가능). 묶음 이름도 된다: 무기자차, 유기자차, 콜라겐, 펩타이드, 어성초, 티트리, 시카, 히알루론산, 세라마이드",
+          ),
           category: z.string().optional().describe(
             "제품 종류(토너, 세럼, 크림, 로션, 선크림, 마스크, 패드, 클렌징폼 등)",
           ),
           maxPrice: z.number().optional().describe("최대 가격(원)"),
+          avoid: z.array(z.string()).optional().describe(
+            "이번 질문에서 빼고 싶은 것(기준 id 배열). frag=향료·착향제, alc=변성알코올, etoh=에탄올(알코올 없는 → alc 와 etoh 둘 다), paraben=파라벤, silicone=실리콘, sulfate=설페이트, peg=PEG, mineral=미네랄 오일(무기자차·유기자차와 상관없다. 무기자차·유기자차는 findProducts 의 ingredient 로 찾는다), dye=타르 색소, phenoxy=페녹시에탄올, come=모공 막는 성분, talc=탤크, ster=스테로이드. 민감성·지성·아이용·임산부용 같은 피부 상태·사람 조건은 넣을 수 없다",
+          ),
         }),
       },
     ),
     tool(
-      wrap("findCategory", (i: { category: string }) => findCategory(ctx, i)),
+      wrap(
+        "findCategory",
+        (i: { category?: string; avoid?: string[]; maxPrice?: number; concern?: string }) => findCategory(ctx, i),
+      ),
       {
         name: "findCategory",
         description:
-          "제품 종류 하나에서 인기 있는 제품을 사용자 기준 판정(pass·cut·out)으로 나눠 가격 순으로 준다. 목록은 판정마다 12개까지, 전체 개수는 passTotal·cutTotal·outTotal",
+          "제품 종류 하나에서 인기 있는 제품을 사용자 기준 판정(pass·cut·out)으로 나눠 가격이 낮은 순으로 준다. 목록은 판정마다 12개까지, 전체 개수는 passTotal·cutTotal·outTotal. 「향료 없는」, 「알코올 없는」처럼 빼고 싶은 성분 묶음은 avoid 로 넘긴다: 그 조건이 걸린 제품은 cut·out 으로 가고 pass 가 조건에 맞는 제품이다(applied 에 적용한 조건이 나온다)",
         schema: z.object({
-          category: z.string().describe("제품 종류(토너, 세럼, 크림, 로션, 선크림, 선스틱, 마스크, 패드, 팩, 클렌징폼, 클렌징오일·밤, 클렌징워터, 미스트, 바디로션, 샴푸 등)"),
+          category: z.string().optional().describe(
+            "제품 종류(토너, 세럼, 크림, 로션, 선크림, 선스틱, 마스크, 패드, 팩, 클렌징폼, 클렌징오일·밤, 클렌징워터, 미스트, 바디로션, 샴푸 등). 고민만 말하고 종류를 말하지 않았으면 비운다",
+          ),
+          concern: z.string().optional().describe(
+            "사용자가 말한 피부 고민 글 그대로(건조, 붉은기, 좁쌀·여드름, 모공, 주름, 잡티·자국, 유분, 민감). 넣으면 그 고민에 근거가 있는 성분이 든 제품만 5개까지 준다",
+          ),
+          avoid: z.array(z.string()).optional().describe(
+            "이번 질문에서 빼고 싶은 것(기준 id 배열). frag=향료·착향제, alc=변성알코올, etoh=에탄올(알코올 없는 → alc 와 etoh 둘 다), paraben=파라벤, silicone=실리콘, sulfate=설페이트, peg=PEG, mineral=미네랄 오일(무기자차·유기자차와 상관없다. 무기자차·유기자차는 findProducts 의 ingredient 로 찾는다), dye=타르 색소, phenoxy=페녹시에탄올, come=모공 막는 성분, talc=탤크, ster=스테로이드. 민감성·지성·아이용·임산부용 같은 피부 상태·사람 조건은 넣을 수 없다",
+          ),
+          maxPrice: z.number().optional().describe("최대 가격(원)"),
         }),
       },
     ),
     tool(wrap("getProduct", (i: { query: string }) => getProduct(ctx, i)), {
       name: "getProduct",
       description:
-        "올리브영 링크나 제품 이름으로 제품 하나를 찾아 판정·함량·전성분·효능 문구 검사·관련 주제를 준다",
+        "올리브영 링크나 제품 이름으로 제품 하나를 찾아 판정·함량·효능 문구 검사·관련 주제를 준다. 사용자가 성분을 물었으면 전성분(inci)도 준다",
       schema: z.object({
         query: z.string().describe("올리브영 상품 링크 또는 제품 이름"),
       }),
@@ -502,10 +865,10 @@ export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
       {
         name: "checkRoutine",
         description:
-          "제품들(없으면 사용자 화장대)로 아침·저녁 루틴, 레티놀·AHA 요일 배치, 성분 조합 등급을 준다",
+          "제품들(없으면 사용자 화장대)로 아침·저녁 루틴(am·pm 에 든 제품이 그때 쓰는 제품이다), 레티놀·AHA 요일 배치, 성분 조합 등급을 준다. 제품 하나를 아침에 써도 되는지 볼 때도 쓴다",
         schema: z.object({
           productIds: z.array(z.string()).optional().describe(
-            "제품 id 목록. 비우면 화장대",
+            "제품 id 또는 제품 이름 목록. 비우면 화장대",
           ),
         }),
       },

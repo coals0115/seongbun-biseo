@@ -17,6 +17,11 @@ export interface Store {
   products(filter?: { cat?: string; limit?: number }): Promise<Product[]>;
   /** 전성분에 이 이름 중 하나라도 든 제품(종류로 좁힐 수 있다) */
   productsWithInci(incis: string[], cat?: string): Promise<Product[]>;
+  /**
+   * 사용자가 쓴 성분 이름 q 와 같거나 q 를 포함하는 전성분 표기 몇 개(같은 이름이 있으면 그것만).
+   * 별칭 표(normalizeIngredient)가 모르는 성분을 찾을 때 쓴다. 없으면 []
+   */
+  ingredientNames(q: string): Promise<string[]>;
   productsByIds(ids: string[]): Promise<Product[]>;
   findProduct(query: string): Promise<Product | null>;
   searchDocs(vec: number[], k: number, kinds?: string[]): Promise<DocHit[]>;
@@ -26,6 +31,15 @@ export interface Store {
   drugs(): Promise<Drug[]>;
   /** 질문 하나를 기록하고 최근 10분·24시간 질문 수(방금 것 포함)를 돌려준다 */
   askTick(): Promise<{ recent: number; day: number }>;
+}
+
+/** ingredientNames 가 돌려주는 이름 수 */
+export const NAMES_MAX = 8;
+
+/** 성분 이름 질의를 검색 키로: NFC, 공백 제거, LIKE 특수 문자·괄호·쉼표 제거. 2자 미만이면 "" */
+export function nameKey(q: string): string {
+  const k = q.normalize("NFC").replace(/\s+/g, "").replace(/[%_\\,()*'"]/g, "").replace(/(성분|추출물)$/, "");
+  return k.length >= 2 && k.length <= 40 ? k : "";
 }
 
 export const byId = (
@@ -88,6 +102,17 @@ export function memoryStore(
     productsWithInci: (incis, cat) => {
       const want = new Set(incis);
       return Promise.resolve(all.filter((p) => (!cat || p.cat === cat) && p.inci.some((i) => want.has(i))));
+    },
+    ingredientNames: (q) => {
+      const k = nameKey(q);
+      if (!k) return Promise.resolve([]);
+      const count = new Map<string, number>();
+      for (const p of all) for (const i of new Set(p.inci)) count.set(i, (count.get(i) ?? 0) + 1);
+      if (count.has(k)) return Promise.resolve([k]);
+      const low = k.toLowerCase();
+      const hits = [...count.entries()].filter(([name]) => name.toLowerCase().includes(low))
+        .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "ko"));
+      return Promise.resolve(hits.slice(0, NAMES_MAX).map(([name]) => name));
     },
     productsByIds: (ids) =>
       Promise.resolve(

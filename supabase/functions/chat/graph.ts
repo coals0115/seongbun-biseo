@@ -1,21 +1,24 @@
-// 성분 비서 그래프: 분류 → 되묻기 / 처치 / 피부과 안내 / 에이전트 ⇄ 도구 → 근거 검사
+// 성분 비서 그래프: 분류 → 되묻기 / 처치 / 피부과 안내 / 안내(other) / 붙여 넣은 전성분 판정 / 에이전트 ⇄ 도구 → 근거 검사
 //   → (받쳐지지 않는 문장 있음) 다시 쓰기 1번 → 근거 검사 → (그래도 있음) 문장 지우기(LLM 없음)
 //   빈 답(두 번 불러도 빔)·빈 다시 쓰기는 fallback 노드가 고정 안내(SCRUB_FALLBACK)로 끝낸다
 //
-// 화면 약속(UI contract). AI SDK UI 메시지 스트림(SSE). 답 글은 토큰 단위로 바로 흐르고(수업 요구) 근거 검사
-// 결과는 뒤따라온다. @ai-sdk/langchain 은 writer 객체 전체({ type, id?, data })를 data 파트의 data 에 넣으므로
-// data-* 파트의 값은 늘 `part.data.data` 에 있다.
+// 화면 약속(UI contract). AI SDK UI 메시지 스트림(SSE). 모델이 쓴 답 글(kind "draft")은 근거 검사를 통과한 뒤에
+// 한 번에 흐른다: 함수(handler.ts markTexts)가 초안 글을 쥐고 있다가 그 id 의 data-ground(pass=true)가 오면 글 파트와
+// data-ground 를 이어서 내보내고, pass=false 면 글을 버리고 data-ground 만 내보낸다. 그래서 버려질 초안(받쳐지지 않은
+// 주장·머리말·빈 글)은 화면에 가지 않는다(2026-12-07: 검사 전 초안이 「근거 확인 중」으로 보여 내부 지시문이 새었다).
+// 고정 글(kind "fixed")은 바로 흐른다. @ai-sdk/langchain 은 writer 객체 전체({ type, id?, data })를 data 파트의
+// data 에 넣으므로 data-* 파트의 값은 늘 `part.data.data` 에 있다.
 //
 // 1. 글 파트(text). ai SDK 의 TextUIPart 에는 id 가 없어서, 함수(handler.ts markTexts)가 text-start 에
 //    `providerMetadata: { seongbun: { id, kind } }` 를 달고 ai SDK 가 이것을 TextUIPart.providerMetadata 로 남긴다.
 //    - id: 글 파트 id(= AI 메시지 id). data-ground 의 draftId 와 맞춘다.
-//    - kind "fixed": 고정 글(피부과 안내·되묻기 안내·빈 답 안내·오류 안내·키 없음 문장). 근거 검사 없이 바로 보여 준다.
+//    - kind "fixed": 고정 글(피부과 안내·되묻기 안내·서비스 안내(other)·빈 답 안내·오류 안내·키 없음 문장). 근거 검사 없이 바로 보여 준다.
 //      키 없음 문장 말고는 id 가 `fixed-…` 다. 빈 답 안내처럼 data-ground(fixed=true)가 글 파트(text-start)보다
 //      먼저 올 수 있으니, 화면은 아직 없는 draftId 의 data-ground 도 보관해 두고 글 파트가 오면 맞춘다.
 //    - 정해진 노드(agent·rewrite 의 답, derm·ask·fallback·scrub·오류 안내) 밖의 글(분류 모델 출력 등)은 함수가
 //      스트림에서 뺀다. 화면에 오는 text 파트에는 늘 providerMetadata.seongbun 이 있다.
-//    - kind "draft": 모델이 쓴 답 글. 같은 id 를 draftId 로 가진 data-ground 가 올 때까지 「근거 확인 중」으로 보인다.
-//      data-ground 가 끝까지 안 오면(스트림이 끊김) 확정하지 않는다.
+//    - kind "draft": 모델이 쓴 답 글. 같은 id 를 draftId 로 가진 data-ground(pass=true)와 함께 온다. 화면은 여전히
+//      data-ground 없는 초안을 「근거 확인 중」으로 다루고, 끝까지 안 오면 확정하지 않는다(옛 스트림·끊긴 스트림 대비).
 // 2. data-ground: 파트 id `ground-<draftId>`, part.data.data =
 //    { draftId, pass, unsupported: string[], replaces?, scrubbed?: string[], text?, fallback?, preamble?, empty?, fixed?, error? }
 //    - pass=true: draftId 글 파트를 확정한다. text 가 있으면(scrubbed 와 함께) 글 파트 대신 text 를 보여 준다.
@@ -23,7 +26,7 @@
 //      - fallback=true: 못 지웠거나(검사기 항목 하나라도 맞는 문장이 없음) 다 지워져 text 가 고정 안내다.
 //      - fixed=true: fallback 노드의 고정 안내 글(kind "fixed", id `fixed-…`). 근거 검사를 안 거친다.
 //    - replaces=<초안 id>: 이 답이 그 초안을 바꾼다. 화면은 replaces 의 글 파트를 숨기고 이 draftId 글을 보여 준다.
-//    - pass=false: draftId 글 파트를 숨긴다. 까닭 표시:
+//    - pass=false: draftId 글 파트를 숨긴다(지금은 그 글 파트가 화면에 오지 않는다). 까닭 표시:
 //      - (표시 없음) 근거 검사 실패. 뒤이어 다시 쓴 답이 새 id 로 흐르고 그 data-ground 가 replaces 를 가진다.
 //      - preamble=true: 도구 호출과 같이 낸 머리말 글. 뒤따르는 답이 새 id 로 따로 흐른다(replaces 없음).
 //      - empty=true: 공백뿐인 초안. 다시 부른 답이나 고정 안내가 새 id 로 흐른다.
@@ -34,6 +37,7 @@
 //    asks: [string, string, string][], doctor?: string } (처치 판정표 그대로). 뒤이어 에이전트 답 글이 흐른다.
 // 5. data-progress: id 가 없어 transient 다(message.parts 에 안 남고 useChat 의 onData 로만 온다). part.data.data =
 //    { step: "classify", route, layer } | { step: "classify", error: true, layer: 0 } | { tool: <도구 이름> }
+//    (route 에 "other"(인사·무관한 질문 안내)가 더해졌다. 붙여 넣은 전성분은 route "product" 와 { tool: "checkIngredients" })
 //    | { step: "error", kind: "recursion" | "error" }
 // 6. 도구 파트(dynamic-tool): output 은 JSON 글이라 JSON.parse 해서 읽는다. 저장소·임베딩 오류는
 //    { error: "데이터를 불러오지 못했어요" } 로 온다(자세한 내용은 서버 로그에만).
@@ -60,16 +64,19 @@ import { ToolNode } from "@langchain/langgraph/prebuilt";
 import { z } from "zod";
 import { ASK_OPTIONS } from "../_shared/core/mod.ts";
 import type { CareState } from "../_shared/core/mod.ts";
-import { safetyRoute } from "./router.ts";
-import type { Route } from "./router.ts";
-import { careFor, makeTools } from "./tools.ts";
+import { asksAboutService, dermReasonOf, readAskAnswer, safetyRoute } from "./router.ts";
+import type { DermReason, Route } from "./router.ts";
+import { careFor, checkIngredients, inciListOf, makeTools } from "./tools.ts";
 import type { ToolCtx } from "./tools.ts";
 import {
+  ABOUT_TEXT,
   ASK_QUESTION,
   ASK_TEXT,
-  DERM_TEXT,
+  DERM_TEXTS,
   GROUND_PROMPT,
   MARK_PROMPT,
+  OTHER_TEXT,
+  PASTED_PROMPT,
   REWRITE_PROMPT,
   ROUTE_HINT,
   SYSTEM_PROMPT,
@@ -77,7 +84,149 @@ import {
 } from "./prompts.ts";
 
 export const RECURSION_LIMIT = 12;
+
+// 근거 검사기가 잡아도 받쳐진 것으로 보는 문장(주장이 아닌 안내). 검사기(LLM)가 이런 문장을 자주 잡아서 다시 쓰기가
+// 「그 조건으로는 거르지 못해요」, 「찾지 못했어요」, 출처 줄을 지웠다(2026-12-07 점검: 다시 쓴 답 13개 중 쓸 만한 것 0개)
+const NOT_A_CLAIM: RegExp[] = [
+  /거르지\s*못(해|했)/,
+  /(근거|제품|문서|결과|성분|연구)\s*(를|을|은|는|도)?\s*(못\s*찾았|찾지\s*못했)/,
+  /성분\s*비서에\s*(아직\s*)?(없는|없어요)/,
+  /화장대에\s*(담은|등록된)?\s*제품이\s*없/,
+  /붙여\s*넣|내\s*기준\s*탭|알려\s*주(면|세요|시면)|물어봐\s*주세요|물어보세요|골라\s*주세요/,
+  /안전\s*규칙만\s*(본|봤|적용)/,
+  /고민에\s*쓰는\s*성분.{0,20}(없어요|들어\s*있지\s*않)/,
+  /낫는다고는?\s*(할|말할)\s*수\s*없/,
+];
+// 숫자가 없는 진료 권유(「심하면 피부과에 가세요」). 수치가 붙으면 주장이라 검사기 판단을 따른다
+const SEE_DOCTOR = /피부과|의사|약사|진료/;
+const URL_RE = /https?:\/\/[^\s)）]+/g;
+
+interface EvRow {
+  name: string;
+  price: number;
+  perMl: number | null;
+  amount: string;
+  level: string;
+}
+
+/** 도구 결과 글에서 제품 줄(tools.ts Row 의 JSON)을 뽑는다. 키 순서는 rowOf 가 만든 그대로다 */
+function rowsIn(evidence: string): EvRow[] {
+  const re =
+    /"name":"((?:[^"\\]|\\.)*)","brand":"(?:[^"\\]|\\.)*","price":(\d+),"ml":(?:null|[\d.]+),"perMl":(null|[\d.]+),"amount":(null|"(?:[^"\\]|\\.)*"),"outOfRange":(?:true|false),"level":"(pass|cut|out)"/g;
+  return [...evidence.matchAll(re)].map((m) => ({
+    name: m[1],
+    price: Number(m[2]),
+    perMl: m[3] === "null" ? null : Number(m[3]),
+    amount: m[4] === "null" ? "" : m[4],
+    level: m[5],
+  }));
+}
+
+const LEVEL_WORD: [RegExp, string][] = [[/통과/, "pass"], [/감점/, "cut"], [/제외/, "out"]];
+const NAME_KEY = 12;
+
+/**
+ * 제품 한 줄을 옮긴 문장인가: 도구 결과의 제품 이름(앞 12자)이 들어 있고, 문장의 가격(○원)·함량(○%)·판정 말이
+ * 그 제품 줄의 값과 맞다. 검사기(LLM)가 긴 목록의 뒤쪽 제품을 「결과에 없다」고 자주 잘못 잡아서 코드로 대조한다
+ */
+function rowSupported(sentence: string, rows: EvRow[]): boolean {
+  const t = squash(sentence).replace(/,(?=\d{3})/g, "");
+  const cands = rows.filter((r) => {
+    const k = squash(r.name).replace(/,(?=\d{3})/g, "");
+    return k.length >= 4 && t.includes(k.slice(0, NAME_KEY));
+  });
+  if (!cands.length) return false;
+  const wons = [...t.matchAll(/(\d+)원/g)].map((m) => Number(m[1]));
+  const pcts = [...t.matchAll(/(\d+(?:\.\d+)?)%/g)].map((m) => m[1]);
+  const levels = LEVEL_WORD.filter(([re]) => re.test(t)).map(([, lv]) => lv);
+  return cands.some((r) =>
+    wons.every((w) => w === r.price || w === r.perMl) &&
+    pcts.every((p) => (r.amount + r.name).includes(`${p}%`)) &&
+    levels.every((lv) => lv === r.level)
+  );
+}
+
+// 개수를 말하는 문장에 조건·판정 말이 섞이면(「향료 없는 제품은 30개예요」) 걸렀다는 주장일 수 있어 검사기 판단을 따른다
+const FILTER_WORD = /없는|뺀|빼고|맞는|통과|감점|제외|순한|민감|지성|건성|아이|임산부|안전/;
+
+/** 개수만 말하는 문장인가(「120개 중 5개를 보여 드려요」): 숫자가 모두 도구 결과의 전체 개수이거나 목록에 싣는 수(12 이하)다 */
+function countSupported(sentence: string, totals: Set<number>): boolean {
+  if (sentence.length > 70 || /원|%|ml/i.test(sentence) || FILTER_WORD.test(sentence)) return false;
+  const nums = [...sentence.matchAll(/(\d+)/g)].map((m) => Number(m[1]));
+  const counted = [...sentence.matchAll(/(\d+)\s*개/g)].length;
+  return counted > 0 && counted === nums.length && nums.every((n) => n <= 12 || totals.has(n));
+}
+
+// 기준이 하나도 없는데(rulesOn 0, applied 빔) 「내 기준 통과」, 「사도 돼요」라고 하는 문장
+const PASS_CLAIM = /기준(을|에|도)?\s*(모두\s*|다\s*)?(통과|맞아|맞는|맞습|맞고|부합|충족)|사도\s*(돼요|됩니다|괜찮)|구매해도\s*(돼요|됩니다|괜찮)/;
+
+/**
+ * 도구 결과가 모두 「기준 없음」(rulesOn 0 이고 이번 질문에서 더한 조건도 없음)인데 답이 내 기준 통과·사도 된다고 말하는 문장.
+ * 검사기(LLM)가 놓쳐도 코드로 잡는다(2026-12-07 점검: 기준 없는 사용자에게 「모든 기준을 통과했어요」, 「사도 돼요」)
+ */
+export function baselessPassClaims(text: string, evidence: string): string[] {
+  if (!/"rulesOn":0\b/.test(evidence) || /"rulesOn":[1-9]/.test(evidence) || /"applied":\["/.test(evidence)) return [];
+  return text.normalize("NFC").split(/\r?\n/).flatMap(splitSentences)
+    .filter((x) => PASS_CLAIM.test(x) && !/않|아니|아직|안\s*(정|본)|못/.test(x));
+}
+
+/**
+ * 도구 결과(와 사용자 질문)에 없는 연도·퍼센트·사람 수를 말하는 문장. 검사기(LLM)가 놓쳐도 코드로 잡는다
+ * (2026-12-07 실측: 「그 논문 몇 년도 거야?」에 문서에 없는 2017년·2019년을 답했고 검사기가 통과시켰다)
+ */
+export function baselessFigures(text: string, pool: string): string[] {
+  const p = pool.normalize("NFC").replace(/(\d),(?=\d{3})/g, "$1").replace(/\s+/g, "");
+  const has = (n: string, unit: string) => new RegExp(`(?<![\\d.])${n.replace(".", "\\.")}${unit}`).test(p);
+  return text.normalize("NFC").split(/\r?\n/).flatMap(splitSentences).filter((x) => {
+    const t = x.replace(/(\d),(?=\d{3})/g, "$1").replace(/\s+/g, "");
+    const years = [...t.matchAll(/(?<!\d)((?:19|20)\d{2})년/g)].map((m) => m[1]);
+    const pcts = [...t.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)%/g)].map((m) => m[1]);
+    const people = [...t.matchAll(/(?<![\d.])(\d+)명/g)].map((m) => m[1]);
+    return years.some((y) => !p.includes(y)) || pcts.some((n) => !has(n, "%")) || people.some((n) => !has(n, "명"));
+  });
+}
+
+// 답에 나오면 안 되는 내부 낱말·지시문 조각. 프롬프트로 막아도 새어서(「출처: 도구 결과」, 「전성분은 결과에 없어요」,
+// 「그 뒤에 … 밝히고 보여 준다」) 그 문장을 코드로 잡아 지운다
+const LEAK = /도구|조회\s*결과|결과에\s*(없|있|적힌|포함|나와)|(?<![A-Za-z])(pass|cut|rulesOn|applied|inci|avoid|maxPrice|findProducts|findCategory|getProduct|searchEvidence|checkRoutine|checkIngredients|careFor|concernIngredients)(?![A-Za-z])|(한다|않는다|준다|쓴다|넣는다|말한다|부른다)\.?\s*$/;
+
+/** 내부 낱말이나 지시문 말투(「~한다.」)가 든 문장 */
+export function internalLeaks(text: string): string[] {
+  return text.normalize("NFC").split(/\r?\n/).flatMap(splitSentences).filter((x) => LEAK.test(x));
+}
+
+/** 도구가 주는 순서 이름(tools.ts order) */
+const ORDER_WORDS = ["가격이 낮은 순", "ml당 가격이 낮은 순", "인기순", "판정 순"];
+
+/**
+ * 검사기가 낸 unsupported 가운데 받쳐진 것으로 볼 문장을 뺀다(LLM 없이):
+ * - 도구 결과의 제품 줄·개수·순서 이름을 그대로 옮긴 문장(코드로 대조)
+ * - 못 거른다·못 찾았다·없다는 안내, 서비스 사용법 안내, 숫자 없는 진료 권유
+ * - 출처 줄: 「출처:」로 시작하고 그 안의 주소가 모두 도구 결과에 있는 것
+ */
+export function dropNonClaims(unsupported: string[], evidence: string): string[] {
+  const rows = rowsIn(evidence);
+  const totals = new Set([...evidence.matchAll(/"(?:\w*Total|total|count)":(\d+)/g)].map((m) => Number(m[1])));
+  const orders = ORDER_WORDS.filter((w) => evidence.includes(w));
+  const concernNames = [...evidence.matchAll(/"(?:has|match|ings)":\[([^\]]*)\]/g)]
+    .flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
+  return unsupported.filter((u) => {
+    const t = u.normalize("NFC").trim();
+    if (rowSupported(t, rows) || countSupported(t, totals) || (orders.some((w) => t.includes(w)) && !/\d/.test(t))) return false;
+    // 고민에 쓰는 성분이 들었다는 문장: 도구 결과의 고민 성분 목록(ings·has·match)에 있는 이름을 말하고 수치가 없으면 받쳐진 것이다
+    if (/고민/.test(t) && !/\d/.test(t) && !/낫|나아|좋아져|개선|치료|효과/.test(t) && concernNames.some((n) => t.includes(n))) return false;
+    if (/^출처\s*[:：]/.test(t)) {
+      const urls = (t.match(URL_RE) ?? []).map((x) => x.replace(/[.,]+$/, ""));
+      return !(urls.length > 0 && urls.every((x) => evidence.includes(x)));
+    }
+    if (NOT_A_CLAIM.some((re) => re.test(t))) return false;
+    if (SEE_DOCTOR.test(t) && !/\d/.test(t) && t.length <= 60) return false;
+    return true;
+  });
+}
 export const SCRUB_FALLBACK = "근거를 찾지 못했어요. 질문을 조금 바꿔 다시 물어봐 주세요.";
+/** 다시 쓴 답에서 질문에 대한 답 문장이 빠졌을 때 앞에 붙이는 문장 */
+export const NO_LEAD_TEXT = "물어본 내용은 근거를 못 찾았어요.";
 
 export interface GraphDeps {
   model: BaseChatModel;
@@ -92,12 +241,20 @@ export const GraphState = Annotation.Root({
   ...MessagesAnnotation.spec,
   route: Annotation<Route | undefined>(),
   state: Annotation<CareState | undefined>(),
+  /** 피부과 안내의 까닭(안내 문장을 고른다) */
+  reason: Annotation<DermReason | undefined>(),
+  /** 사용자 글에서 찾은 전성분 목록(원문 그대로). 있으면 서버가 바로 판정한다 */
+  pasted: Annotation<string | undefined>(),
   rewrites: Annotation<number>({ reducer: (_a, b) => b, default: () => 0 }),
   toolResults: Annotation<string[]>({ reducer: (a, b) => a.concat(b), default: () => [] }),
   /** 마지막 근거 검사가 찾은, 받쳐지지 않는 문장 */
   unsupported: Annotation<string[]>({ reducer: (_a, b) => b, default: () => [] }),
+  /** 첫 근거 검사가 찾은, 받쳐지지 않는 문장(다시 쓴 답에 그대로 남았는지 본다) */
+  flagged: Annotation<string[]>({ reducer: (_a, b) => b, default: () => [] }),
   /** 다시 쓰기가 바꾼 초안의 id */
   replaces: Annotation<string | undefined>(),
+  /** 다시 쓰기 때 초안의 첫 문장(질문에 대한 답)이 받쳐지지 않은 문장이었다 */
+  lostLead: Annotation<boolean | undefined>(),
   /** 답이 비었다(두 번 불러도 빈 답, 또는 빈 다시 쓰기). fallback 노드가 고정 안내로 끝낸다 */
   empty: Annotation<boolean>({ reducer: (_a, b) => b, default: () => false }),
 });
@@ -114,11 +271,17 @@ const roleOf = (m: BaseMessage): string => {
   return t === "human" ? "user" : t === "ai" ? "assistant" : t;
 };
 
-/** 상세페이지 붙여넣기로 보이는 글: 줄 20개 이상이거나 「전성분」이 들어 있다 */
+/**
+ * 붙여 넣은 글로 보이나: 줄 20개 이상, 전성분 목록(쉼표로 이은 성분 이름 6개 이상), 또는 「전성분」 낱말과 함께
+ * 줄바꿈·쉼표 목록이 있는 글. 「이 제품 전성분 알려 줘」처럼 낱말만 있는 질문은 아니다
+ */
 export const looksPasted = (text: string): boolean =>
-  text.split(/\r?\n/).length >= 20 || text.includes("전성분");
+  text.split(/\r?\n/).length >= 20 || inciListOf(text) !== null ||
+  (text.includes("전성분") && (/\n/.test(text.trim()) || (text.match(/[,，、]/g)?.length ?? 0) >= 2));
 
 const isTrouble = (r: Route | undefined) => r === "trouble" || r === "mark";
+/** 지식을 묻는 길(효과·근거·같이 쓰기·자국·처치). 이 길에서 답 문장이 빠지면 「근거를 못 찾았어요」로 채운다. 제품 찾기 길은 목록이 답이다 */
+const asksKnowledge = (r: Route | undefined) => r === "evidence" || r === "routine" || r === "mark" || r === "trouble";
 
 /** 모델에 넘길 대화. 붙여 넣은 글과 도구 결과는 data 블록으로 감싼다 */
 function forModel(messages: BaseMessage[]): BaseMessage[] {
@@ -147,6 +310,11 @@ function forModel(messages: BaseMessage[]): BaseMessage[] {
     return m;
   });
 }
+
+const lastUserText = (messages: BaseMessage[]): string => {
+  const m = [...messages].reverse().find((x) => x.getType() === "human");
+  return m ? textOf(m) : "";
+};
 
 const lastAI = (messages: BaseMessage[]): BaseMessage | undefined =>
   [...messages].reverse().find((m) => m.getType() === "ai");
@@ -227,6 +395,8 @@ export const SCRUB_DICE = 0.6;
 export function scrubText(
   text: string,
   unsupported: string[],
+  /** lostLead: 이 글은 이미 답 문장(초안의 첫 문장)이 빠진 글이다. noLead: 모른다는 문장을 앞에 붙이지 않는다 */
+  opts: { lostLead?: boolean; noLead?: boolean } = {},
 ): { text: string; dropped: string[]; fallback: boolean } {
   const us = unsupported.map(squash).filter(Boolean);
   const hits = us.map(() => 0);
@@ -257,7 +427,33 @@ export function scrubText(
   });
   const out = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
   if (!dropped.length || !out || hits.some((n) => n === 0)) return { text: SCRUB_FALLBACK, dropped, fallback: true };
+  // 첫 문장(질문에 대한 답)이 지워졌으면 남은 문장만으로는 주어 없는 조각이 답으로 나간다.
+  // 출처 줄 말고 남은 문장이 없으면 고정 안내로, 있으면 「근거를 못 찾았어요」를 앞에 붙여 답 문장을 채운다
+  const all = text.normalize("NFC").split(/\r?\n/).flatMap(splitSentences);
+  const left = out.split(/\r?\n/).flatMap(splitSentences).filter((x) => !/^출처\s*[:：]/.test(x));
+  // 남은 것이 「연도는 이래요.」 같은 머리말 한 줄뿐이면 고정 안내
+  const stub = left.length === 1 && left[0].length <= 16 && !/^\s*-/.test(left[0]) && !SAYS_UNKNOWN.test(left[0]);
+  if (stub) return { text: SCRUB_FALLBACK, dropped, fallback: true };
+  if (all.length && dropped.includes(all[0]) || opts.lostLead) {
+    if (!left.length) return { text: SCRUB_FALLBACK, dropped, fallback: true };
+    // 제품 목록이 답인 질문(noLead)은 목록이 남아 있으면 그것이 답이라 모른다는 문장을 붙이지 않는다
+    return { text: opts.noLead ? out : withLead(out), dropped, fallback: false };
+  }
   return { text: out, dropped, fallback: false };
+}
+
+const SAYS_UNKNOWN = /못\s*찾았|찾지\s*못했|거르지\s*못|없어요|몰라요|알\s*수\s*없/;
+
+/** 답 문장이 빠진 글 앞에 모른다는 문장을 붙인다. 글의 첫 문장이 이미 모른다고 말하면 그대로 둔다 */
+export function withLead(text: string): string {
+  const first = splitSentences(text.split(/\r?\n/).find((l) => l.trim()) ?? "")[0] ?? "";
+  return !first || SAYS_UNKNOWN.test(first) ? text : `${NO_LEAD_TEXT}\n\n${text}`;
+}
+
+/** 문장이 받쳐지지 않는 항목 u 와 맞나(scrubText 와 같은 기준) */
+function sameClaim(sentence: string, u: string): boolean {
+  const [a, b] = [squash(sentence), squash(u)];
+  return (b.length >= MIN_CONTAINS && a.includes(b)) || (a.length >= MIN_CONTAINS && b.includes(a)) || dice(a, b) >= SCRUB_DICE;
 }
 
 export function buildGraph(deps: GraphDeps) {
@@ -272,21 +468,45 @@ export function buildGraph(deps: GraphDeps) {
 
   async function classify(s: S, config: Cfg) {
     const msgs = s.messages.map((m) => ({ role: roleOf(m), text: textOf(m) }));
+    const lastUser = [...msgs].reverse().find((m) => m.role === "user")?.text ?? "";
+    // 되묻기에서 「깊고 단단하고 아픔」을 고른 것은 심한 증상이다
+    const reasonOf = (): DermReason => (readAskAnswer(msgs) === "derm" ? "symptom" : dermReasonOf(lastUser));
+    // 전성분 목록을 붙여 넣었으면 모델이 옮겨 적지 않고 서버가 원문에서 바로 판정한다(paste 노드)
+    const pasted = inciListOf(lastUser) ?? undefined;
     try {
       const r = await deps.route(msgs);
-      config.writer?.({ type: "progress", data: { step: "classify", route: r.route, layer: r.layer } });
-      return { route: r.route, state: r.state };
+      if (r.route === "derm") {
+        config.writer?.({ type: "progress", data: { step: "classify", route: r.route, layer: r.layer } });
+        return { route: r.route, state: undefined, reason: reasonOf(), pasted: undefined };
+      }
+      const route: Route = pasted ? "product" : r.route;
+      config.writer?.({ type: "progress", data: { step: "classify", route, layer: r.layer } });
+      return { route, state: pasted ? undefined : r.state, pasted };
     } catch {
       // 임베딩·LLM 분류가 실패해도 안전 규칙은 다시 본다. 아니면 근거 길(에이전트)로
-      const lastUser = [...msgs].reverse().find((m) => m.role === "user")?.text ?? "";
       config.writer?.({ type: "progress", data: { step: "classify", error: true, layer: 0 } });
-      if (safetyRoute(lastUser)) return { route: "derm" as Route, state: undefined };
-      return { route: "evidence" as Route, state: undefined };
+      if (safetyRoute(lastUser)) return { route: "derm" as Route, state: undefined, reason: reasonOf(), pasted: undefined };
+      return { route: (pasted ? "product" : "evidence") as Route, state: undefined, pasted };
     }
   }
 
-  function derm() {
-    return { messages: [new AIMessageChunk({ content: DERM_TEXT, id: `fixed-${crypto.randomUUID()}` })] };
+  function derm(s: S) {
+    const text = DERM_TEXTS[s.reason ?? "symptom"];
+    return { messages: [new AIMessageChunk({ content: text, id: `fixed-${crypto.randomUUID()}` })] };
+  }
+
+  /** 인사·무관한 질문·욕설·서비스 사용법: 모델을 부르지 않고 고정 안내로 답한다 */
+  function other(s: S) {
+    const lastUser = [...s.messages].reverse().find((m) => m.getType() === "human");
+    const text = lastUser && asksAboutService(textOf(lastUser)) ? ABOUT_TEXT : OTHER_TEXT;
+    return { messages: [new AIMessageChunk({ content: text, id: `fixed-${crypto.randomUUID()}` })] };
+  }
+
+  /** 붙여 넣은 전성분을 원문에서 바로 판정해 도구 결과로 넣는다. 모델은 설명만 한다(처치 길의 care 노드와 같은 방식) */
+  function paste(s: S, config: Cfg) {
+    config.writer?.({ type: "progress", data: { tool: "checkIngredients" } });
+    const data = checkIngredients({ ...deps.ctx, writer: config.writer }, { text: s.pasted! });
+    return { toolResults: [JSON.stringify({ checkIngredients: data })] };
   }
 
   function ask(s: S, config: Cfg) {
@@ -315,6 +535,9 @@ export function buildGraph(deps: GraphDeps) {
       );
     }
     if (s.route === "mark" && !s.state) prompt.push(new SystemMessage(MARK_PROMPT));
+    if (s.pasted && s.toolResults.length) {
+      prompt.push(new SystemMessage(`${PASTED_PROMPT}\n${wrapData("붙여 넣은 전성분 판정", s.toolResults[0])}`));
+    }
     // 이번 턴에 아직 도구 결과가 없으면 도구부터 부르게 한다(처치 길은 care 노드가 이미 결과를 넣었다)
     const first = s.toolResults.length === 0;
     if (first && s.route && ROUTE_HINT[s.route]) prompt.push(new SystemMessage(ROUTE_HINT[s.route]));
@@ -352,14 +575,26 @@ export function buildGraph(deps: GraphDeps) {
 
   async function ground(s: S, config: Cfg) {
     const draft = lastAI(s.messages)!;
+    const evidence = evidenceOf(s);
     const input = [
       new SystemMessage(GROUND_PROMPT),
-      new HumanMessage(`답:\n${wrapData("답", textOf(draft))}\n\n도구 결과:\n${evidenceOf(s)}`),
+      new HumanMessage(`답:\n${wrapData("답", textOf(draft))}\n\n도구 결과:\n${evidence}`),
     ];
     const r = await groundModel.invoke(input, config) as { unsupported?: string[] };
-    const unsupported = Array.isArray(r?.unsupported) ? r.unsupported.map(String) : [];
+    const found = [
+      ...dropNonClaims(Array.isArray(r?.unsupported) ? r.unsupported.map(String) : [], evidence),
+      ...baselessPassClaims(textOf(draft), evidence),
+      ...baselessFigures(textOf(draft), `${evidence}\n${lastUserText(s.messages)}`),
+      ...internalLeaks(textOf(draft)),
+    ];
+    // 첫 검사에서 잡힌 문장이 다시 쓴 답에 그대로 남아 있으면 두 번째 검사가 놓쳐도 받쳐지지 않은 것으로 둔다
+    // (2026-12-07 실측: 다시 쓰기가 글을 안 고치고 돌려줬는데 두 번째 검사가 같은 글을 통과시켰다)
+    const sentences = textOf(draft).normalize("NFC").split(/\r?\n/).flatMap(splitSentences);
+    const still = s.rewrites >= 1 ? s.flagged.filter((u) => sentences.some((x) => sameClaim(x, u))) : [];
+    const unsupported = [...new Set([...found, ...still])];
     // 다시 쓴 답도 실패하면 scrub 노드가 지운 결과를 보낸다. 여기서는 보내지 않는다
     if (unsupported.length && s.rewrites >= 1) return { unsupported };
+    const lead = unsupported.length === 0 ? finalText(s, draft) : undefined;
     config.writer?.({
       type: "ground",
       id: `ground-${draft.id}`,
@@ -368,9 +603,12 @@ export function buildGraph(deps: GraphDeps) {
         ...(s.replaces ? { replaces: s.replaces } : {}),
         pass: unsupported.length === 0,
         unsupported,
+        // 답 문장을 채운 글. scrubbed(빈 목록)와 text 가 같이 있으면 화면·다음 요청 기록이 글 파트 대신 text 를 쓴다
+        ...(lead ? { scrubbed: [], text: lead } : {}),
       },
     });
-    return { unsupported };
+    if (lead) return { unsupported, messages: [new AIMessageChunk({ content: lead, id: draft.id })] };
+    return s.rewrites === 0 ? { unsupported, flagged: unsupported } : { unsupported };
   }
 
   async function rewrite(s: S, config: Cfg) {
@@ -385,6 +623,11 @@ export function buildGraph(deps: GraphDeps) {
         ].join("\n\n"),
       ),
     ];
+    // 초안의 첫 문장(질문에 대한 답)이 받쳐지지 않은 문장이면, 초안의 나머지 문장을 적어 둔다(finalText 가 쓴다)
+    const sentences = textOf(draft).normalize("NFC").split(/\r?\n/).flatMap(splitSentences);
+    const lead = sentences[0] ?? "";
+    const leadBad = !!lead && s.unsupported.some((u) => sameClaim(lead, u));
+    const lostLead = leadBad ? true : undefined;
     // 도구 없는 모델. 답은 새 id 로 흐르고, 대화 기록에서 초안을 뺀다
     const out = await invokeWithId(model, input, config);
     if (!textOf(out).trim()) {
@@ -401,12 +644,27 @@ export function buildGraph(deps: GraphDeps) {
       messages: [new RemoveMessage({ id: draft.id! }), new AIMessage({ content: textOf(out), id: out.id })],
       rewrites: s.rewrites + 1,
       replaces: draft.id,
+      lostLead,
     };
+  }
+
+  /**
+   * 다시 쓴 답이 검사를 통과했는데 질문에 대한 답 문장(초안의 첫 문장)이 빠져 있으면 모른다는 문장을 앞에 붙인 글.
+   * 화면에는 data-ground 의 text 로 간다(2026-12-07: 「그 논문 몇 년도 거야?」에 연도가 빠지고 딴 문장만 남았다)
+   */
+  function finalText(s: S, answer: BaseMessage): string | undefined {
+    if (!s.replaces || !s.lostLead || !asksKnowledge(s.route)) return undefined;
+    const text = textOf(answer);
+    const fixed = withLead(text);
+    return fixed === text ? undefined : fixed;
   }
 
   function scrub(s: S, config: Cfg) {
     const answer = lastAI(s.messages)!;
-    const { text, dropped, fallback } = scrubText(textOf(answer), s.unsupported);
+    const { text, dropped, fallback } = scrubText(textOf(answer), s.unsupported, {
+      lostLead: s.lostLead,
+      noLead: !asksKnowledge(s.route),
+    });
     config.writer?.({
       type: "ground",
       id: `ground-${answer.id}`,
@@ -437,6 +695,8 @@ export function buildGraph(deps: GraphDeps) {
 
   const afterClassify = (s: S) => {
     if (s.route === "derm") return "derm";
+    if (s.pasted) return "paste";
+    if (s.route === "other") return "other";
     if (isTrouble(s.route) && s.state) return "care";
     // 자국(mark)은 트러블 상태(좁쌀·빨감·고름)를 묻지 않는다. 에이전트가 자국·색소 근거로 답한다
     if (s.route === "trouble") return "ask";
@@ -453,8 +713,10 @@ export function buildGraph(deps: GraphDeps) {
   return new StateGraph(GraphState)
     .addNode("classify", classify)
     .addNode("derm", derm)
+    .addNode("other", other)
     .addNode("ask", ask)
     .addNode("care", care)
+    .addNode("paste", paste)
     .addNode("agent", agent)
     .addNode("tools", tools)
     .addNode("ground", ground)
@@ -462,8 +724,10 @@ export function buildGraph(deps: GraphDeps) {
     .addNode("scrub", scrub)
     .addNode("fallback", fallback)
     .addEdge(START, "classify")
-    .addConditionalEdges("classify", afterClassify, ["derm", "ask", "care", "agent"])
+    .addConditionalEdges("classify", afterClassify, ["derm", "other", "ask", "care", "paste", "agent"])
     .addEdge("derm", END)
+    .addEdge("other", END)
+    .addEdge("paste", "agent")
     .addEdge("ask", END)
     .addEdge("care", "agent")
     .addConditionalEdges("agent", afterAgent, ["tools", "ground", "fallback"])

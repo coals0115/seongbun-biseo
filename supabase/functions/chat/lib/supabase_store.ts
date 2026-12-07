@@ -6,7 +6,7 @@ import {
   rowToProduct,
 } from "../../_shared/core/row.ts";
 import type { DocHit, Store } from "./store.ts";
-import { byId, goodsNoOf, toRuleIds } from "./store.ts";
+import { byId, goodsNoOf, nameKey, NAMES_MAX, toRuleIds } from "./store.ts";
 
 const COLS = PRODUCT_COLS;
 const PAGE = 1000;
@@ -53,6 +53,19 @@ export function supabaseStore(client: SupabaseClient): Store {
         if (rows.length < PAGE) break;
       }
       return out;
+    },
+    async ingredientNames(q) {
+      const k = nameKey(q);
+      if (!k) return [];
+      // 성분 사전(ingredients 표, 2만 5천여 개)에서 이름이 같은 것, 없으면 그 낱말을 포함하는 이름 중 짧은 것부터
+      const exact = await client.from("ingredients").select("name").eq("name", k).limit(1);
+      if (exact.error) throw new Error(`ingredients 읽기 실패: ${exact.error.message}`);
+      if (exact.data?.length) return [(exact.data[0] as { name: string }).name];
+      const { data, error } = await client.from("ingredients").select("name").ilike("name", `%${k}%`).limit(200);
+      if (error) throw new Error(`ingredients 읽기 실패: ${error.message}`);
+      return ((data ?? []) as { name: string }[]).map((r) => r.name)
+        .sort((x, y) => x.length - y.length || x.localeCompare(y, "ko"))
+        .slice(0, NAMES_MAX);
     },
     async productsByIds(ids) {
       const want = [...new Set(ids)];

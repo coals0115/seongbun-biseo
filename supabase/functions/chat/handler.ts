@@ -54,6 +54,8 @@ const ROLES = new Set(["user", "assistant"]);
 /** 요청 한도. 넘으면 413 */
 export const MAX_MESSAGES = 40;
 export const MAX_BODY_BYTES = 200 * 1024;
+/** user 글 하나의 글자 수 한도. 넘는 부분은 자른다(상세페이지를 통째로 붙여도 모델 입력이 넘치지 않게) */
+export const MAX_USER_CHARS = 6000;
 
 /** 요청 본문 모양만 본다. messages 는 비어 있지 않은 배열이고 각 항목은 role(user·assistant)·parts 배열을 가진다 */
 function parseBody(raw: unknown): Body | null {
@@ -123,7 +125,15 @@ export function sanitizeHistory(messages: UIMessage[]): UIMessage[] {
   for (const m of messages) {
     const parts = (m.parts ?? []) as AnyPart[];
     if (m.role === "user") {
-      const texts = parts.filter((p) => p?.type === "text" && typeof p.text === "string").map((p) => p.text as string);
+      // 글 하나(여러 text 파트면 합쳐서)를 MAX_USER_CHARS 자로 자른다
+      let room = MAX_USER_CHARS;
+      const texts: string[] = [];
+      for (const p of parts) {
+        if (p?.type !== "text" || typeof p.text !== "string" || room <= 0) continue;
+        const t = [...p.text].slice(0, room).join("");
+        room -= [...t].length;
+        if (t) texts.push(t);
+      }
       if (texts.length) out.push({ id: m.id, role: "user", parts: texts.map((text) => ({ type: "text", text })) });
       continue;
     }
@@ -144,7 +154,7 @@ export function screenContext(context: Body["context"]): SystemMessage | null {
   const { productId, topic } = context;
   if (typeof productId === "string" && /^[A-Za-z0-9]{1,32}$/.test(productId)) {
     lines.push(
-      `사용자가 지금 보는 제품: 올리브영 상품 번호 ${productId}. 「이 제품」은 이 제품이다. getProduct 의 query 로 "goodsNo=${productId}" 를 넘긴다.`,
+      `사용자가 지금 보는 제품: 올리브영 상품 번호 ${productId}. 「이 제품」, 「이거」는 이 제품이다(「그거」도 앞 대화에 가리킬 것이 없으면 이 제품이다). getProduct 의 query 로 "goodsNo=${productId}" 를, checkRoutine 의 productIds 로 ["${productId}"] 를 넘긴다.`,
     );
   }
   if (typeof topic === "string" && Object.hasOwn(TOPIC, topic)) {
@@ -166,7 +176,7 @@ export function dropReasoning<T extends { type: string }>(): TransformStream<T, 
 /** 답 글을 흘리는 노드. 이 노드의 글은 data-ground 가 와야 확정된다(graph.ts 화면 약속) */
 const DRAFT_NODES = new Set(["agent", "rewrite"]);
 /** 고정 글을 흘리는 노드(피부과 안내·되묻기 안내·빈 답 안내·지운 글·오류 안내). 이 밖의 노드 글은 화면에 안 보낸다 */
-const FIXED_NODES = new Set(["derm", "ask", "fallback", "scrub", "error"]);
+const FIXED_NODES = new Set(["derm", "other", "ask", "fallback", "scrub", "error"]);
 
 export type TextKind = "draft" | "fixed";
 
@@ -180,14 +190,84 @@ export function textKind(node: string | undefined, id: string, noKey: boolean): 
   return null;
 }
 
+const hasBatchim = (ch: string): boolean => {
+  const c = ch.charCodeAt(0);
+  return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
+};
+// 문장 끝의 합쇼체 → 해요체. 모델이 프롬프트를 어기고 「~입니다」를 섞는 일이 있어(2026-12-07 점검 8건) 내보내기 전에 바꾼다
+const HAEYO: [RegExp, string | ((m: string, a: string) => string)][] = [
+  [/(.)입니다(?=[.!?\s]|$)/g, (_m, a) => a + (hasBatchim(a) ? "이에요" : "예요")],
+  [/이렇습니다(?=[.!?\s]|$)/g, "이래요"],
+  [/그렇습니다(?=[.!?\s]|$)/g, "그래요"],
+  [/다릅니다(?=[.!?\s]|$)/g, "달라요"],
+  [/모릅니다(?=[.!?\s]|$)/g, "몰라요"],
+  [/어렵습니다(?=[.!?\s]|$)/g, "어려워요"],
+  [/아닙니다(?=[.!?\s]|$)/g, "아니에요"],
+  [/있습니다(?=[.!?\s]|$)/g, "있어요"],
+  [/없습니다(?=[.!?\s]|$)/g, "없어요"],
+  [/같습니다(?=[.!?\s]|$)/g, "같아요"],
+  [/좋습니다(?=[.!?\s]|$)/g, "좋아요"],
+  [/않습니다(?=[.!?\s]|$)/g, "않아요"],
+  [/됩니다(?=[.!?\s]|$)/g, "돼요"],
+  [/합니다(?=[.!?\s]|$)/g, "해요"],
+  [/드립니다(?=[.!?\s]|$)/g, "드려요"],
+  [/바랍니다(?=[.!?\s]|$)/g, "바라요"],
+  [/했습니다(?=[.!?\s]|$)/g, "했어요"],
+  [/([았었였])습니다(?=[.!?\s]|$)/g, (_m, a) => `${a}어요`],
+];
+
+/** 답 글의 문장 끝 합쇼체를 해요체로 바꾸고(뜻은 그대로), 빈 출처 줄(「출처: 없음」)을 지운다 */
+export function toHaeyo(text: string): string {
+  // 빈 출처 줄과, 제품 상세 주소만 단 출처 줄(제품은 카드가 링크를 보여 준다)을 지운다
+  const cut = text.replace(/(^|\n)[ \t]*출처\s*[:：]\s*(없음|없어요|해당\s*없음)?[ \t.]*(?=\n|$)/g, "")
+    .replace(/(^|\n)[ \t]*출처\s*[:：][^\n]*oliveyoung\.co\.kr[^\n]*(?=\n|$)/g, "");
+  let out = cut === text ? text : cut.replace(/\n{3,}/g, "\n\n").trimEnd();
+  for (const [re, to] of HAEYO) out = out.replace(re, to as never);
+  return out;
+}
+
+/** 쥐고 있던 초안 글 청크를 내보낼 모양으로: 글 조각(text-delta)을 하나로 합쳐 해요체로 다듬는다 */
+function releaseDraft(buf: UIMessageChunk[]): UIMessageChunk[] {
+  const deltas = buf.filter((c) => c.type === "text-delta") as { type: "text-delta"; id: string; delta: string }[];
+  if (!deltas.length) return buf;
+  const text = toHaeyo(deltas.map((d) => d.delta).join(""));
+  const out: UIMessageChunk[] = [];
+  let put = false;
+  for (const c of buf) {
+    if (c.type !== "text-delta") out.push(c);
+    else if (!put) {
+      out.push({ ...deltas[0], delta: text } as UIMessageChunk);
+      put = true;
+    }
+  }
+  return out;
+}
+
+/** data-ground 파트(@ai-sdk/langchain 이 writer 객체를 data 에 넣는다)의 draftId·pass */
+function groundOf(chunk: UIMessageChunk): { draftId: string; pass: boolean } | null {
+  if (chunk.type !== "data-ground") return null;
+  const d = (chunk as { data?: { data?: { draftId?: unknown; pass?: unknown } } }).data?.data;
+  return d && typeof d.draftId === "string" ? { draftId: d.draftId, pass: d.pass === true } : null;
+}
+
 /**
  * text-start 에 providerMetadata.seongbun = { id, kind } 를 단다. ai SDK 는 이 값을 TextUIPart.providerMetadata 로
  * 남기므로(TextUIPart 에는 id 가 없다) 화면이 글 파트와 data-ground 의 draftId 를 맞출 수 있다.
  * 종류가 null 인 글(정해진 노드가 아님)은 text-start·delta·end 를 모두 버린다.
  * nodes 는 guarded 가 messages 스트림에서 모은 「메시지 id → 노드」
+ *
+ * 초안(kind "draft") 글은 바로 내보내지 않고 쥐고 있다가, 같은 id 의 data-ground 가 오면:
+ * - pass=true: 쥔 글 파트를 먼저 내보내고 data-ground 를 내보낸다(검사를 통과한 답이 한 번에 보인다)
+ * - pass=false(근거 검사 실패·머리말·빈 글·오류): 글은 버리고 data-ground 만 내보낸다
+ * 스트림이 끝날 때까지 data-ground 가 안 온 초안은 버린다. 그래서 버려질 주장이나 지시문을 옮긴 초안이 화면에 안 간다.
+ * 생각(reasoning)을 끈 뒤로 답 하나가 1-3초라 첫 글자가 그만큼 늦는 것은 받아들인다(2026-12-07 결정)
  */
 export function markTexts(nodes: ReadonlyMap<string, string>, noKey: boolean): TransformStream<UIMessageChunk, UIMessageChunk> {
   const dropped = new Set<string>();
+  /** 초안 id → 쥐고 있는 글 파트 청크. 풀어 준(released) 초안은 여기서 빠진다 */
+  const held = new Map<string, UIMessageChunk[]>();
+  /** 글 파트보다 먼저 온 data-ground 의 결과(draftId → pass) */
+  const early = new Map<string, boolean>();
   return new TransformStream<UIMessageChunk, UIMessageChunk>({
     transform(chunk, controller) {
       if (chunk.type === "text-start") {
@@ -196,15 +276,44 @@ export function markTexts(nodes: ReadonlyMap<string, string>, noKey: boolean): T
           dropped.add(chunk.id);
           return;
         }
-        controller.enqueue({
+        const marked = {
           ...chunk,
           providerMetadata: { ...chunk.providerMetadata, seongbun: { id: chunk.id, kind } },
-        });
+        } as UIMessageChunk;
+        if (kind === "draft") {
+          const pass = early.get(chunk.id);
+          if (pass === false) dropped.add(chunk.id);
+          else if (pass === true) controller.enqueue(marked);
+          else held.set(chunk.id, [marked]);
+          return;
+        }
+        controller.enqueue(marked);
         return;
       }
-      if ((chunk.type === "text-delta" || chunk.type === "text-end") && dropped.has(chunk.id)) return;
+      if (chunk.type === "text-delta" || chunk.type === "text-end") {
+        if (dropped.has(chunk.id)) return;
+        const buf = held.get(chunk.id);
+        if (buf) {
+          buf.push(chunk);
+          return;
+        }
+        controller.enqueue(chunk);
+        return;
+      }
+      const g = groundOf(chunk);
+      if (g) {
+        const buf = held.get(g.draftId);
+        if (buf) {
+          held.delete(g.draftId);
+          if (g.pass) for (const c of releaseDraft(buf)) controller.enqueue(c);
+          else dropped.add(g.draftId);
+        } else if (!dropped.has(g.draftId)) {
+          early.set(g.draftId, g.pass);
+        }
+      }
       controller.enqueue(chunk);
     },
+    // data-ground 를 끝내 못 받은 초안은 내보내지 않는다(held 를 그대로 버린다)
   });
 }
 
@@ -344,7 +453,10 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
       logError("user_rules_error", e);
       return errorResponse(503, "내 기준을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요");
     }
-    // 한 사람이 짧은 시간에 너무 많이 물으면 거절한다(모델 키 남용 막기). 기록을 못 하면 막지 않고 지나간다
+    // 한 사람이 짧은 시간에 너무 많이 물으면 거절한다(모델 키 남용 막기).
+    // 기록(ask_tick RPC)이 실패하면 막지 않고 지나간다: 횟수 표가 잠깐 안 되는 동안 모든 사용자의 질문을 막는 쪽이
+    // 한도 없이 답하는 쪽보다 손해가 크다고 봤다(모델 호출은 30초 시간 제한·요청 크기 한도가 따로 막는다).
+    // 대신 실패는 매번 한 줄 로그(ask_tick_error)로 남겨, 연속으로 실패하면 로그에서 바로 보이게 한다
     if (deps.llm) {
       try {
         const used = await store.askTick();
@@ -354,7 +466,8 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
         logError("ask_tick_error", e);
       }
     }
-    const ctx: ToolCtx = { store, embed: deps.llm?.embed ?? noKeyEmbed, rules: new Set(rules) };
+    const lastPart = history.at(-1)!.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n");
+    const ctx: ToolCtx = { store, embed: deps.llm?.embed ?? noKeyEmbed, rules: new Set(rules), question: lastPart };
     const graph = buildGraph({
       model: deps.llm?.model ?? noKeyModel,
       checker: deps.llm?.checker ?? noKeyModel,
