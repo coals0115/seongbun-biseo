@@ -5,7 +5,9 @@
 // --only 는 이름 목록(JSON 배열)에 있는 성분만 넣는다(제품 전성분에 나온 이름만 넣을 때).
 import { supabaseAdmin } from "./lib/env.ts";
 
-/** CosIng 기능 이름 → 한국어. 「화장품 성분 사전」의 배합 목적 이름을 따른다. 표에 없는 기능은 싣지 않는다 */
+/** CosIng 기능 이름 → 한국어. 「화장품 성분 사전」의 배합 목적 이름을 따른다. 표에 없는 기능은 싣지 않는다.
+ * masking(다른 성분의 냄새를 가림)·perfuming 은 「향료」라고 옮기지 않는다: 전성분에 「향료」가 없는 제품의 성분 구성에
+ * 「향료 3」이 뜨면 내 기준의 향료 판정과 어긋나 보인다 */
 export const FUNCTION_KO: Record<string, string> = {
   "abrasive": "연마제",
   "absorbent": "흡수제",
@@ -40,7 +42,7 @@ export const FUNCTION_KO: Record<string, string> = {
   "flavouring": "향미제",
   "foam-boosting": "거품촉진제",
   "foaming": "거품형성제",
-  "fragrance": "향료",
+  "fragrance": "착향제",
   "gel-forming": "겔형성제",
   "hair-conditioning": "헤어컨디셔닝제",
   "hair-dyeing": "염모제",
@@ -50,14 +52,14 @@ export const FUNCTION_KO: Record<string, string> = {
   "hydrotrope": "가용화보조제",
   "keratolytic": "각질제거제",
   "light-stabilizer": "광안정제",
-  "masking": "향료(냄새 가림)",
+  "masking": "마스킹제",
   "moisturising": "보습제",
   "nail-conditioning": "손톱컨디셔닝제",
   "opacifying": "불투명화제",
   "oral-care": "구강케어제",
   "oxidising": "산화제",
   "pearlescent": "펄제",
-  "perfuming": "향료",
+  "perfuming": "착향제",
   "plasticiser": "가소제",
   "preservative": "보존제",
   "propellant": "분사제",
@@ -147,7 +149,8 @@ export function buildRows(mfds: (string | null)[][], obf: Map<string, string[]>)
       name,
       en: ens[0] ?? null,
       purpose: ko.length ? ko.join(", ") : null,
-      definition: clean(defRaw) || null,
+      // 원문의 「다음의 구조를 갖는」은 구조식 그림을 가리키는 말인데 그림은 싣지 않으므로 뺀다
+      definition: clean(defRaw).replace(/다음의 구조를 갖는\s*/g, "").replace(/다음과 같은 구조를 갖는\s*/g, "") || null,
       cas: cas || null,
       source: ko.length ? SOURCE_BOTH : SOURCE_MFDS,
     };

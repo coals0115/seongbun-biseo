@@ -224,6 +224,31 @@ export async function findProducts(
   return { incis, groups: groups.slice(0, 6), others: others.slice(0, LIST_MAX), othersTotal: others.length };
 }
 
+/** 사용자가 말하는 종류 이름 → 제품 종류 */
+const CAT_ALIAS: Record<string, string> = {
+  "스킨": "토너",
+  "에센스": "세럼",
+  "앰플": "세럼",
+  "수분크림": "크림",
+  "썬크림": "선크림",
+  "선블록": "선크림",
+  "자외선차단제": "선크림",
+  "마스크팩": "마스크",
+  "시트팩": "마스크",
+  "토너패드": "패드",
+  "클렌저": "클렌징폼",
+  "클렌징": "클렌징폼",
+  "폼클렌징": "클렌징폼",
+  "클렌징오일": "클렌징오일·밤",
+  "클렌징밤": "클렌징오일·밤",
+  "오일": "페이스오일",
+  "바디크림": "바디로션",
+  "쿠션": "베이스메이크업",
+  "파운데이션": "베이스메이크업",
+  "립밤": "립",
+  "틴트": "립",
+};
+
 /** findCategory 가 판정하는 제품 수(인기순) */
 export const CAT_SCAN = 120;
 
@@ -231,6 +256,9 @@ export async function findCategory(
   ctx: ToolCtx,
   { category }: { category: string },
 ): Promise<{ cat: string; total: number; pass: Row[]; cut: Row[]; out: Row[]; passTotal: number; cutTotal: number; outTotal: number }> {
+  // 사람들이 쓰는 종류 이름을 제품 종류로 맞춘다
+  const cat = CAT_ALIAS[category.replace(/\s+/g, "")] ?? category.trim();
+  category = cat;
   // 그 종류에서 인기 있는 제품 CAT_SCAN 개만 판정한다
   const rows = (await ctx.store.products({ cat: category, limit: CAT_SCAN }))
     .map((p) => rowOf(p, ctx.rules))

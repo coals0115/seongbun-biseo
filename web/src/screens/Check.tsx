@@ -5,6 +5,7 @@ import { activeRules, ING, judgeInci, parseInciText } from "@core/mod.ts";
 import { goodsNoOf } from "../data/products";
 import { useAppData } from "../state";
 import { IngredientSheet } from "../components/IngredientSheet";
+import { PurposeSummary } from "../components/PurposeSummary";
 import { Sec, TopBar } from "../components/layout";
 import { GR, Grade, ingKind, LV, Stamp } from "../components/verdict";
 
@@ -171,6 +172,7 @@ export default function Check() {
                     <span><i style={{ color: "var(--t1)" }}>굵게</i> 눈여겨볼 성분</span>
                   </div>
                 </div>
+                <PurposeSummary inci={parsed.inci} onPick={setIng} />
               </>
             )
           : null}

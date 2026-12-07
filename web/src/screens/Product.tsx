@@ -20,6 +20,7 @@ import {
 import { useAppData, useProductMap } from "../state";
 import { HowLink, HowSheet } from "../components/HowSheet";
 import { IngredientSheet } from "../components/IngredientSheet";
+import { PurposeSummary } from "../components/PurposeSummary";
 import { Sec, Toast, TopBar } from "../components/layout";
 import { Art } from "../components/Art";
 import { ComboCard, SAFE } from "../components/ComboCard";
@@ -254,6 +255,8 @@ export default function Product() {
             <span><i style={{ color: "var(--t1)" }}>굵게</i> 눈여겨볼 성분</span>
           </div>
         </div>
+
+        <PurposeSummary inci={p.inci} onPick={setIng} />
 
         {ORD[p.cat] && p.cat !== "연고"
           ? (
