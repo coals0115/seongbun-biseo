@@ -1,16 +1,20 @@
-import { ACT, DAYS, ORD } from "../data/forms.ts";
+import { ACT, DAYS, ORD, SUN_CATS, WASH_OFF_CATS } from "../data/forms.ts";
 import type { Act, Product } from "./types.ts";
 
 export type Slot = "am" | "pm" | "both";
 
-/** 제품에 든 활성 성분. ACT 순서, 중복 없음 */
+/** 자외선 차단 제품인가(선크림·선스틱·선쿠션) */
+export const isSun = (p: Product): boolean => SUN_CATS.has(p.cat);
+
+/** 제품에 든 활성 성분. ACT 순서, 중복 없음. 씻어 내는 제품은 피부에 남지 않으므로 없는 것으로 본다 */
 export function actsOf(p: Product): Act[] {
+  if (WASH_OFF_CATS.has(p.cat)) return [];
   return (Object.keys(ACT) as Act[]).filter((a) => p.inci.some((i) => ACT[a].includes(i)));
 }
 
 export function slotOf(p: Product): Slot {
   const a = actsOf(p);
-  if (p.cat === "선크림") return "am";
+  if (isSun(p)) return "am";
   if (a.some((x) => x === "ret" || x === "aha" || x === "bpo")) return "pm";
   if (a.includes("vc")) return "am";
   return "both";
@@ -21,11 +25,20 @@ const CAT_WHY: Record<string, string> = {
   에센스: "토너 다음",
   세럼: "토너 다음",
   크림: "마지막 보습",
+  로션: "세럼 다음",
+  미스트: "세안 직후",
+  패드: "세안 직후",
+  마스크: "세럼 다음, 가끔",
+  팩: "세럼 다음, 가끔",
+  페이스오일: "크림 다음",
+  클렌징폼: "세안",
+  "클렌징오일·밤": "세안 첫 단계",
+  클렌징워터: "세안",
 };
 
 export function whyOf(p: Product): string {
   const a = actsOf(p);
-  if (p.cat === "선크림") return "마지막 단계, 매일";
+  if (isSun(p)) return "마지막 단계, 매일";
   if (a.includes("ret")) return "빛에 분해돼서 저녁에";
   if (a.includes("aha")) return "햇빛에 민감해져서 저녁에";
   if (a.includes("bpo")) return "그 자리에만 얇게";

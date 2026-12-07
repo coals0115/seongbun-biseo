@@ -1,7 +1,7 @@
 // 「이 결과를 어떻게 찾았나」 (프로토타입 HOW·openHow). 성분·제품·화장대·처치 화면에서 여는 고정 설명.
 // 이 화면들은 AI 를 부르지 않는다: 제품 DB 를 읽고, 판정 코어로 규칙을 검사하고, 판정표에 적어 둔 출처 이름을 보여 줄 뿐이다.
 // 물어보기 답의 실제 단계(progress·도구 파트)는 물어보기 시트가 따로 그린다(HowFound)
-import type { Judgement } from "@core/mod.ts";
+import { TOPIC, type Judgement } from "@core/mod.ts";
 import { Sheet } from "./layout";
 
 type Kind = "db" | "rule" | "src";
@@ -51,7 +51,15 @@ const KIND_LABEL: Record<Kind, string> = { db: "데이터", rule: "규칙", src:
 const KIND_CLASS: Record<Kind, string> = { db: "db", rule: "chk", src: "rag" };
 
 export function HowSheet({ topic, judgement, onClose }: { topic: string; judgement?: Judgement; onClose: () => void }) {
-  let st = HOW[topic] ?? [];
+  // 따로 적어 두지 않은 성분 주제는 전성분 표기로 제품을 찾는 같은 순서다
+  const inci = TOPIC[topic]?.inci;
+  let st: Step[] = HOW[topic] ?? (inci
+    ? [
+      ["성분 근거표 읽기", "src", "성분표에서 쓰임새별 근거 등급과 출처 논문을 가져옴"],
+      ["이 성분이 든 제품 찾기", "db", `전성분에 ${inci.slice(0, 3).join(" · ")}${inci.length > 3 ? " 등" : ""}이 든 제품`],
+      ["내 기준으로 판정", "rule", "내 기준과 안전 규칙으로 전성분을 검사해 통과·감점·제외로 나눔"],
+    ]
+    : []);
   if (topic === "prod" && judgement) {
     const f = judgement.found.find((x) => x.rule.kind === "out") ?? judgement.found.find((x) => x.rule.kind === "cut");
     st = st.map((x) =>

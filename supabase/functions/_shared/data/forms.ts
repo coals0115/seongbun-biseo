@@ -33,5 +33,30 @@ export const ACT: Record<Act, string[]> = {
   ret: [...new Set([...data.ACT.ret, ...Object.keys(SPELLING.ret)])],
 };
 export const ACTN: Record<Act, string> = data.ACTN;
-export const ORD: Record<string, number> = data.ORD;
+/**
+ * 바르는 순서. 프로토타입 표(토너·에센스·세럼·연고·크림·선크림)에, 수집 범위가 넓어지며 생긴 종류를 끼워 넣었다.
+ * 여기 없는 종류(바디·헤어·메이크업)는 얼굴 루틴 순서가 없어 맨 뒤에 온다
+ */
+export const ORD: Record<string, number> = {
+  "클렌징오일·밤": 0.1,
+  "클렌징워터": 0.15,
+  "클렌징폼": 0.2,
+  "필링": 0.3,
+  "패드": 0.8,
+  ...data.ORD,
+  "미스트": 1.2,
+  "마스크": 3.5,
+  "팩": 3.6,
+  "패치": 4.2,
+  "로션": 4.5,
+  "페이스오일": 5.5,
+  "선스틱": 6.1,
+  "선쿠션": 6.2,
+};
+/** 자외선 차단 제품 종류 */
+export const SUN_CATS: ReadonlySet<string> = new Set(["선크림", "선스틱", "선쿠션", "선스프레이·패치"]);
+/** 씻어 내는 제품 종류. 활성 성분이 들어 있어도 피부에 남지 않으므로 루틴 시간대·성분 조합 판단에서 뺀다 */
+export const WASH_OFF_CATS: ReadonlySet<string> = new Set([
+  "클렌징폼", "클렌징오일·밤", "클렌징워터", "클렌징티슈", "클렌저", "리무버", "필링", "바디워시", "샴푸", "트리트먼트",
+]);
 export const DAYS: string[] = data.DAYS;

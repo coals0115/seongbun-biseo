@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ConcernId, RuleId } from "@core/mod.ts";
+import { isCustomRuleId, PRESET_RULES, SAFETY, type ConcernId, type RuleId } from "@core/mod.ts";
 import { supabase } from "../lib/supabase";
 import { ensureSession } from "../lib/session";
 
-export const RULE_IDS: readonly RuleId[] = ["frag", "come", "alc", "talc", "ster"];
+export const RULE_IDS: readonly RuleId[] = [...PRESET_RULES, ...SAFETY].map((r) => r.id);
 const CONCERN_IDS: readonly string[] = [
   "acne", "dry", "sens", "tone", "oil", "red", "pore", "wrinkle",
 ];
@@ -19,9 +19,15 @@ export const defaultDeps: ProfileDeps = {
   getUserId: async () => (await ensureSession()).userId,
 };
 
-/** 아는 규칙만, 정해진 순서로, 중복 없이 */
-const cleanRules = (xs: readonly string[] | null | undefined): RuleId[] =>
-  RULE_IDS.filter((r) => (xs ?? []).includes(r));
+/** 내가 고른 성분은 100개까지만 둔다 */
+const CUSTOM_MAX = 100;
+
+/** 아는 규칙만, 정해진 순서로(스위치 기준 → 내가 고른 성분은 넣은 순서), 중복 없이 */
+const cleanRules = (xs: readonly string[] | null | undefined): RuleId[] => {
+  const all = xs ?? [];
+  const custom = [...new Set(all.filter(isCustomRuleId))].slice(0, CUSTOM_MAX);
+  return [...RULE_IDS.filter((r) => all.includes(r)), ...custom];
+};
 const cleanConcerns = (xs: readonly string[] | null | undefined): ConcernId[] =>
   [...new Set(xs ?? [])].filter((c) => CONCERN_IDS.includes(c)) as ConcernId[];
 /** 되묻기 답: 아는 고민 → 고른 갈래 글. 그 밖의 값은 버린다 */

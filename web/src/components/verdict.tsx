@@ -1,5 +1,5 @@
 // 판정 칩·근거 등급 칸 (프로토타입 stamp·grade·LV·GR)
-import { GOOD, RULES, SAFETY, type RuleId } from "@core/mod.ts";
+import { activeRules, GOOD, ruleMatches, type RuleId } from "@core/mod.ts";
 
 export type Level = "pass" | "cut" | "out";
 
@@ -39,8 +39,11 @@ export function Grade({ n, text }: { n: number; text: string }) {
 
 /** 전성분 글자 색: 켜 둔 기준(안전 규칙은 늘)에 걸리면 out/cut, 눈여겨볼 성분이면 good */
 export function ingKind(i: string, on: ReadonlySet<RuleId>): "out" | "cut" | "good" | "" {
-  for (const r of [...SAFETY, ...RULES]) {
-    if ((r.locked || on.has(r.id)) && r.hits.includes(i)) return r.kind;
+  let cut = false;
+  for (const r of activeRules(on)) {
+    if (!ruleMatches(r, i)) continue;
+    if (r.kind === "out") return "out";
+    cut = true;
   }
-  return GOOD.includes(i) ? "good" : "";
+  return cut ? "cut" : GOOD.includes(i) ? "good" : "";
 }

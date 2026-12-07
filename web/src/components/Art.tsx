@@ -1,4 +1,5 @@
-// 제품 사진 자리. 아직 image_url 이 없어서 프로토타입의 병 그림을 종류별로 그린다
+// 제품 사진 자리. 사진(image_url)이 없는 제품은 병 그림을 종류별로 그린다
+import { useState } from "react";
 import type { Product } from "@core/mod.ts";
 
 type Shape = "dropper" | "jar" | "tall" | "tube" | "pump" | "patch";
@@ -92,6 +93,15 @@ function Bottle({ shape, c }: { shape: Shape; c: string }) {
 
 export function Art({ p }: { p: Product }) {
   const c = colorOf(p.id);
+  const [broken, setBroken] = useState(false);
+  // 사진이 있으면 사진을, 없거나 못 받으면 종류별 그림을 보여 준다
+  if (p.img && !broken) {
+    return (
+      <span className="art">
+        <img src={p.img} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+      </span>
+    );
+  }
   return (
     <span className="art" style={{ background: `${c}33` }}>
       <Bottle shape={SHAPE[p.cat] ?? "tall"} c={c} />

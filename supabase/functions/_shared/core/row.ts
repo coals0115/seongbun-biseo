@@ -2,7 +2,7 @@ import type { Product } from "./types.ts";
 
 /** products 표의 읽기용 칸. 서버(Deno)와 웹이 같이 쓴다 */
 export const PRODUCT_COLS =
-  "id,name,display_name,brand,price,ml,cat,kind,fn_any,fn,pa,pct,inci,tags,url";
+  "id,name,display_name,brand,price,ml,cat,kind,fn_any,fn,pa,pct,inci,tags,url,image_url,rank";
 
 export interface ProductRow {
   id: string;
@@ -20,6 +20,8 @@ export interface ProductRow {
   inci: string[] | null;
   tags: string[] | null;
   url: string;
+  image_url?: string | null;
+  rank?: number | null;
 }
 
 const num = (x: number | string | null): number | null => (x == null ? null : Number(x));
@@ -42,5 +44,8 @@ export function rowToProduct(r: ProductRow): Product {
     inci: r.inci ?? [],
     tags: r.tags ?? [],
     url: r.url,
+    // 사진·인기순은 값이 있는 행에만 붙인다(없는 제품은 칸 자체가 없다)
+    ...(r.image_url ? { img: r.image_url } : {}),
+    ...(r.rank != null ? { rank: Number(r.rank) } : {}),
   };
 }

@@ -1,6 +1,7 @@
 // 홈 (프로토타입 vHome)
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { CONCERN, RULES, TOPIC, type Product } from "@core/mod.ts";
+import { CONCERN, isCustomRuleId, PRESET_RULES, TOPIC, type Product } from "@core/mod.ts";
 import { openAsk } from "../ask/open";
 import { useAppData, useProductMap } from "../state";
 import { SearchBox, Sec, TopBar } from "../components/layout";
@@ -9,11 +10,17 @@ import { Grade } from "../components/verdict";
 
 export default function Home() {
   const navigate = useNavigate();
-  const { rules, concerns, recent } = useAppData();
+  const { rules, concerns, recent, products } = useAppData();
+  const cats = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of products) m.set(p.cat, (m.get(p.cat) ?? 0) + 1);
+    return [...m].sort((a, b) => b[1] - a[1]);
+  }, [products]);
   const byId = useProductMap();
   const recentPs = recent.map((id) => byId.get(id)).filter((p): p is Product => !!p).slice(0, 3);
   const head = concerns.map((c) => CONCERN[c].t).join(" · ");
-  const on = RULES.filter((r) => rules.has(r.id));
+  const on = PRESET_RULES.filter((r) => rules.has(r.id));
+  const mine = [...rules].filter(isCustomRuleId).length;
   return (
     <>
       <TopBar home />
@@ -27,12 +34,31 @@ export default function Home() {
           {/* 자국 처치 화면이 아직 없어 물어보기로 보낸다(프로토타입 물어보기 예시 문구) */}
           <button type="button" onClick={() => openAsk("여드름 자국 지울 수 있어?")}>자국·톤 고민</button>
         </div>
+        <button type="button" className="addbtn" onClick={() => navigate("/check")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          전성분 붙여 넣어 바로 확인하기
+        </button>
+        {cats.length
+          ? (
+            <div>
+              <Sec label={`제품 ${products.length.toLocaleString("ko-KR")}`} />
+              <div className="seg">
+                {cats.map(([c, n]) => (
+                  <button key={c} type="button" onClick={() => navigate(`/search?cat=${encodeURIComponent(c)}`)}>
+                    {c} <span style={{ color: "var(--t4)" }}>{n}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+          : null}
         <div>
           <Sec label="내 기준" btn={["바꾸기", () => navigate("/criteria")]} />
           <div className="crit">
             {head ? <b>{head}</b> : null}
             {on.map((r) => <i key={r.id}>{r.label}</i>)}
-            {!head && !on.length ? <span>기준을 정하면 내 피부에 맞춰 판정해요. 지금은 안전 규칙만 적용해요.</span> : null}
+            {mine ? <i>내가 고른 성분 {mine}개</i> : null}
+            {!head && !on.length && !mine ? <span>기준을 정하면 내 피부에 맞춰 판정해요. 지금은 안전 규칙만 적용해요.</span> : null}
           </div>
         </div>
         <div>

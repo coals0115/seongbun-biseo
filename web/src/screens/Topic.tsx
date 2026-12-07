@@ -1,22 +1,18 @@
 // 성분 화면 (프로토타입 vTopic)
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { TOPIC } from "@core/mod.ts";
+import { spellingVariants, TOPIC } from "@core/mod.ts";
 import { useAppData } from "../state";
 import { HowLink, HowSheet } from "../components/HowSheet";
 import { Sec, TopBar } from "../components/layout";
-import { ProductList } from "../components/ProductRow";
+import { ProductResults } from "../components/ProductResults";
 import { ValueCompare } from "../components/ValueCompare";
 import { GR, Grade } from "../components/verdict";
-import { sortedByVerdict } from "./sorted";
-
-// 가성비 비교가 없는 성분(PDRN)의 제품 찾기: 이 전성분 이름이 든 제품
-const TOPIC_INCI: Record<string, string> = { pdrn: "소듐디엔에이" };
 
 export default function Topic() {
   const { id = "" } = useParams();
   const [qs] = useSearchParams();
-  const { products, rules, loading, error } = useAppData();
+  const { products, loading, error } = useAppData();
   const [how, setHow] = useState(false);
   const t = TOPIC[id];
   if (!t) {
@@ -29,9 +25,9 @@ export default function Topic() {
       </>
     );
   }
-  const rs = !t.act && TOPIC_INCI[id]
-    ? sortedByVerdict(products.filter((p) => p.inci.includes(TOPIC_INCI[id])), rules)
-    : [];
+  // 가성비 비교가 없는 주제: 이 전성분 표기(표기 변형 포함)가 든 제품
+  const want = new Set((t.inci ?? []).flatMap(spellingVariants));
+  const hits = !t.act && want.size ? products.filter((p) => p.inci.some((i) => want.has(i))).map((p) => ({ p, byName: true })) : [];
   return (
     <>
       <TopBar title="성분" />
@@ -55,6 +51,14 @@ export default function Topic() {
             ))}
           </div>
         </div>
+        {t.range || t.caution
+          ? (
+            <div className="callout">
+              {t.range ? <span><b>연구로 확인된 농도</b> {t.range.min === t.range.max ? t.range.min : `${t.range.min}-${t.range.max}`}{t.range.unit} · {t.range.note}</span> : null}
+              {t.caution ? <span><b>쓸 때</b> {t.caution}</span> : null}
+            </div>
+          )
+          : null}
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <p className="verdict-line">{t.sum}</p>
           <HowLink onClick={() => setHow(true)} />
@@ -70,11 +74,7 @@ export default function Topic() {
             />
           )
           : (
-            <div>
-              <Sec label={`이 성분이 든 제품 ${rs.length}`} />
-              <p className="count">{rs.filter((r) => r.j.level === "pass").length}개가 내 기준을 통과했어요.</p>
-              <ProductList products={rs.map((r) => r.p)} />
-            </div>
+            <ProductResults hits={hits} label="이 성분이 든 제품" empty={<p className="note">이 성분이 든 제품이 아직 없어요.</p>} />
           )}
       </main>
       {how ? <HowSheet topic={id} onClose={() => setHow(false)} /> : null}

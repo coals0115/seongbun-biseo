@@ -71,6 +71,7 @@ import {
   GROUND_PROMPT,
   MARK_PROMPT,
   REWRITE_PROMPT,
+  ROUTE_HINT,
   SYSTEM_PROMPT,
   wrapData,
 } from "./prompts.ts";
@@ -263,6 +264,8 @@ export function buildGraph(deps: GraphDeps) {
   const { model, checker } = deps;
   // 도구 정의(이름·설명·스키마)는 요청마다 같다. 실행은 tools 노드에서 writer 를 묶어 새로 만든다
   const bound = model.bindTools!(makeTools(deps.ctx));
+  // 이번 턴의 첫 호출용: 도구를 반드시 부른다
+  const boundMust = model.bindTools!(makeTools(deps.ctx), { tool_choice: "required" });
   const groundModel = checker
     .withStructuredOutput(z.object({ unsupported: z.array(z.string()) }))
     .withConfig({ tags: ["nostream"] });
@@ -312,13 +315,17 @@ export function buildGraph(deps: GraphDeps) {
       );
     }
     if (s.route === "mark" && !s.state) prompt.push(new SystemMessage(MARK_PROMPT));
+    // 이번 턴에 아직 도구 결과가 없으면 도구부터 부르게 한다(처치 길은 care 노드가 이미 결과를 넣었다)
+    const first = s.toolResults.length === 0;
+    if (first && s.route && ROUTE_HINT[s.route]) prompt.push(new SystemMessage(ROUTE_HINT[s.route]));
     prompt.push(...forModel(s.messages));
     const isEmpty = (m: AIMessage) => !textOf(m).trim() && !m.tool_calls?.length;
-    let out = await invokeWithId(bound, prompt, config);
+    const runner = first ? boundMust : bound;
+    let out = await invokeWithId(runner, prompt, config);
     // 빈 답이고 도구 호출도 없으면 한 번 더 부른다. 공백뿐인 초안도 글 파트로 흘렀을 수 있으니 숨긴다
     if (isEmpty(out)) {
       hideBlank(out, config);
-      out = await invokeWithId(bound, prompt, config);
+      out = await invokeWithId(runner, prompt, config);
       // 그래도 비면 고정 안내(fallback 노드). 빈 답은 대화 기록에 넣지 않는다
       if (isEmpty(out)) {
         hideBlank(out, config);

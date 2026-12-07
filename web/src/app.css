@@ -367,3 +367,17 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .privacy h2{font-size:17px;margin:22px 0 6px}
 .privacy ul{margin:0;padding-left:20px}.privacy li{margin:4px 0}
 .privacy .muted{color:var(--t3);font-size:13px;margin-top:24px}
+
+/* 2026-12: 검색 결과 거르기·정렬, 전성분 붙여 넣기, 내가 고른 성분 */
+.seg.scroll{flex-wrap:nowrap;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none}
+.seg.scroll::-webkit-scrollbar{display:none}
+.seg.scroll button{flex:none;white-space:nowrap}
+.filterbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.filterbar select{border:0;background:var(--fill);color:var(--t2);border-radius:999px;padding:0 12px;min-height:38px;font-size:14px;font-weight:500;font-family:inherit}
+.paste{width:100%;border:0;background:var(--fill);color:var(--t1);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.5;font-family:inherit;resize:vertical;min-height:120px}
+.paste::placeholder{color:var(--t3)}
+.linkbtn{border:0;background:none;padding:0;color:var(--t1);font-weight:600;text-decoration:underline;font-size:inherit}
+.btn-line:disabled{opacity:.4}
+.sw.mine{cursor:default}
+.mine-btns{display:flex;gap:6px;flex:none}
+.mine-btns button{border:0;background:var(--fill);color:var(--t2);border-radius:999px;padding:0 12px;min-height:36px;font-size:13px;font-weight:500}

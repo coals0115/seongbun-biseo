@@ -1,3 +1,4 @@
+import { isRuleId } from "../../_shared/core/mod.ts";
 import type { Drug, Product, RuleId } from "../../_shared/core/mod.ts";
 
 export interface DocHit {
@@ -12,7 +13,10 @@ export interface DocHit {
 
 /** 도구가 쓰는 저장소. 테스트는 memoryStore, 함수는 supabaseStore(사용자 JWT 클라이언트) */
 export interface Store {
-  products(filter?: { cat?: string }): Promise<Product[]>;
+  /** 제품 목록. limit 를 주면 인기순으로 그만큼만 */
+  products(filter?: { cat?: string; limit?: number }): Promise<Product[]>;
+  /** 전성분에 이 이름 중 하나라도 든 제품(종류로 좁힐 수 있다) */
+  productsWithInci(incis: string[], cat?: string): Promise<Product[]>;
   productsByIds(ids: string[]): Promise<Product[]>;
   findProduct(query: string): Promise<Product | null>;
   searchDocs(vec: number[], k: number, kinds?: string[]): Promise<DocHit[]>;
@@ -27,16 +31,9 @@ export const byId = (
   y: { id: string },
 ): number => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
 
-const RULE_IDS: ReadonlySet<string> = new Set<RuleId>([
-  "frag",
-  "come",
-  "alc",
-  "talc",
-  "ster",
-]);
-/** DB·입력에서 온 규칙 이름 중 아는 것만, 중복 없이 */
+/** DB·입력에서 온 규칙 이름 중 아는 것만(스위치 기준·안전 규칙·내가 고른 성분), 중복 없이 */
 export const toRuleIds = (xs: readonly string[] | null | undefined): RuleId[] =>
-  [...new Set((xs ?? []).filter((x) => RULE_IDS.has(x)))] as RuleId[];
+  [...new Set((xs ?? []).filter(isRuleId))].slice(0, 200) as RuleId[];
 
 /** 올리브영 링크(또는 `goodsNo=` 가 든 글)면 그 상품 번호 */
 export function goodsNoOf(query: string): string | null {
@@ -80,10 +77,16 @@ export function memoryStore(
   const all = [...new Map(products.map((p) => [p.id, p])).values()].sort(byId);
   const ix = new Map(all.map((p) => [p.id, p]));
   return {
-    products: (filter) =>
-      Promise.resolve(
-        filter?.cat ? all.filter((p) => p.cat === filter.cat) : [...all],
-      ),
+    products: (filter) => {
+      const list = filter?.cat ? all.filter((p) => p.cat === filter.cat) : [...all];
+      if (filter?.limit == null) return Promise.resolve(list);
+      const rank = (p: Product) => p.rank ?? 1e9;
+      return Promise.resolve([...list].sort((x, y) => rank(x) - rank(y) || byId(x, y)).slice(0, filter.limit));
+    },
+    productsWithInci: (incis, cat) => {
+      const want = new Set(incis);
+      return Promise.resolve(all.filter((p) => (!cat || p.cat === cat) && p.inci.some((i) => want.has(i))));
+    },
     productsByIds: (ids) =>
       Promise.resolve(
         [...new Set(ids)].map((id) => ix.get(id)).filter((p): p is Product =>

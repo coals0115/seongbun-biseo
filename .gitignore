@@ -14,3 +14,6 @@ supabase/functions/.env
 # 다이소 상세 이미지·OCR 조각(136MB). 확인한 전성분은 scripts/eval/data/kr1_daiso_inci.json
 scripts/eval/data/ocr/
 .vercel
+
+# 수집 원자료(올리브영 목록·고시표, 성분 사전 원본). 다시 받을 수 있고 크다
+data-raw/

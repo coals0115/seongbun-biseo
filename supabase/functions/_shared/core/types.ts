@@ -33,4 +33,8 @@ export interface Product {
   inci: string[];
   tags: string[];
   url: string;
+  /** 제품 사진 주소. 없으면 종류별 그림을 그린다 */
+  img?: string | null;
+  /** 올리브영 인기순 자리(작을수록 인기). 없으면 맨 뒤 */
+  rank?: number | null;
 }

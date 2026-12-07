@@ -74,6 +74,7 @@ Deno.test("모르는 성분은 빈 결과(추측 안 함)", async () => {
     incis: [],
     groups: [],
     others: [],
+    othersTotal: 0,
   });
 });
 
@@ -83,14 +84,15 @@ Deno.test("PDRN 처럼 형태 비교가 없는 성분은 others 로", async () =
   assertEquals(r.others.length > 0, true);
 });
 
-Deno.test("종류별 그룹은 cat 이름 순, maxPrice 로 거른다", async () => {
+Deno.test("종류별 그룹은 함량 아는 제품이 많은 종류부터, maxPrice 로 거른다", async () => {
   const r = await findProducts(ctx, {
     ingredient: "나이아신아마이드",
     maxPrice: 15000,
   });
-  const cats = r.groups.map((g) => g.cat);
-  assertEquals(cats, [...cats].sort());
+  const totals = r.groups.map((g) => g.knownTotal);
+  assertEquals(totals, [...totals].sort((a, b) => b - a));
   assert(r.groups.length > 0);
+  for (const g of r.groups) assert(g.known.length <= 12 && g.unknown.length <= 12);
   for (const g of r.groups) {
     for (const row of [...g.known, ...g.unknown]) assert(row.price <= 15000);
   }
@@ -117,8 +119,11 @@ Deno.test("getProduct: 없는 제품은 notFound, topic 은 주 성분 주제", 
 Deno.test("findCategory: 판정별로 가격 순", async () => {
   const r = await findCategory(ctx, { category: "세럼" });
   assertEquals(r.cat, "세럼");
-  const n = PRODUCTS.filter((p) => p.cat === "세럼").length;
-  assertEquals(r.pass.length + r.cut.length + r.out.length, n);
+  // 인기순 120개까지만 판정하고, 판정마다 12개까지만 싣는다. 전체 개수는 …Total
+  const n = Math.min(PRODUCTS.filter((p) => p.cat === "세럼").length, 120);
+  assertEquals(r.total, n);
+  assertEquals(r.passTotal + r.cutTotal + r.outTotal, n);
+  for (const list of [r.pass, r.cut, r.out]) assert(list.length <= 12);
   for (const list of [r.pass, r.cut, r.out]) {
     for (let i = 1; i < list.length; i++) {
       const [x, y] = [list[i - 1], list[i]];
@@ -249,7 +254,7 @@ Deno.test("fakeEmbedder 는 결정적이고 2048 차원", async () => {
   assertEquals(a, b);
 });
 
-Deno.test("makeTools: 이름 7개, 부르면 progress 를 보내고 JSON 글을 돌려준다", async () => {
+Deno.test("makeTools: 이름 8개, 부르면 progress 를 보내고 JSON 글을 돌려준다", async () => {
   const sent: unknown[] = [];
   const tools = makeTools({ ...ctx, writer: (c) => sent.push(c) });
   assertEquals(tools.map((t) => t.name), [
@@ -259,6 +264,7 @@ Deno.test("makeTools: 이름 7개, 부르면 progress 를 보내고 JSON 글을 
     "findCategory",
     "getProduct",
     "checkRoutine",
+    "checkIngredients",
     "careFor",
   ]);
   const fp = tools.find((t) => t.name === "findProducts")!;
@@ -304,4 +310,15 @@ Deno.test("careFor 는 처치 상태에 맞는 허가 약을 같이 준다(빨�
   assertEquals((await careFor(c, { state: "red" })).drugs.map((d) => d.name), ["파티마겔2.5%(가수과산화벤조일)"]);
   assertEquals((await careFor(c, { state: "popped" })).drugs.map((d) => d.name), ["마데카솔연고(센텔라정량추출물)"]);
   assertEquals((await careFor(c, { state: "pus" })).drugs, []);
+});
+
+Deno.test("checkIngredients: 붙여 넣은 전성분을 사용자 기준으로 판정한다", async () => {
+  const { checkIngredients } = await import("./tools.ts");
+  const r = checkIngredients(ctx, { text: "전성분: 정제수, 글리세린, 나이아신아마이드(5%), 향료, 리모넨" });
+  assertEquals(r.count, 5);
+  assertEquals(r.level, "out");
+  assertEquals(r.found.map((f) => f.rule), ["frag"]);
+  assertEquals(r.found[0].items, ["향료", "리모넨"]);
+  assertEquals(r.amounts, { "나이아신아마이드": 5 });
+  assertEquals(checkIngredients(ctx, { text: "이 제품 어때요" }).level, null);
 });

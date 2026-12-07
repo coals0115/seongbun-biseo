@@ -1,6 +1,12 @@
 import data from "./prototype.json" with { type: "json" };
 
-export type RuleId = "frag" | "come" | "alc" | "talc" | "ster";
+/** 처음부터 있던 기준(사용자 판정표와 맞춘 것)과 안전 규칙 */
+export type BaseRuleId = "frag" | "come" | "alc" | "talc" | "ster";
+/** 골라 켜는 기준. 해롭다는 판정이 아니라 「피하고 싶은 사람이 켜는」 거르기다 */
+export type ExtraRuleId = "etoh" | "paraben" | "silicone" | "sulfate" | "peg" | "mineral" | "dye" | "phenoxy";
+/** 사용자가 직접 고른 성분: `x:out:성분이름` · `x:cut:성분이름` */
+export type CustomRuleId = `x:${"out" | "cut"}:${string}`;
+export type RuleId = BaseRuleId | ExtraRuleId | CustomRuleId;
 
 export interface Rule {
   id: RuleId;
@@ -8,8 +14,14 @@ export interface Rule {
   sub: string;
   kind: "out" | "cut";
   hits: string[];
+  /** 이름 목록으로 다 적을 수 없는 묶음(PEG-숫자, 적색○호)은 정규식으로도 잡는다 */
+  pattern?: RegExp;
   locked: boolean;
 }
+
+/** 이 성분 이름이 이 기준에 걸리나 */
+export const ruleMatches = (rule: Rule, ing: string): boolean =>
+  rule.hits.includes(ing) || (rule.pattern ? rule.pattern.test(ing) : false);
 
 type RawRule = Omit<Rule, "locked"> & { on?: boolean };
 
@@ -92,6 +104,88 @@ function toRules(raw: RawRule[], locked: boolean): Rule[] {
 
 export const RULES: Rule[] = toRules(data.RULES as RawRule[], false);
 export const SAFETY: Rule[] = toRules(data.SAFETY as RawRule[], true);
+
+const extra = (id: ExtraRuleId, label: string, sub: string, hits: string[], pattern?: RegExp): Rule => ({
+  id,
+  label,
+  sub,
+  kind: "cut",
+  hits: [...new Set(hits.flatMap(spellingVariants))],
+  ...(pattern ? { pattern } : {}),
+  locked: false,
+});
+
+/**
+ * 골라 켜는 기준. 성분 묶음은 전성분 표기(화장품 성분 사전의 한글 이름) 기준이다.
+ * 어느 것도 「해롭다」는 판정이 아니다. 피하고 싶은 사람이 켜면 그 성분이 든 제품을 감점으로 보여 줄 뿐이다
+ */
+export const EXTRA_RULES: Rule[] = [
+  extra("etoh", "에탄올 감점", "알코올이 든 제품을 피하고 싶을 때", ["에탄올", "알코올", "에틸알코올", "아이소프로필알코올"]),
+  extra(
+    "paraben",
+    "파라벤 감점",
+    "파라벤 보존제를 피하고 싶을 때",
+    ["메틸파라벤", "에틸파라벤", "프로필파라벤", "부틸파라벤", "아이소부틸파라벤", "아이소프로필파라벤", "페닐파라벤", "벤질파라벤"],
+    /파라벤$/,
+  ),
+  extra(
+    "silicone",
+    "실리콘 감점",
+    "실리콘 오일의 미끈한 느낌이 싫을 때",
+    ["다이메티콘", "사이클로펜타실록세인", "사이클로헥사실록세인", "다이메티콘올", "페닐트라이메티콘", "아모다이메티콘"],
+    /(메티콘|메치콘|실록세인|실록산|실세스퀴옥세인)/,
+  ),
+  extra(
+    "sulfate",
+    "설페이트 세정 성분 감점",
+    "세정력이 센 설페이트계를 피하고 싶을 때",
+    ["소듐라우릴설페이트", "소듐라우레스설페이트", "암모늄라우릴설페이트", "암모늄라우레스설페이트", "소듐코코설페이트", "소듐미레스설페이트", "티이에이-라우릴설페이트"],
+    /(라우릴|라우레스|미레스|코코|세틸|파레스|트라이데세스)설페이트$/,
+  ),
+  extra("peg", "PEG 감점", "PEG(폴리에틸렌글라이콜) 계열을 피하고 싶을 때", ["폴리에틸렌글라이콜"], /^(피이지|PEG|peg)-?\d/),
+  extra("mineral", "미네랄 오일 감점", "석유에서 얻은 오일을 피하고 싶을 때", ["미네랄오일", "페트롤라툼", "파라핀", "마이크로크리스탈린왁스"]),
+  extra("dye", "타르 색소 감점", "색소를 피하고 싶을 때", [], /^(적색|황색|청색|녹색|등색|자색|흑색)\s?\d+호/),
+  extra("phenoxy", "페녹시에탄올 감점", "페녹시에탄올 보존제를 피하고 싶을 때", ["페녹시에탄올"]),
+];
+
+/** 스위치로 켜고 끄는 기준 전부(처음 기준 + 골라 켜는 기준) */
+export const PRESET_RULES: Rule[] = [...RULES, ...EXTRA_RULES];
+
+const CUSTOM_RE = /^x:(out|cut):(.+)$/;
+
+/** 사용자가 고른 성분 하나를 기준 id 로. 이름은 앞뒤 공백만 뗀다 */
+export const customRuleId = (name: string, kind: "out" | "cut"): CustomRuleId => `x:${kind}:${name.trim()}`;
+
+/** `x:out:성분` 꼴이면 그 성분 기준을 만든다. 표기가 다른 같은 성분(에틸/에칠)도 같이 잡는다 */
+export function customRule(id: string): Rule | null {
+  const m = id.match(CUSTOM_RE);
+  if (!m || !m[2].trim()) return null;
+  const name = m[2].trim();
+  return {
+    id: id as CustomRuleId,
+    label: m[1] === "out" ? "내가 고른 성분 제외" : "내가 고른 성분 감점",
+    sub: name,
+    kind: m[1] as "out" | "cut",
+    hits: spellingVariants(name),
+    locked: false,
+  };
+}
+
+export const isCustomRuleId = (id: string): id is CustomRuleId => CUSTOM_RE.test(id);
+
+const PRESET_IDS: ReadonlySet<string> = new Set([...PRESET_RULES, ...SAFETY].map((r) => r.id));
+/** 아는 기준 id 인가(스위치 기준·안전 규칙·내가 고른 성분) */
+export const isRuleId = (id: string): id is RuleId => PRESET_IDS.has(id) || isCustomRuleId(id);
+
+/** 지금 적용되는 기준: 안전 규칙(늘) → 켜 둔 스위치 기준 → 내가 고른 성분 */
+export function activeRules(on: ReadonlySet<RuleId>): Rule[] {
+  const out: Rule[] = [...SAFETY, ...PRESET_RULES.filter((r) => on.has(r.id))];
+  for (const id of on) {
+    const c = customRule(id);
+    if (c) out.push(c);
+  }
+  return out;
+}
 export const AVOID: { rule: RuleId; text: string }[] = (data.AVOID as [RuleId, string][])
   .map(([rule, text]) => ({ rule, text }));
 export const GOOD: string[] = data.GOOD;

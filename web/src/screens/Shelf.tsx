@@ -1,7 +1,7 @@
 // 내 화장대 (프로토타입 vShelf): 고민 → 맞는 성분, 아침·저녁 루틴, 요일표, 같이 쓸 때 지킬 것, 담아 둔 제품
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ACTN, CONCERN, combosFor, DAYS, routine, weekPlan, type Product } from "@core/mod.ts";
+import { ACTN, CONCERN, combosFor, DAYS, isSun, routine, weekPlan, type Product } from "@core/mod.ts";
 import { useAppData, useProductMap } from "../state";
 import { AddSheet } from "../components/AddSheet";
 import { Art } from "../components/Art";
@@ -101,7 +101,7 @@ export default function Shelf() {
 
   // 1. 내 고민 → 맞는 성분이 화장대에 있나
   const mc = CONCERN_IDS.filter((c) => concerns.includes(c));
-  const sun = shelf.some((p) => p.cat === "선크림");
+  const sun = shelf.some(isSun);
   // 2. 루틴
   const steps = routine(shelf, rt);
   const w = weekPlan(shelf);

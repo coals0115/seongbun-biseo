@@ -1,6 +1,20 @@
 // 내 기준 (프로토타입 vCrit). 스위치를 바꾸면 같은 화면의 판정이 그 자리에서 다시 계산된다
 import { useCallback, useState } from "react";
-import { AVOID, CONCERN, judge, RULES, SAFETY, type Product, type RuleId } from "@core/mod.ts";
+import {
+  AVOID,
+  CONCERN,
+  customRule,
+  customRuleId,
+  EXTRA_RULES,
+  isCustomRuleId,
+  judge,
+  RULES,
+  SAFETY,
+  type Product,
+  type Rule,
+  type RuleId,
+} from "@core/mod.ts";
+import { ingIndex, suggestIngredients } from "../data/ingIndex";
 import { useAppData, useProductMap } from "../state";
 import { Sec, Toast, TopBar } from "../components/layout";
 import { SaveAccount } from "../components/SaveAccount";
@@ -34,6 +48,52 @@ export default function Criteria() {
   };
 
   const acne = concerns.includes("acne");
+  const [ingQ, setIngQ] = useState("");
+
+  const sw = (x: Rule) => {
+    const on = rules.has(x.id);
+    return (
+      <button
+        key={x.id}
+        type="button"
+        className="sw"
+        role="switch"
+        aria-checked={on}
+        onClick={() =>
+          withDiff(toggled(x.id, !on), () => {
+            const jobs: Promise<void>[] = [setRule(x.id, !on)];
+            // 면포 유발 감점은 여드름 고민과 묶여 있다
+            if (x.id === "come" && acne === on) {
+              jobs.push(setConcerns(on ? concerns.filter((c) => c !== "acne") : CONCERN_IDS.filter((c) => c === "acne" || concerns.includes(c))));
+            }
+            return Promise.all(jobs);
+          })}
+      >
+        <span>
+          {AVOID_TEXT.get(x.id) ?? x.label}
+          <small>{AVOID_TEXT.has(x.id) ? `${x.label} · ${x.sub}` : x.sub}</small>
+        </span>
+        <span className="knob"></span>
+      </button>
+    );
+  };
+
+  // 내가 고른 성분
+  const mine = [...rules].filter(isCustomRuleId).map((id) => customRule(id)!).filter(Boolean);
+  const sugg = suggestIngredients(ingIndex(products), ingQ).filter((e) => !mine.some((m) => m.hits.includes(e.name)));
+  const addMine = (name: string, kind: "out" | "cut") => {
+    const id = customRuleId(name, kind);
+    setIngQ("");
+    withDiff(toggled(id, true), () => setRule(id, true));
+  };
+  const removeMine = (id: RuleId) => withDiff(toggled(id, false), () => setRule(id, false));
+  const flipMine = (r: Rule) => {
+    const next = customRuleId(r.sub, r.kind === "out" ? "cut" : "out");
+    const s = toggled(r.id, false);
+    s.add(next);
+    withDiff(s, () => setRule(r.id, false).then(() => setRule(next, true)));
+  };
+
   const recentPs = recent.slice(0, 3).map((id) => byId.get(id)).filter((p): p is Product => !!p);
 
   return (
@@ -84,33 +144,7 @@ export default function Criteria() {
         <div>
           <Sec label="피할 것" />
           <div className="sw-list">
-            {RULES.map((x) => {
-              const on = rules.has(x.id);
-              return (
-                <button
-                  key={x.id}
-                  type="button"
-                  className="sw"
-                  role="switch"
-                  aria-checked={on}
-                  onClick={() =>
-                    withDiff(toggled(x.id, !on), () => {
-                      const jobs: Promise<void>[] = [setRule(x.id, !on)];
-                      // 면포 유발 감점은 여드름 고민과 묶여 있다
-                      if (x.id === "come" && acne === on) {
-                        jobs.push(setConcerns(on ? concerns.filter((c) => c !== "acne") : CONCERN_IDS.filter((c) => c === "acne" || concerns.includes(c))));
-                      }
-                      return Promise.all(jobs);
-                    })}
-                >
-                  <span>
-                    {AVOID_TEXT.get(x.id) ?? x.label}
-                    <small>{x.label} · {x.sub}</small>
-                  </span>
-                  <span className="knob"></span>
-                </button>
-              );
-            })}
+            {RULES.map((x) => sw(x))}
             {SAFETY.map((x) => (
               <div className="sw locked" key={x.id}>
                 <span>
@@ -124,6 +158,68 @@ export default function Criteria() {
               </div>
             ))}
           </div>
+        </div>
+
+        <div>
+          <Sec label="더 골라서 피하기" />
+          <p className="note" style={{ marginBottom: 8 }}>
+            해로운 성분이라는 뜻이 아니에요. 피하고 싶은 사람만 켜면, 그 성분이 든 제품을 감점으로 보여 줘요.
+          </p>
+          <div className="sw-list">{EXTRA_RULES.map((x) => sw(x))}</div>
+        </div>
+
+        <div>
+          <Sec label={`내가 고른 성분 ${mine.length}`} />
+          <p className="note" style={{ marginBottom: 8 }}>
+            나한테 안 맞았던 성분을 직접 넣어 두면, 그 성분이 든 제품을 알려 줘요.
+          </p>
+          <form
+            className="freeform"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const t = ingQ.trim();
+              if (t) addMine(sugg[0]?.name ?? t, "out");
+            }}
+          >
+            <input
+              placeholder="성분 이름 (예: 부틸렌글라이콜)"
+              aria-label="피할 성분 이름"
+              autoComplete="off"
+              value={ingQ}
+              onChange={(e) => setIngQ(e.target.value)}
+            />
+            <button type="submit">추가</button>
+          </form>
+          {ingQ.trim()
+            ? (
+              <div className="sugg" style={{ marginTop: 8 }}>
+                {sugg.map((e) => (
+                  <button key={e.name} type="button" onClick={() => addMine(e.name, "out")}>
+                    {e.name} · <span style={{ color: "var(--t3)" }}>제품 {e.n}개</span>
+                  </button>
+                ))}
+                {!sugg.length ? <p className="note">제품 전성분에서 못 찾은 이름이에요. 그래도 「추가」를 누르면 넣어 둘게요.</p> : null}
+              </div>
+            )
+            : null}
+          {mine.length
+            ? (
+              <div className="sw-list" style={{ marginTop: 10 }}>
+                {mine.map((r) => (
+                  <div className="sw mine" key={r.id}>
+                    <span>
+                      {r.sub}
+                      <small>{r.kind === "out" ? "있으면 제외" : "있으면 감점"}</small>
+                    </span>
+                    <span className="mine-btns">
+                      <button type="button" onClick={() => flipMine(r)}>{r.kind === "out" ? "감점으로" : "제외로"}</button>
+                      <button type="button" aria-label={`${r.sub} 빼기`} onClick={() => removeMine(r.id)}>빼기</button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )
+            : null}
         </div>
 
         <div>

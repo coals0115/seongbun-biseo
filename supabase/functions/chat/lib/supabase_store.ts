@@ -6,7 +6,7 @@ import {
   rowToProduct,
 } from "../../_shared/core/row.ts";
 import type { DocHit, Store } from "./store.ts";
-import { byId, goodsNoOf, matchByName, toRuleIds } from "./store.ts";
+import { byId, goodsNoOf, toRuleIds } from "./store.ts";
 
 const COLS = PRODUCT_COLS;
 const PAGE = 1000;
@@ -16,7 +16,15 @@ const toProduct = rowToProduct;
  * 사용자 JWT 를 실은 클라이언트로 만든다. 개인 표(profiles·shelf_items)는 RLS 가 본인 행만 돌려준다
  */
 export function supabaseStore(client: SupabaseClient): Store {
-  const products = async (filter?: { cat?: string }): Promise<Product[]> => {
+  const products = async (filter?: { cat?: string; limit?: number }): Promise<Product[]> => {
+    // limit 가 있으면 인기순으로 그만큼만 읽는다(제품이 수천 개라 종류 하나를 다 읽지 않는다)
+    if (filter?.limit != null) {
+      let q = client.from("products").select(COLS).order("rank", { ascending: true, nullsFirst: false }).order("id");
+      if (filter.cat) q = q.eq("cat", filter.cat);
+      const { data, error } = await q.limit(filter.limit);
+      if (error) throw new Error(`products 읽기 실패: ${error.message}`);
+      return ((data ?? []) as unknown as ProductRow[]).map(toProduct);
+    }
     const out: Product[] = [];
     for (let from = 0;; from += PAGE) {
       let q = client.from("products").select(COLS).order("id");
@@ -32,6 +40,20 @@ export function supabaseStore(client: SupabaseClient): Store {
 
   return {
     products,
+    async productsWithInci(incis, cat) {
+      if (!incis.length) return [];
+      const out: Product[] = [];
+      for (let from = 0;; from += PAGE) {
+        let q = client.from("products").select(COLS).overlaps("inci", incis).order("id");
+        if (cat) q = q.eq("cat", cat);
+        const { data, error } = await q.range(from, from + PAGE - 1);
+        if (error) throw new Error(`products 읽기 실패: ${error.message}`);
+        const rows = (data ?? []) as unknown as ProductRow[];
+        out.push(...rows.map(toProduct));
+        if (rows.length < PAGE) break;
+      }
+      return out;
+    },
     async productsByIds(ids) {
       const want = [...new Set(ids)];
       if (!want.length) return [];
@@ -54,8 +76,11 @@ export function supabaseStore(client: SupabaseClient): Store {
         if (error) throw new Error(`products 읽기 실패: ${error.message}`);
         return data ? toProduct(data as unknown as ProductRow) : null;
       }
-      // 메모리 저장소와 같은 규칙(글자 포함)으로 고른다. 제품이 수백 개라 다 읽어도 된다
-      return matchByName(await products(), query);
+      // 낱말이 모두 브랜드·이름에 든 제품 중 인기순 첫 번째(search_products RPC)
+      const { data, error } = await client.rpc("search_products", { q: query, lim: 1 });
+      if (error) throw new Error(`search_products 실패: ${error.message}`);
+      const rows = (data ?? []) as unknown as ProductRow[];
+      return rows.length ? toProduct(rows[0]) : null;
     },
     async searchDocs(vec, k, kinds) {
       const { data, error } = await client.rpc("match_documents", {

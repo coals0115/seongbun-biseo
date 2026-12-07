@@ -2,7 +2,7 @@
 // (LLM 글 속 제품 이름은 카드로 만들지 않는다)
 import { Component, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { judge, RULES, SAFETY, type Combo } from "@core/mod.ts";
+import { customRule, judge, PRESET_RULES, SAFETY, type Combo } from "@core/mod.ts";
 import { useAppData, useProductMap } from "../state";
 import { Art } from "../components/Art";
 import { ComboCard } from "../components/ComboCard";
@@ -134,7 +134,9 @@ export interface ToolRow {
   url: string;
 }
 
-const RULE_LABEL = new Map([...SAFETY, ...RULES].map((r) => [r.id as string, r.label]));
+const RULE_LABEL = new Map([...SAFETY, ...PRESET_RULES].map((r) => [r.id as string, r.label]));
+/** 기준 id → 화면 이름. 내가 고른 성분은 그 성분 이름 */
+const ruleLabel = (id: string): string => RULE_LABEL.get(id) ?? customRule(id)?.sub ?? id;
 
 export const TOOL_BROKEN = "결과를 표시하지 못했어요. 다시 물어봐 주세요.";
 const OUT_OF_RANGE_NOTE = "* 이 함량으로 한 연구 없음";
@@ -173,7 +175,7 @@ function ToolRowCard({ r, onOpen }: { r: ToolRow; onOpen: () => void }) {
   // 화면이 가진 제품이면 지금 켠 내 기준으로 다시 판정한다(답을 받은 뒤 기준을 바꿨을 수 있다)
   const j = p ? judge(p, rules) : null;
   const level: Level = j ? j.level : r.level;
-  const found = j ? j.found.map((f) => f.rule.label) : r.found.map((f) => RULE_LABEL.get(f) ?? f);
+  const found = j ? j.found.map((f) => f.rule.label) : r.found.map(ruleLabel);
   // 근거 범위 밖 함량은 순위를 내리지 않고 * 만 붙인다
   const why = [
     ...found,

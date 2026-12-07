@@ -17,14 +17,18 @@ const BASE_URL = "https://integrate.api.nvidia.com/v1";
 function llmFromEnv(): Llm | null {
   const apiKey = Deno.env.get("NVIDIA_API_KEY");
   if (!apiKey) return null;
-  // 함수 벽시계 한도가 150초라 한 번 부를 때 60초에서 끊고 한 번만 다시 시도한다(deploy.md 14단계 8번)
+  // 함수 벽시계 한도가 150초라 한 번 부를 때 30초에서 끊고 한 번만 다시 시도한다
+  // 이 모델은 기본으로 답 앞에 「생각」 글을 길게 쓴다. 실측(2026-12-07): 답 하나에 생각 12초 + 글 1.4초,
+  // 근거 검사 20-45초. 생각을 끄면 같은 질문에 도구 호출 0.5초·답 0.5초였다. 요청마다 끄는 값은 NVIDIA NIM
+  // 문서(get-started-nemotron-3.5-super-vl)의 chat_template_kwargs.enable_thinking 이다
   const chat = (temperature: number) =>
     new ChatOpenAI({
       model: CHAT_MODEL,
       apiKey,
       temperature,
-      timeout: 60_000,
+      timeout: 30_000,
       maxRetries: 1,
+      modelKwargs: { chat_template_kwargs: { enable_thinking: false } },
       configuration: { baseURL: BASE_URL },
     });
   const model = chat(0.3);

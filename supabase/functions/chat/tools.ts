@@ -14,8 +14,11 @@ import {
   concernsFromText,
   formIndex,
   formOf,
+  activeRules,
   judge,
+  judgeInci,
   normalizeIngredient,
+  parseInciText,
   primaryAct,
   productsWith,
   rangeOf,
@@ -148,9 +151,15 @@ export async function searchEvidence(
 
 export interface FindProductsResult {
   incis: string[];
-  groups: { cat: string; form: string | null; known: Row[]; unknown: Row[] }[];
+  /** known·unknown 은 앞에서 LIST_MAX 개까지만. 전체 개수는 knownTotal·unknownTotal */
+  groups: { cat: string; form: string | null; known: Row[]; unknown: Row[]; knownTotal: number; unknownTotal: number }[];
   others: Row[];
+  othersTotal: number;
 }
+
+/** 도구 결과 한 목록에 싣는 제품 수. 제품이 수천 개라 다 실으면 모델 입력이 넘친다 */
+export const LIST_MAX = 12;
+const rankOf = (p: Product): number => p.rank ?? 1e9;
 
 export async function findProducts(
   ctx: ToolCtx,
@@ -161,10 +170,8 @@ export async function findProducts(
   },
 ): Promise<FindProductsResult> {
   const incis = normalizeIngredient(ingredient);
-  if (!incis.length) return { incis: [], groups: [], others: [] };
-  const products = await ctx.store.products(
-    category ? { cat: category } : undefined,
-  );
+  if (!incis.length) return { incis: [], groups: [], others: [], othersTotal: 0 };
+  const products = await ctx.store.productsWithInci(incis, category);
   const priceOk = (r: Row) => maxPrice == null || r.price <= maxPrice;
 
   // 형태 표에 있는 성분: (활성, 형태) 쌍마다 종류별 가성비 비교. 같은 형태 표기(레티날·레틴알)는 한 번
@@ -193,33 +200,51 @@ export async function findProducts(
       );
       const unknown = r.unknown.map(valueRowOf).filter(priceOk);
       if (known.length || unknown.length) {
-        groups.push({ cat, form: r.form, known, unknown });
+        groups.push({
+          cat,
+          form: r.form,
+          known: known.slice(0, LIST_MAX),
+          unknown: unknown.slice(0, LIST_MAX),
+          knownTotal: known.length,
+          unknownTotal: unknown.length,
+        });
       }
     }
   }
 
   // 형태 표에 없는 성분(PDRN 등): 든 제품을 판정만 붙여 id 순으로
   const rest = incis.filter((i) => !formIndex(i));
+  // 통과한 것 먼저, 그 안에서는 인기순
   const others = rest.length
-    ? productsWith(products, rest).map((p) => rowOf(p, ctx.rules)).filter(
-      priceOk,
-    )
+    ? productsWith(products, rest).sort((x, y) => rankOf(x) - rankOf(y)).map((p) => rowOf(p, ctx.rules)).filter(priceOk)
+      .sort((x, y) => LEVEL_ORD[x.level] - LEVEL_ORD[y.level])
     : [];
-  return { incis, groups, others };
+  // 함량을 아는 제품이 많은 종류부터
+  groups.sort((x, y) => y.knownTotal - x.knownTotal || y.unknownTotal - x.unknownTotal);
+  return { incis, groups: groups.slice(0, 6), others: others.slice(0, LIST_MAX), othersTotal: others.length };
 }
+
+/** findCategory 가 판정하는 제품 수(인기순) */
+export const CAT_SCAN = 120;
 
 export async function findCategory(
   ctx: ToolCtx,
   { category }: { category: string },
-): Promise<{ cat: string; pass: Row[]; cut: Row[]; out: Row[] }> {
-  const rows = (await ctx.store.products({ cat: category }))
+): Promise<{ cat: string; total: number; pass: Row[]; cut: Row[]; out: Row[]; passTotal: number; cutTotal: number; outTotal: number }> {
+  // 그 종류에서 인기 있는 제품 CAT_SCAN 개만 판정한다
+  const rows = (await ctx.store.products({ cat: category, limit: CAT_SCAN }))
     .map((p) => rowOf(p, ctx.rules))
     .sort((x, y) => x.price - y.price || byId(x, y));
+  const by = (lv: Row["level"]) => rows.filter((r) => r.level === lv);
   return {
     cat: category,
-    pass: rows.filter((r) => r.level === "pass"),
-    cut: rows.filter((r) => r.level === "cut"),
-    out: rows.filter((r) => r.level === "out"),
+    total: rows.length,
+    pass: by("pass").slice(0, LIST_MAX),
+    cut: by("cut").slice(0, LIST_MAX),
+    out: by("out").slice(0, LIST_MAX),
+    passTotal: by("pass").length,
+    cutTotal: by("cut").length,
+    outTotal: by("out").length,
   };
 }
 
@@ -247,6 +272,37 @@ export async function getProduct(
     product: { ...rowOf(p, ctx.rules), inci: [...p.inci] },
     claims: claimsOf(p),
     topic,
+  };
+}
+
+export interface CheckIngredientsResult {
+  /** 읽어 낸 성분 수. 2개 미만이면 전성분 글로 읽지 못한 것이다 */
+  count: number;
+  level: "pass" | "cut" | "out" | null;
+  /** 걸린 기준과 그 성분 */
+  found: { rule: string; label: string; kind: "out" | "cut"; items: string[] }[];
+  /** 눈여겨볼 성분 */
+  good: string[];
+  /** 전성분 안에 적힌 함량(%) */
+  amounts: Record<string, number>;
+  inci: string[];
+}
+
+/** 사용자가 붙여 넣은 전성분 글을 사용자 기준으로 판정한다. 성분 비서에 없는 제품에 쓴다 */
+export function checkIngredients(
+  ctx: ToolCtx,
+  { text }: { text: string },
+): CheckIngredientsResult {
+  const { inci, pct } = parseInciText(text.slice(0, 8000));
+  if (inci.length < 2) return { count: inci.length, level: null, found: [], good: [], amounts: {}, inci };
+  const j = judgeInci(inci, activeRules(ctx.rules));
+  return {
+    count: inci.length,
+    level: j.level,
+    found: j.found.map((f) => ({ rule: f.rule.id, label: f.rule.label, kind: f.rule.kind, items: f.items })),
+    good: [...new Set(j.good)],
+    amounts: pct,
+    inci: inci.slice(0, 80),
   };
 }
 
@@ -378,11 +434,11 @@ export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
       {
         name: "findProducts",
         description:
-          "성분 이름으로 그 성분이 든 제품을 찾는다. 비교할 수 있는 성분(비타민C·레티놀·나이아신아마이드 등)은 종류별로 ml당 가격 순, 나머지는 others 로 준다. 모르는 성분이면 빈 결과",
+          "성분 이름으로 그 성분이 든 제품을 찾는다. 비교할 수 있는 성분(비타민C·레티놀·나이아신아마이드 등)은 종류별로 ml당 가격 순, 나머지는 others 로 준다. 목록은 앞의 12개까지만 싣고 전체 개수는 knownTotal·unknownTotal·othersTotal 에 있다. 모르는 성분이면 빈 결과",
         schema: z.object({
           ingredient: z.string().describe("성분 이름(오타·별칭 가능)"),
           category: z.string().optional().describe(
-            "제품 종류(세럼, 크림, 토너 등)",
+            "제품 종류(토너, 세럼, 크림, 로션, 선크림, 마스크, 패드, 클렌징폼 등)",
           ),
           maxPrice: z.number().optional().describe("최대 가격(원)"),
         }),
@@ -393,9 +449,9 @@ export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
       {
         name: "findCategory",
         description:
-          "제품 종류 하나의 제품을 사용자 기준 판정(pass·cut·out)으로 나눠 가격 순으로 준다",
+          "제품 종류 하나에서 인기 있는 제품을 사용자 기준 판정(pass·cut·out)으로 나눠 가격 순으로 준다. 목록은 판정마다 12개까지, 전체 개수는 passTotal·cutTotal·outTotal",
         schema: z.object({
-          category: z.string().describe("제품 종류(세럼, 크림, 선크림 등)"),
+          category: z.string().describe("제품 종류(토너, 세럼, 크림, 로션, 선크림, 선스틱, 마스크, 패드, 팩, 클렌징폼, 클렌징오일·밤, 클렌징워터, 미스트, 바디로션, 샴푸 등)"),
         }),
       },
     ),
@@ -423,6 +479,12 @@ export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
         }),
       },
     ),
+    tool(wrap("checkIngredients", (i: { text: string }) => checkIngredients(ctx, i)), {
+      name: "checkIngredients",
+      description:
+        "사용자가 붙여 넣은 전성분 글(쉼표로 구분된 성분 목록)을 사용자 기준으로 판정한다. 성분 비서에 없는 제품의 전성분을 받았을 때 쓴다. 판정(level)과 걸린 성분(found)을 그대로 옮긴다",
+      schema: z.object({ text: z.string().describe("전성분 글 원문 그대로") }),
+    }),
     tool(wrap("careFor", (i: { state: CareState }) => careFor(ctx, i)), {
       name: "careFor",
       description:

@@ -2,6 +2,7 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { combosFor, judge } from "@core/mod.ts";
 import { goodsNoOf } from "../data/products";
+import { searchProducts } from "../data/search";
 import { useAppData, useProductMap } from "../state";
 import { Art } from "./Art";
 import { SAFE } from "./ComboCard";
@@ -35,11 +36,11 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
   if (isLink && !linked) {
     body = <p className="note">아직 성분 비서에 없는 제품이에요.</p>;
   } else {
-    const ks = linked ? [linked] : products.filter((p) =>
-      p.cat !== "패치" &&
-      (!ql || p.displayName.toLowerCase().includes(ql) || p.brand.toLowerCase().includes(ql) || p.cat.includes(ql) ||
-        p.inci.some((i) => i.includes(ql)))
-    ).sort((a, b) => Number(shelf.includes(b.id)) - Number(shelf.includes(a.id))).slice(0, MAX);
+    // 검색 화면과 같은 방식으로 찾는다(여러 낱말·성분·종류). 담아 둔 제품을 먼저, 그다음 인기순
+    const rank = (p: { rank?: number | null }) => p.rank ?? 1e9;
+    const pool = ql ? searchProducts(products, q).hits.map((h) => h.p) : products;
+    const ks = linked ? [linked] : pool.filter((p) => p.cat !== "패치")
+      .sort((a, b) => Number(shelf.includes(b.id)) - Number(shelf.includes(a.id)) || rank(a) - rank(b)).slice(0, MAX);
     body = (
       <div>
         {linked ? <p className="note" style={{ margin: "4px 0 0" }}>링크에서 찾은 제품</p> : null}
@@ -92,7 +93,7 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
             </div>
           );
         })}
-        {!ks.length ? <p className="note">검색 결과가 없어요. 올리브영 링크를 붙여 넣어 보세요.</p> : null}
+        {!ks.length ? <p className="note">검색 결과가 없어요. 브랜드와 제품 이름을 띄어 써 보세요. 예: 라운드랩 독도 토너</p> : null}
       </div>
     );
   }

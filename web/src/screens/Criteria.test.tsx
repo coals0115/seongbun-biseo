@@ -25,9 +25,9 @@ describe("내 기준 /criteria", () => {
     expect(setSkin).toHaveBeenLastCalledWith(null);
   });
 
-  it("선택지는 4개, 안전 규칙 칸은 스위치가 없고 잠금 표시", () => {
+  it("선택지는 처음 기준 4개 + 골라 켜는 기준 8개, 안전 규칙 칸은 스위치가 없고 잠금 표시", () => {
     const { getAllByRole, getByText } = renderAt("/criteria", "/criteria", <Criteria />, fakeData());
-    expect(getAllByRole("switch")).toHaveLength(4);
+    expect(getAllByRole("switch")).toHaveLength(12);
     const lock = getByText("여드름에 스테로이드 금지").closest(".sw")!;
     expect(lock).toHaveClass("locked");
     expect(lock.getAttribute("role")).toBeNull();

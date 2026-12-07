@@ -1,6 +1,6 @@
 // 고민 고르기·피하고 싶은 것 (프로토타입 concernSeg·concernPicker·avoidPicker)
 import { useState, type CSSProperties } from "react";
-import { AVOID, CONCERN, concernsFromText, RULES, type ConcernId } from "@core/mod.ts";
+import { activeRules, AVOID, CONCERN, concernsFromText, type ConcernId } from "@core/mod.ts";
 import { useAppData, type AppData } from "../state";
 
 export const CONCERN_IDS = Object.keys(CONCERN) as ConcernId[];
@@ -118,7 +118,7 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
 export function AvoidPicker() {
   const { rules, setRule } = useAppData();
   const [err, setErr] = useState(false);
-  const on = RULES.filter((r) => rules.has(r.id));
+  const on = activeRules(rules).filter((r) => !r.locked);
   return (
     <div className="cpick">
       <div className="seg" role="group" aria-label="피하고 싶은 것">
@@ -141,7 +141,7 @@ export function AvoidPicker() {
       </div>
       <p className="note" style={{ margin: 0 }}>
         {on.length
-          ? `내 기준: ${on.map((r) => r.label).join(" · ")}. 성분 목록은 내 기준 탭에서 볼 수 있어요.`
+          ? `내 기준: ${on.map((r) => (r.id.startsWith("x:") ? r.sub : r.label)).join(" · ")}. 성분 목록은 내 기준 탭에서 볼 수 있어요.`
           : "성분 이름을 몰라도 괜찮아요. 고르면 피할 성분 목록으로 저장해요. 없으면 건너뛰세요."}
       </p>
       {err ? <p className="live" aria-live="polite">{SAVE_FAIL}</p> : null}

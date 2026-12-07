@@ -20,7 +20,16 @@ export interface ProductRow {
   tags: string[];
   url: string;
   image_url: string | null;
+  rank?: number | null;
+  source_cat?: string | null;
   collected_at: string;
+}
+
+/** 수집본에만 있는 값: 사진 주소, 인기순 자리, 올리브영 카테고리 */
+export interface RowExtra {
+  img?: string | null;
+  rank?: number | null;
+  sourceCat?: string | null;
 }
 
 /**
@@ -37,7 +46,7 @@ function cleanInciPct(raw: Record<string, number> | undefined, inci: string[]): 
   return out;
 }
 
-export function toProductRow(id: string, raw: RawProduct, collectedAt: string): ProductRow {
+export function toProductRow(id: string, raw: RawProduct, collectedAt: string, extra: RowExtra = {}): ProductRow {
   const p = fromRaw(id, raw);
   return {
     id: p.id,
@@ -56,7 +65,9 @@ export function toProductRow(id: string, raw: RawProduct, collectedAt: string): 
     inci_pct: cleanInciPct(raw.inciPct, p.inci),
     tags: p.tags,
     url: p.url,
-    image_url: null,
+    image_url: extra.img ?? null,
+    ...(extra.rank != null ? { rank: extra.rank } : {}),
+    ...(extra.sourceCat ? { source_cat: extra.sourceCat } : {}),
     collected_at: collectedAt,
   };
 }

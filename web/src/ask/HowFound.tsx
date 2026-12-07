@@ -31,6 +31,7 @@ const TOOL: Record<string, [string, Kind]> = {
   findCategory: ["종류별 제품 찾기 · 판정", "db"],
   getProduct: ["제품 찾기 · 판정", "db"],
   checkRoutine: ["루틴·같이 쓰기 규칙 검사", "db"],
+  checkIngredients: ["붙여 넣은 전성분 판정", "db"],
   careFor: ["처치표 찾기", "db"],
 };
 
