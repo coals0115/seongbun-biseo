@@ -1,6 +1,6 @@
 // 고민 고르기·피할 성분 묶음 (프로토타입 concernSeg·concernPicker·avoidPicker)
 import { useState, type CSSProperties } from "react";
-import { activeRules, AVOID, CONCERN, concernsFromText, RULES, type ConcernId } from "@core/mod.ts";
+import { activeRules, AVOID, CONCERN, concernsFromText, RULES, type ConcernId, type RuleId } from "@core/mod.ts";
 import { openAsk } from "../ask/open";
 import { useAppData, type AppData } from "../state";
 
@@ -49,9 +49,10 @@ export function useConcernToggle() {
 
 const COME_LABEL = RULES.find((r) => r.id === "come")?.label ?? "모공 막는 성분 감점";
 /** 고민을 골라서 기준이 같이 켜졌을 때 알리는 말 */
-export const ruleAddedText = (label: string) => `「${label}」도 같이 켰어요. 내 기준 탭에서 끌 수 있어요.`;
+export const ruleAddedText = (label: string) => `${label}도 같이 켰어요. 내 피부에서 끌 수 있어요.`;
 
-export function ConcernSeg({ onError, onRule }: { onError?: () => void; /** 고민과 함께 기준이 켜졌을 때 */ onRule?: (label: string) => void }) {
+/** 고민 칩 8개. 홈·「내 피부에 맞춰 보기」·내 피부가 같이 쓴다. 누르는 즉시 저장한다 */
+export function ConcernChips({ onError, onRule }: { onError?: () => void; /** 고민과 함께 기준이 켜졌을 때 */ onRule?: (label: string) => void }) {
   const { concerns } = useAppData();
   const toggle = useConcernToggle();
   return (
@@ -73,6 +74,9 @@ export function ConcernSeg({ onError, onRule }: { onError?: () => void; /** 고�
   );
 }
 
+/** 옛 이름. 새 코드는 ConcernChips 를 쓴다 */
+export const ConcernSeg = ConcernChips;
+
 /** 칩 + 되묻기: 칩을 고르면 그 고민만 한 번 더 좁히고, 칩에 없는 고민은 직접 적는다 */
 export function ConcernPicker({ style }: { style?: CSSProperties }) {
   const { concerns, refs, rules, setRef, setConcerns, setRule } = useAppData();
@@ -83,7 +87,7 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
   const fail = () => setMsg(SAVE_FAIL);
   return (
     <div className="cpick" style={style}>
-      <ConcernSeg onError={fail} onRule={(label) => setMsg(ruleAddedText(label))} />
+      <ConcernChips onError={fail} onRule={(label) => setMsg(ruleAddedText(label))} />
       {CONCERN_IDS.filter((c) => concerns.includes(c) && CONCERN[c].q).map((c) => {
         const C = CONCERN[c];
         return (
@@ -159,37 +163,68 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
   );
 }
 
-/** 피할 성분 묶음: 성분 이름 대신 사용자 말로 고르고, 고르면 실제 규칙으로 바뀐 걸 보여 준다 */
-export function AvoidPicker() {
-  const { rules, setRule } = useAppData();
+const AVOID_SHORT_HINT = "여드름·트러블을 골라서 켜 뒀어요";
+
+/**
+ * 피하고 싶은 것 4개를 내 말투 문구로 고른다. 누르는 즉시 저장한다.
+ * rows: 한 줄이 누르는 칸 하나(첫 진입 `/start`). chips: 칩(「내 피부에 맞춰 보기」)
+ */
+export function AvoidList({ variant, onChange }: { variant: "rows" | "chips"; /** 저장을 부른 뒤 */ onChange?: (rule: RuleId, on: boolean) => void }) {
+  const { rules, concerns, setRule } = useAppData();
   const [err, setErr] = useState(false);
-  const on = activeRules(rules).filter((r) => !r.locked);
+  const toggle = (rule: RuleId, has: boolean) => {
+    setErr(false);
+    setRule(rule, !has).then(() => onChange?.(rule, !has), () => setErr(true));
+  };
+  const fail = err ? <p className="live" aria-live="polite">{SAVE_FAIL}</p> : null;
+  if (variant === "chips") {
+    return (
+      <>
+        <div className="seg" role="group" aria-label="피하고 싶은 것">
+          {AVOID.map(({ rule, text }) => {
+            const has = rules.has(rule);
+            return <button key={rule} type="button" aria-pressed={has} onClick={() => toggle(rule, has)}>{text}</button>;
+          })}
+        </div>
+        {fail}
+      </>
+    );
+  }
   return (
-    <div className="cpick">
-      <div className="seg" role="group" aria-label="피할 성분 묶음">
+    <>
+      <div className="taps" role="group" aria-label="피하고 싶은 것">
         {AVOID.map(({ rule, text }) => {
           const has = rules.has(rule);
+          // 여드름·트러블 고민이 켜 둔 기준이면 왜 켜져 있는지 적는다
+          const hint = rule === "come" && has && concerns.includes("acne") ? AVOID_SHORT_HINT : null;
           return (
-            <button
-              key={rule}
-              type="button"
-              aria-pressed={has}
-              onClick={() => {
-                setErr(false);
-                setRule(rule, !has).catch(() => setErr(true));
-              }}
-            >
-              {text}
+            <button key={rule} type="button" className="tap" aria-pressed={has} onClick={() => toggle(rule, has)}>
+              <span className="tap-tx">
+                {text}
+                {hint ? <small>{hint}</small> : null}
+              </span>
+              <span className="tap-dot" aria-hidden="true" />
             </button>
           );
         })}
       </div>
+      {fail}
+    </>
+  );
+}
+
+/** 옛 「내 화장대」 빈 화면이 쓰는 묶음. 새 코드는 AvoidList 를 쓴다 */
+export function AvoidPicker() {
+  const { rules } = useAppData();
+  const on = activeRules(rules).filter((r) => !r.locked);
+  return (
+    <div className="cpick">
+      <AvoidList variant="chips" />
       <p className="note" style={{ margin: 0 }}>
         {on.length
-          ? `내 기준: ${on.map((r) => (r.id.startsWith("x:") ? r.sub : r.label)).join(" · ")}. 성분 목록은 내 기준 탭에서 볼 수 있어요.`
-          : "성분 이름을 몰라도 괜찮아요. 고르면 피할 성분 묶음을 켜 둘게요. 없으면 건너뛰세요."}
+          ? `내가 고른 것: ${on.map((r) => (r.id.startsWith("x:") ? r.sub : r.label)).join(" · ")}. 성분 목록은 내 피부에서 볼 수 있어요.`
+          : "성분 이름을 몰라도 괜찮아요. 고른 대로 제품을 걸러 줘요."}
       </p>
-      {err ? <p className="live" aria-live="polite">{SAVE_FAIL}</p> : null}
     </div>
   );
 }

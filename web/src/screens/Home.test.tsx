@@ -60,7 +60,7 @@ describe("홈 /", () => {
     expect(r.getByLabelText("검색").compareDocumentPosition(btn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(r.getAllByText("내 기준")).toHaveLength(1);
     fireEvent.click(btn);
-    expect(r.getByTestId("where").textContent).toBe("/criteria");
+    expect(r.getByTestId("where").textContent).toBe("/me");
   });
 
   it("기준이 있으면 정하기 버튼은 없고, 「내 기준」 카드에 피부 타입·고민·켠 기준을 보여 준다", () => {

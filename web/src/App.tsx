@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 // 물어보기(ai SDK 포함)는 열 때 읽는다(AskHost)
 import { AskHost, type AskRequest } from "./ask/AskHost";
 import { ASK_EVENT, takePendingAsk } from "./ask/open";
@@ -8,10 +8,12 @@ import { LoadBanner } from "./components/LoadBanner";
 import { AppDataProvider, useAppData } from "./state";
 import Home from "./screens/Home";
 import Search from "./screens/Search";
-import Topic from "./screens/Topic";
 import Product from "./screens/Product";
 import Shelf from "./screens/Shelf";
-import Criteria from "./screens/Criteria";
+import Me from "./screens/Me";
+import Start from "./screens/Start";
+import Concern from "./screens/Concern";
+import { inciOfTopic } from "./lib/concernEvidence";
 import Care from "./screens/Care";
 import Privacy from "./screens/Privacy";
 import Ingredient from "./screens/Ingredient";
@@ -35,17 +37,18 @@ function toTopIfCurrent(e: { currentTarget: HTMLElement }) {
 const TITLES: [RegExp, string][] = [
   [/^\/$/, ""],
   [/^\/search/, "검색"],
-  [/^\/topic\//, "성분 근거"],
   [/^\/product\//, "제품"],
-  [/^\/shelf/, "내 화장대"],
-  [/^\/criteria/, "내 기준"],
+  [/^\/shelf/, "내 루틴"],
+  [/^\/me/, "내 피부"],
+  [/^\/start/, "시작하기"],
+  [/^\/concern\//, "고민"],
   [/^\/care\//, "트러블 났을 때"],
   [/^\/privacy/, "개인정보 처리 안내"],
   [/^\/ing\//, "성분"],
   [/^\/check/, "전성분 확인"],
 ];
 const APP_NAME = "성분 비서";
-function titleOf(pathname: string): string {
+export function titleOf(pathname: string): string {
   const hit = TITLES.find(([re]) => re.test(pathname));
   if (!hit) return `없는 화면 · ${APP_NAME}`;
   // 홈은 index.html 의 제목 그대로
@@ -58,6 +61,38 @@ function Tab({ to, icon, children }: { to: string; icon: ReactNode; children: st
       {icon}
       {children}
     </NavLink>
+  );
+}
+
+/** 옛 주소 `/criteria` → `/me`. 쿼리와 해시(구글 로그인에서 돌아온 값)는 그대로 붙인다 */
+export function CriteriaRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={`/me${search}${hash}`} replace />;
+}
+
+/** 옛 주소 `/topic/:id` → 그 주제의 성분 화면. `?cat`·`?form` 은 그대로 넘기고, 없는 주제면 검색으로 */
+export function TopicRedirect() {
+  const { id = "" } = useParams();
+  const { search } = useLocation();
+  const name = inciOfTopic(id);
+  return <Navigate to={name ? `/ing/${encodeURIComponent(name)}${search}` : "/search"} replace />;
+}
+
+/** 아래 탭 다섯 칸: 홈 · 검색 · 물어보기(시트) · 내 루틴 · 내 피부 */
+export function Tabs({ onAsk }: { onAsk: () => void }) {
+  return (
+    <nav className="tabs" aria-label="주요 화면">
+      <Tab to="/" icon={<svg {...stroke} strokeLinejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z" /></svg>}>홈</Tab>
+      <Tab to="/search" icon={<svg {...stroke} strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>}>검색</Tab>
+      <button type="button" className="ask" onClick={onAsk}>
+        <span className="ai">
+          <svg {...stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11H9l-5 4z" /></svg>
+        </span>
+        물어보기
+      </button>
+      <Tab to="/shelf" icon={<svg {...stroke} strokeLinejoin="round"><rect x="5" y="9" width="5" height="11" rx="1.5" /><rect x="14" y="5" width="5" height="15" rx="1.5" /><path d="M3 20h18" /></svg>}>내 루틴</Tab>
+      <Tab to="/me" icon={<svg {...stroke} strokeLinecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>}>내 피부</Tab>
+    </nav>
   );
 }
 
@@ -106,28 +141,21 @@ function Shell() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/search" element={<Search />} />
-        <Route path="/topic/:id" element={<Topic />} />
         <Route path="/product/:id" element={<Product />} />
         <Route path="/shelf" element={<Shelf />} />
-        <Route path="/criteria" element={<Criteria />} />
+        <Route path="/me" element={<Me />} />
+        <Route path="/start" element={<Start />} />
+        <Route path="/concern/:id" element={<Concern />} />
         <Route path="/care/:state" element={<Care />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/ing/:name" element={<Ingredient />} />
         <Route path="/check" element={<Check />} />
+        {/* 옛 주소 */}
+        <Route path="/criteria" element={<CriteriaRedirect />} />
+        <Route path="/topic/:id" element={<TopicRedirect />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
-      <nav className="tabs" aria-label="주요 화면">
-        <Tab to="/" icon={<svg {...stroke} strokeLinejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z" /></svg>}>홈</Tab>
-        <Tab to="/search" icon={<svg {...stroke} strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>}>검색</Tab>
-        <button type="button" className="ask" onClick={() => setAsk({ key: Date.now() })}>
-          <span className="ai">
-            <svg {...stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11H9l-5 4z" /></svg>
-          </span>
-          물어보기
-        </button>
-        <Tab to="/shelf" icon={<svg {...stroke} strokeLinejoin="round"><rect x="5" y="9" width="5" height="11" rx="1.5" /><rect x="14" y="5" width="5" height="15" rx="1.5" /><path d="M3 20h18" /></svg>}>내 화장대</Tab>
-        <Tab to="/criteria" icon={<svg {...stroke} strokeLinecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>}>내 기준</Tab>
-      </nav>
+      <Tabs onAsk={() => setAsk({ key: Date.now() })} />
       <AskHost request={ask} context={contextOf(pathname)} onClose={() => setAsk(null)} onRetry={setAsk} />
     </div>
   );

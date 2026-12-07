@@ -295,7 +295,7 @@ export default function Check() {
                   {rules.size ? null : (
                     <p className="note" style={{ margin: 0 }}>
                       아직 내 기준을 정하지 않아서 안전 규칙만 확인했어요.{" "}
-                      <button type="button" className="linkbtn" onClick={() => navigate("/criteria")}>내 기준 정하기</button>
+                      <button type="button" className="linkbtn" onClick={() => navigate("/me")}>내 기준 정하기</button>
                     </p>
                   )}
                 </div>

@@ -147,7 +147,16 @@ async function detail(p, dir, gapMs, from = 0, to = Infinity) {
   const f = `${dir}/detail.jsonl`;
   const done = new Set(readJsonl(f).map((x) => x.no));
   // 종류마다 인기 순위가 높은 것부터 받는다(1위들 → 2위들 → …). 중간에 멈춰도 모든 종류의 윗부분이 먼저 채워진다
-  const todo = items.filter((x) => !done.has(x.no)).sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999));
+  // list.jsonl 의 rank 는 전체를 이어 센 번호(토너 1-371, 세럼 372-…)라서 그대로 쓰면 종류 순서가 된다.
+  // 종류 안에서 몇 번째인지를 다시 세어 그 순서로 받는다
+  const nth = new Map();
+  const seenInCat = new Map();
+  for (const x of items) {
+    const n = (seenInCat.get(x.catName) ?? 0) + 1;
+    seenInCat.set(x.catName, n);
+    nth.set(x.no, n);
+  }
+  const todo = items.filter((x) => !done.has(x.no)).sort((a, b) => nth.get(a.no) - nth.get(b.no));
   console.log(`목록 ${items.length} · 받은 것 ${done.size} · 남은 것 ${todo.length} · 간격 ${gapMs}ms`);
   await goto(p, 'https://www.oliveyoung.co.kr/store/main/main.do');
   let ok = 0, err = 0, n429 = 0;

@@ -16,7 +16,7 @@ describe("내 화장대 /shelf", () => {
     const seg = getByRole("group", { name: "내 고민" });
     expect(within(seg).getAllByRole("button")).toHaveLength(8);
     // 피할 성분 묶음 4개
-    const av = getByRole("group", { name: "피할 성분 묶음" });
+    const av = getByRole("group", { name: "피하고 싶은 것" });
     expect(within(av).getAllByRole("button")).toHaveLength(4);
     expect(container.querySelector(".rt")).toBeNull();
   });
@@ -153,7 +153,7 @@ describe("내 화장대 /shelf", () => {
     const b = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
     fireEvent.click(within(b.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
     await waitFor(() =>
-      expect(b.container.querySelector(".live")?.textContent).toBe("「모공 막는 성분 감점」도 같이 켰어요. 내 기준 탭에서 끌 수 있어요.")
+      expect(b.container.querySelector(".live")?.textContent).toBe("모공 막는 성분 감점도 같이 켰어요. 내 피부에서 끌 수 있어요.")
     );
     b.unmount();
     const a = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ rules: new Set(["come"]) }));

@@ -1,4 +1,4 @@
-// 내 기준 (프로토타입 vCrit). 스위치를 바꾸면 같은 화면의 결과(통과·감점·제외)가 그 자리에서 바뀐다
+// 내 피부(옛 「내 기준」, 프로토타입 vCrit). 스위치를 바꾸면 같은 화면의 결과(통과·감점·제외)가 그 자리에서 바뀐다
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -91,7 +91,7 @@ function DiffToast({ msg, onView, onDone }: { msg: string; onView: () => void; o
   );
 }
 
-export default function Criteria() {
+export default function Me() {
   const { products, rules, setRule, setConcerns, concerns, skin, setSkin, recent } = useAppData();
   const byId = useProductMap();
   const toggleConcern = useConcernToggle();

@@ -74,7 +74,7 @@ export default function Home() {
               <div className="crit">
                 <span>기준을 정하면 내 피부에 맞춰 확인해요. 지금은 안전 규칙(스테로이드가 들었는지)만 확인해요.</span>
               </div>
-              <button type="button" className="btn-line" style={{ marginTop: 12, background: "var(--accent)", color: "var(--on-accent)" }} onClick={() => navigate("/criteria")}>
+              <button type="button" className="btn-line" style={{ marginTop: 12, background: "var(--accent)", color: "var(--on-accent)" }} onClick={() => navigate("/me")}>
                 30초 만에 내 기준 정하기
               </button>
             </div>
@@ -122,7 +122,7 @@ export default function Home() {
         {!blank
           ? (
             <div>
-              <Sec label="내 기준" btn={["바꾸기", () => navigate("/criteria")]} />
+              <Sec label="내 기준" btn={["바꾸기", () => navigate("/me")]} />
               <div className="crit">
                 {head ? <b>{head}</b> : null}
                 {on.map((r) => <i key={r.id}>{r.label}</i>)}

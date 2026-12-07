@@ -12,7 +12,7 @@ describe("성분 화면 /topic/nia", () => {
     expect(known).not.toBeNull();
     const first = known.querySelector(".row")!;
     expect(first.querySelector(".nm")!.textContent).toMatch(/^더마팩토리/);
-    const why = first.querySelector(".meta > span:last-child")!.textContent!;
+    const why = first.querySelector(".fact:last-child > span:last-child")!.textContent!;
     expect(why).toMatch(/^20%\* · 190원\/ml$/);
     // 범위 밖 * 설명이 목록 아래에 있다
     getByText(/\* 표시는 이 함량으로 시험한 연구가 없다는 뜻이에요/);
@@ -22,7 +22,7 @@ describe("성분 화면 /topic/nia", () => {
     const rows = [...unknown.querySelectorAll(".row")];
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) {
-      const meta = r.querySelector(".meta")!.textContent!;
+      const meta = r.querySelector(".facts")!.textContent!;
       expect(meta).toContain("함량 모름");
       expect(meta).not.toMatch(/\d|원\/ml|NaN/);
     }
@@ -45,7 +45,7 @@ describe("성분 화면 /topic/nia", () => {
   it("가성비 비교가 없는 주제의 제품 목록은 줄마다 함량을 아는지 적는다", () => {
     const products = [{ ...TEST_PRODUCTS[0], id: "S1", pa: null, pct: null, fn: null, inci: ["정제수", "살리실릭애씨드"] }];
     const { container } = renderAt("/topic/bha", "/topic/:id", <Topic />, fakeData({ products }));
-    expect(container.querySelector(".row .meta > span:last-child")!.textContent).toBe("함량 모름 · 전성분 2번째");
+    expect(container.querySelector(".row .fact > span:last-child")!.textContent).toBe("함량 모름 · 전성분 2번째");
   });
 
   it("「통과만 보기」·「연구된 함량만 보기」 토글이 있다", () => {

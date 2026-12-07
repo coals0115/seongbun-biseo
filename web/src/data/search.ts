@@ -429,9 +429,25 @@ const rankOf = (p: Product): number => p.rank ?? 1e9;
 const perMl = (p: Product): number => (p.ml ? p.price / p.ml : Infinity);
 const tierOf = (h: { byName: boolean; tier?: number }): number => h.tier ?? (h.byName ? 0 : 1);
 
-/** 추천순: 바로 맞은 것(이름·그 종류) → 판정(통과·감점·제외) → 인기순. 가격순·ml당 가격순은 제외 판정만 뒤로 */
-export function sortHits<T extends { p: Product; byName: boolean; tier?: number; level: "pass" | "cut" | "out" }>(rows: T[], key: SortKey): T[] {
-  const lv = { pass: 0, cut: 1, out: 2 } as const;
+/** 추천순에 쓰는 줄. `hasEvidence`·`concernIngs` 는 `rowFit` 의 값이고, 없으면 고민이 없는 것으로 본다 */
+export interface SortRow {
+  p: Product;
+  byName: boolean;
+  tier?: number;
+  level: "pass" | "cut" | "out";
+  hasEvidence?: boolean;
+  concernIngs?: readonly string[];
+}
+
+/** 고민 성분 가짓수는 3에서 자른다(성분을 많이 넣었다고 더 맞는 것은 아니다) */
+const concernCount = (r: SortRow): number => Math.min(r.concernIngs?.length ?? 0, 3);
+
+/**
+ * 추천순(설계서 5.3): 제외는 맨 뒤 → 이름이 바로 맞는 것 → 근거 있는 고민 성분이 든 것 → 고민 성분 가짓수(3까지)
+ * → 감점이 없는 것 → 올리브영 인기순 → ml당 가격. 모든 목록이 이 순서를 쓴다.
+ * 가격순·ml당 가격순은 제외 판정만 뒤로
+ */
+export function sortHits<T extends SortRow>(rows: T[], key: SortKey): T[] {
   const out = [...rows];
   if (key === "price") {
     return out.sort((a, b) => Number(a.level === "out") - Number(b.level === "out") || a.p.price - b.p.price || rankOf(a.p) - rankOf(b.p));
@@ -439,7 +455,18 @@ export function sortHits<T extends { p: Product; byName: boolean; tier?: number;
   if (key === "perMl") {
     return out.sort((a, b) => Number(a.level === "out") - Number(b.level === "out") || perMl(a.p) - perMl(b.p) || rankOf(a.p) - rankOf(b.p));
   }
+  // perMl 이 둘 다 Infinity 면 빼기가 NaN 이라 따로 견준다
+  const byPerMl = (a: T, b: T) => {
+    const x = perMl(a.p), y = perMl(b.p);
+    return x === y ? 0 : x < y ? -1 : 1;
+  };
   return out.sort((a, b) =>
-    tierOf(a) - tierOf(b) || lv[a.level] - lv[b.level] || rankOf(a.p) - rankOf(b.p) || a.p.price - b.p.price
+    Number(a.level === "out") - Number(b.level === "out") ||
+    tierOf(a) - tierOf(b) ||
+    Number(!!b.hasEvidence) - Number(!!a.hasEvidence) ||
+    concernCount(b) - concernCount(a) ||
+    Number(a.level === "cut") - Number(b.level === "cut") ||
+    rankOf(a.p) - rankOf(b.p) ||
+    byPerMl(a, b)
   );
 }

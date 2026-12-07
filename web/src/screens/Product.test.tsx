@@ -15,23 +15,26 @@ import { ALL_RULES, fakeData, renderAt, TEST_PRODUCTS } from "./testkit";
 const ID = "A000000246297";
 
 describe("제품 화면", () => {
-  it("향료 규칙을 켜면 「제외」 칩과 「리날룰」, 기준이 없으면 통과라고 하지 않는다", () => {
+  it("향료 규칙을 켜면 요약 한 장에 「제외」와 걸린 성분, 기준이 없으면 통과라고 하지 않는다", () => {
     const on = fakeData({ rules: new Set<RuleId>(["frag"]) });
     const { container, rerenderWith } = renderAt(`/product/${ID}`, "/product/:id", <Product />, on);
-    const verdict = () => container.querySelector(".verdict")!;
-    expect(verdict().querySelector(".stamp")!.textContent).toBe("제외");
-    const who = [...verdict().querySelectorAll(".reason .who")].map((e) => e.textContent);
-    expect(who).toContain("리날룰");
+    const card = () => container.querySelector(".fit")!;
+    expect(card().querySelector(".stamp")!.textContent).toBe("제외");
+    expect(card().querySelector(".fit-h")!.textContent).toBe("피하기로 한 성분이 들어 있어요");
+    expect(card().textContent).toContain("리날룰");
+    expect(card().textContent).toContain("내가 고른 것: 향이 들어간 건 피하고 싶어요");
 
     rerenderWith(fakeData({ rules: new Set<RuleId>() }));
-    // 기준이 하나도 없으면 「통과」라고 하지 않고 기준을 정하라고 안내한다
-    expect(verdict().querySelector(".stamp")).toBeNull();
-    expect(verdict().textContent).toContain("아직 내 기준이 없어요");
-    expect(verdict().querySelector(".reason")).toBeNull();
+    // 기준이 하나도 없으면 「통과」라고 하지 않고 안전 규칙만 봤다고 말한다
+    expect(card().querySelector(".stamp")).toBeNull();
+    expect(card().querySelector(".fit-h")!.textContent).toBe("아직 내 피부를 몰라서 안전 규칙만 봤어요");
+    // 그 자리에서 고민과 피하고 싶은 것을 고를 수 있다
+    expect(container.querySelector(".quick")).not.toBeNull();
 
-    // 다른 기준만 켰으면 「통과」
+    // 다른 기준만 켰으면 걸리는 성분이 없다고 말한다(배지는 걸릴 때만)
     rerenderWith(fakeData({ rules: new Set<RuleId>(["talc"]) }));
-    expect(verdict().querySelector(".stamp")!.textContent).toBe("통과");
+    expect(card().querySelector(".stamp")).toBeNull();
+    expect(card().querySelector(".fit-h")!.textContent).toBe("걸리는 성분이 없어요");
   });
 
   it("제품이 내세우는 말과 담기 버튼이 있다", () => {
@@ -79,7 +82,7 @@ describe("제품 화면", () => {
       const products = one(["정제수", "글리세린", "변성알코올", "소듐하이알루로네이트"]);
       const data = fakeData({ products, concerns: ["dry"], rules: new Set<RuleId>(["alc"]) });
       const { container } = renderAt("/product/P1", "/product/:id", <Product />, data);
-      expect(container.querySelector(".verdict .stamp")!.textContent).toBe("감점");
+      expect(container.querySelector(".fit .stamp")!.textContent).toBe("감점");
       expect(sec(container)!.textContent).toContain("내 고민 건조에 쓰는 성분글리세린히알루론산(소듐하이알루로네이트)");
     });
 

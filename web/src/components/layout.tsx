@@ -9,10 +9,12 @@ const BACK = (
   </svg>
 );
 
-/** title 이 있으면 뒤로 + 제목, 없으면 홈은 로고, 다른 화면은 숨긴다 */
-export function TopBar({ title, home }: { title?: string; home?: boolean }) {
+/** title 이 있으면 뒤로 + 제목(+ 오른쪽 글자 버튼), 없으면 홈은 로고, 다른 화면은 숨긴다. 제목 없이 뒤로만 두려면 title="" 과 back 을 준다 */
+export function TopBar(
+  { title, home, back, action }: { title?: string; home?: boolean; /** 제목이 비어도 뒤로 가기를 둔다 */ back?: boolean; /** 오른쪽 글자 버튼: [글자, 누르면] */ action?: [string, () => void] },
+) {
   const navigate = useNavigate();
-  if (title) {
+  if (title || back) {
     return (
       <div className="top">
         <button
@@ -24,6 +26,7 @@ export function TopBar({ title, home }: { title?: string; home?: boolean }) {
           {BACK}
         </button>
         <div className="ttl">{title}</div>
+        {action ? <button type="button" className="topact" onClick={action[1]}>{action[0]}</button> : null}
       </div>
     );
   }
@@ -46,7 +49,14 @@ export function Sec({ label, btn }: { label: string; btn?: [string, () => void] 
 }
 
 export function SearchBox(
-  { value, onQuery, onType }: { value?: string; onQuery: (q: string) => void; /** 치는 중인 글(바로 가기용) */ onType?: (v: string) => void },
+  { value, onQuery, onType, placeholder = "제품, 성분, 올리브영 링크, 고민" }: {
+    value?: string;
+    onQuery: (q: string) => void;
+    /** 치는 중인 글(바로 가기용) */
+    onType?: (v: string) => void;
+    /** 안내 글자. 홈은 「제품 이름, 올리브영 링크」 */
+    placeholder?: string;
+  },
 ) {
   const [v, setV] = useState(value ?? "");
   useEffect(() => setV(value ?? ""), [value]);
@@ -63,7 +73,7 @@ export function SearchBox(
         <path d="m16 16 4 4" />
       </svg>
       <input
-        placeholder="제품, 성분, 올리브영 링크, 고민"
+        placeholder={placeholder}
         aria-label="검색"
         value={v}
         autoComplete="off"
@@ -88,8 +98,28 @@ export function SearchBox(
           </button>
         )
         : null}
-      <button type="submit">찾기</button>
+      <button type="submit">검색</button>
     </form>
+  );
+}
+
+/**
+ * 접는 구역: 제목 줄을 누르면 펼쳐진다(전성분, 더 골라서 피하기, 성분 사전).
+ * `summary` 는 접혀 있을 때 제목 아래에 미리 보이는 것(걸리는 성분 이름처럼 펼치지 않아도 알아야 할 것)
+ */
+export function Fold(
+  { title, summary, defaultOpen = false, children }: { title: string; summary?: ReactNode; defaultOpen?: boolean; children: ReactNode },
+) {
+  const [open, setOpen] = useState(defaultOpen);
+  const m = title.match(/^(.*) (\d+개?)$/);
+  return (
+    <div className="fold">
+      <button type="button" className="fold-h" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>{m ? <>{m[1]} <em>{m[2]}</em></> : title}</span>
+        <span className="fold-x">{open ? "접기" : "펼치기"}</span>
+      </button>
+      {open ? <div className="fold-b">{children}</div> : summary ? <div className="fold-s">{summary}</div> : null}
+    </div>
   );
 }
 

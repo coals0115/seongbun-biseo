@@ -2,6 +2,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import "./app.css";
+// 화면 묶음별 모양. app.css 뒤에 불러와야 같은 세기의 규칙에서 이쪽이 이긴다
+import "./styles/home.css";
+import "./styles/find.css";
+import "./styles/product.css";
+import "./styles/ing.css";
+import "./styles/mine.css";
 import { supabaseConfig } from "./lib/config";
 import { rootErrorOptions, sendTestEvent, startSentry } from "./lib/sentry";
 

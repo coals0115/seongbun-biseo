@@ -36,9 +36,10 @@ describe("성분 화면 /ing/:name", () => {
 
   it("목록 줄마다 그 성분의 함량(알면 숫자, 모르면 함량 모름)과 전성분 자리를 적는다", () => {
     const { container } = at("살리실릭애씨드", { rules: new Set(["frag"]) });
-    const lines = [...container.querySelectorAll(".row .meta > span:last-child")].map((n) => n.textContent);
-    expect(lines).toEqual(["2% · 전성분 2번째", "함량 모름 · 전성분 4번째 · 향료"]);
-    expect(container.textContent).toContain("추천순은 내 기준 통과 제품부터 보여 줘요. 그다음은 올리브영 인기 순서예요. 함량 순서가 아니에요.");
+    const lines = [...container.querySelectorAll(".row")].map((r) => [...r.querySelectorAll(".fact")].map((n) => n.textContent));
+    // 함량 줄은 걸리는 점과 따로 적는다(걸린 줄에는 배지 + 성분, 그 아래 함량)
+    expect(lines).toEqual([["2% · 전성분 2번째"], ["제외향료", "함량 모름 · 전성분 4번째"]]);
+    expect(container.textContent).toContain("추천순은 걸리는 성분이 없는 것 → 올리브영 인기 순서예요. 함량 순서가 아니에요.");
   });
 
   it("근거 정리가 없는 성분은 전처럼 피하기가 목록 위에 있다", () => {

@@ -23,6 +23,21 @@ export function Stamp({ level }: { level: Level }) {
   return <span className={`stamp ${level}`}>{LV[level][0]}</span>;
 }
 
+const MARK = {
+  good: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  bad: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
+  unknown: <path d="M9 9.2a3 3 0 1 1 4.6 2.5c-1 .7-1.6 1.2-1.6 2.5M12 17.6v.2" />,
+} as const;
+
+/** 한 줄 앞의 표시: 맞음(체크)·걸림(가위표)·모름(물음표). 뜻은 옆 글자가 말하므로 화면 낭독에서는 읽지 않는다 */
+export function FitMark({ kind, level }: { kind: "good" | "bad" | "unknown"; /** 걸림의 색: 감점이면 cut */ level?: Level }) {
+  return (
+    <svg className={`mark ${kind}${kind === "bad" && level === "cut" ? " cut" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {MARK[kind]}
+    </svg>
+  );
+}
+
 export function Grade({ n, text }: { n: number; text: string }) {
   return (
     <span className="grade">

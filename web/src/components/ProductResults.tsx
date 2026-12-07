@@ -1,8 +1,8 @@
-// 제품 목록 한 묶음: 종류 고르기, 통과만 보기, 정렬, 더 보기. 검색·성분 화면이 같이 쓴다
+// 제품 목록 한 묶음: 종류 고르기, 걸리는 성분 없는 것만, 정렬(추천순 안내 한 줄), 더 보기. 검색·고민·성분 화면이 같이 쓴다
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
-import { CONCERN, judge, type ConcernId, type Product } from "@core/mod.ts";
-import { ingAmountLine } from "../data/ingAmount";
+import { useLocation, useNavigate } from "react-router-dom";
+import type { ConcernId } from "@core/mod.ts";
+import { rowFit } from "../lib/fit";
 import { readView, writeView } from "../data/recentSearch";
 import { sortHits, type Hit, type SortKey } from "../data/search";
 import { useAppData } from "../state";
@@ -11,16 +11,6 @@ import { ProductList } from "./ProductRow";
 
 const PAGE = 30;
 const SORTS: [SortKey, string][] = [["best", "추천순"], ["price", "낮은 가격순"], ["perMl", "ml당 가격순"]];
-
-/** 고민에 쓰는 성분 중 이 제품에 든 것: 「판테놀·세라마이드엔피 들어 있음」. 없으면 null */
-export function concernLine(p: Product, concerns: readonly ConcernId[], count?: ReadonlyMap<string, number>): string | null {
-  const has = new Set(p.inci);
-  const got = [...new Set(concerns.flatMap((c) => CONCERN[c].ings))].filter((i) => has.has(i));
-  if (!got.length) return null;
-  // 한 줄이 좁아 이름은 둘까지. 목록에서 드문 성분(글리세린처럼 어디에나 든 것 말고)을 먼저 적는다
-  if (count) got.sort((a, b) => (count.get(a) ?? 0) - (count.get(b) ?? 0));
-  return got.length > 2 ? `${got.slice(0, 2).join("·")} 외 ${got.length - 2}개` : `${got.join("·")} 들어 있음`;
-}
 
 interface View {
   key: string;
@@ -51,12 +41,22 @@ function loadView(key: string, search: string, prev?: View): View {
   };
 }
 
+/** 추천순이 무엇을 먼저 놓는지 한 줄(설계서 5.3). 해당하는 단계만 적는다 */
+export function bestNote(o: { named: boolean; concern: "mine" | "screen" | null; ings: boolean }): string {
+  const steps = [
+    o.named ? "이름이 바로 맞는 것" : "",
+    o.concern === "screen" ? "이 고민 성분이 든 것" : o.concern === "mine" ? "내 고민 성분이 든 것" : "",
+    "걸리는 성분이 없는 것",
+  ].filter(Boolean);
+  return `추천순은 ${steps.join(" → ")} → 올리브영 인기 순서예요. ${o.ings ? "함량 순서가 아니에요." : "가격은 따지지 않아요."}`;
+}
+
 export function ProductResults(
   { hits, label = "제품", cat: catProp, onCat, empty, ings, concerns }: {
     hits: Hit[];
-    /** 성분 화면·근거 정리: 줄마다 이 성분의 함량(모르면 「함량 모름」)과 전성분 자리를 적는다 */
+    /** 성분 화면, 성분으로 좁힌 고민 화면: 줄마다 이 성분의 함량(모르면 「함량 모름」)과 전성분 자리를 적는다 */
     ings?: readonly string[];
-    /** 고민 검색: 줄마다 그 고민에 쓰는 성분 중 든 것을 적는다 */
+    /** 고민 화면: 줄의 「맞는 점」과 추천순을 이 고민으로 센다. 안 주면 저장한 내 고민 */
     concerns?: readonly ConcernId[];
     /** 구역 제목. 종류를 고르면 그 종류 이름으로 바뀐다 */
     label?: string;
@@ -67,7 +67,10 @@ export function ProductResults(
     empty: ReactNode;
   },
 ) {
-  const { rules } = useAppData();
+  const { rules, concerns: mine } = useAppData();
+  const navigate = useNavigate();
+  const screenConcerns = concerns?.length ? concerns : null;
+  const useConcerns = screenConcerns ?? mine;
   // 제품을 보고 뒤로 오면 같은 방문 기록 칸(location.key)으로 돌아온다. 그 칸에 정렬·통과만·펼친 개수·스크롤을 둔다
   const loc = useLocation();
   const vkey = `${loc.key}|${loc.pathname}${loc.search}|${label}`;
@@ -83,7 +86,7 @@ export function ProductResults(
     writeView(vkey, { sort: next.sort, picked: next.picked, passOnly: next.passOnly, shown: next.shown, cat: next.cat });
   };
   const { sort, shown } = view;
-  // 켜 둔 기준이 하나도 없으면 「통과」는 안전 규칙만 본 결과라, 통과만 보기를 내놓지 않고 걸러 두었던 것도 푼다
+  // 켜 둔 기준이 하나도 없으면 안전 규칙만 본 결과라, 거르기 단추를 내놓지 않고 걸러 두었던 것도 푼다
   const noRules = rules.size === 0;
   const passOnly = view.passOnly && !noRules;
   const cat = onCat ? catProp ?? "" : view.cat;
@@ -116,36 +119,27 @@ export function ProductResults(
   }, [vkey]);
 
   const rulesKey = [...rules].sort().join("|");
+  const concernsKey = useConcerns.join("|");
   const { judged, cats } = useMemo(() => {
-    const judged = hits.map((h) => ({ ...h, level: judge(h.p, rules).level }));
+    const judged = hits.map((h) => ({ ...h, ...rowFit(h.p, rules, useConcerns) }));
     const m = new Map<string, number>();
     for (const h of judged) m.set(h.p.cat, (m.get(h.p.cat) ?? 0) + 1);
     return { judged, cats: [...m].sort((a, b) => b[1] - a[1]) };
-    // rules 는 그릴 때마다 새 Set 이라 내용(글자)으로 비교한다
+    // rules·고민은 그릴 때마다 새 값이라 내용(글자)으로 비교한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hits, rulesKey]);
+  }, [hits, rulesKey, concernsKey]);
 
   const inCat = judged.filter((h) => !cat || h.p.cat === cat);
   const pc = inCat.filter((h) => h.level === "pass").length;
   const rows = sortHits(inCat.filter((h) => !passOnly || h.level === "pass"), sort);
   const page = rows.slice(0, shown).map((r) => r.p);
-  const lead: Record<string, string> = {};
-  // 고민 검색: 성분마다 이 목록의 몇 개 제품에 들었나
-  const count = new Map<string, number>();
-  if (concerns?.length && !ings?.length) {
-    const want = new Set(concerns.flatMap((c) => CONCERN[c].ings));
-    for (const h of judged) for (const i of new Set(h.p.inci)) if (want.has(i)) count.set(i, (count.get(i) ?? 0) + 1);
-  }
-  for (const p of page) {
-    const line = ings?.length ? ingAmountLine(p, ings) : concerns?.length ? concernLine(p, concerns, count) : null;
-    if (line) lead[p.id] = line;
-  }
-  const pass = noRules ? "안전 규칙 통과" : "내 기준 통과";
-  const bestNote = concerns?.length
-    ? `추천순은 고민에 쓰는 성분이 많이 든 제품부터 보여 줘요. 그다음은 ${pass}, 올리브영 인기 순서예요. 가격은 따지지 않아요.`
-    : ings?.length
-    ? `추천순은 ${pass} 제품부터 보여 줘요. 그다음은 올리브영 인기 순서예요. 함량 순서가 아니에요.`
-    : `추천순은 이름이 바로 맞는 제품부터 보여 줘요. 그다음은 ${pass}, 올리브영 인기 순서예요. 가격은 따지지 않아요.`;
+  const note = bestNote({
+    named: hits.some((h) => h.byName) && !ings?.length,
+    concern: screenConcerns ? "screen" : mine.length ? "mine" : null,
+    ings: !!ings?.length,
+  });
+  // 고민도 기준도 없으면 모든 줄이 같은 모양이다. 줄마다 되풀이하지 않고 목록 위에 한 번만 알린다
+  const blank = noRules && !mine.length && !screenConcerns;
 
   return (
     <div ref={root}>
@@ -168,7 +162,7 @@ export function ProductResults(
               {noRules ? <span /> : (
                 <div className="seg">
                   <button type="button" aria-pressed={passOnly} onClick={() => update({ passOnly: !passOnly, shown: PAGE })}>
-                    통과만 보기 {pc}
+                    걸리는 성분 없는 것만 {pc}
                   </button>
                 </div>
               )}
@@ -176,15 +170,16 @@ export function ProductResults(
                 {SORTS.map(([k, lab]) => <option key={k} value={k}>{lab}</option>)}
               </select>
             </div>
-            {noRules || sort === "best"
+            {blank
               ? (
-                <p className="note" style={{ margin: "0 0 8px" }}>
-                  {noRules ? "아직 내 기준이 없어요. 지금은 안전 규칙만 확인했어요. " : ""}
-                  {sort === "best" ? bestNote : ""}
+                <p className="note listhint">
+                  고민을 고르면 줄마다 나한테 맞는 점을 보여 줘요{" "}
+                  <button type="button" className="linkbtn" onClick={() => navigate("/")}>고민 고르기</button>
                 </p>
               )
               : null}
-            <ProductList products={page} lead={lead} />
+            {sort === "best" ? <p className="note listhint">{note}</p> : null}
+            <ProductList products={page} concerns={screenConcerns ?? undefined} amountOf={ings?.length ? ings : undefined} />
             {rows.length > shown
               ? (
                 <button type="button" className="btn-line" style={{ marginTop: 12, width: "100%" }} onClick={() => update({ shown: shown + PAGE })}>
@@ -193,7 +188,7 @@ export function ProductResults(
               )
               : null}
             {!rows.length
-              ? <p className="note">{passOnly ? "통과한 제품이 없어요. 「통과만 보기」를 끄면 나머지 제품을 볼 수 있어요." : "이 종류에는 제품이 없어요. 위에서 다른 종류를 골라 보세요."}</p>
+              ? <p className="note">{passOnly ? "걸리는 성분이 없는 제품이 없어요. 「걸리는 성분 없는 것만」을 끄면 나머지 제품을 볼 수 있어요." : "이 종류에는 제품이 없어요. 위에서 다른 종류를 골라 보세요."}</p>
               : null}
           </>
         )

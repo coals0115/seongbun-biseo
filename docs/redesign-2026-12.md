@@ -998,7 +998,7 @@ export function inciOfTopic(topicId: string): string | null;
 <FitCard fit={fit} onIngredient={(name) => …} onHow={() => …} />
 <QuickProfile />                     // 스스로 useAppData 를 읽고 쓴다
 <ProductRow p={p} concerns={ids?} amountOf={ings?} action={<button>담기</button>?} />
-<ProductList products={ps} concerns={ids?} amountOf={ings?} label="…" />
+<ProductList products={ps} concerns={ids?} amountOf={ings?} label="…" action={(p) => <button>담기</button>?} />
 <ProductResults hits={hits} concerns={ids?} ings={ings?} label="…" empty={…} cat={…} onCat={…} />
 <ConcernChips />                      // 홈·QuickProfile·내 피부가 같이 쓰는 칩(지금 ConcernSeg)
 <AvoidList variant="rows" | "chips" />// /start 는 rows, QuickProfile 은 chips(지금 AvoidPicker)
@@ -1006,7 +1006,85 @@ export function inciOfTopic(topicId: string): string | null;
 
 - `ProductRow` 의 `concerns` 를 안 주면 저장한 내 고민을 쓴다. 고민 화면은 그 화면의 고민을 준다.
 - `ProductResults` 는 5.3의 추천순과 안내 한 줄, 「걸리는 성분 없는 것만」 단추, 고민도 기준도 없을 때의 안내를 안에서 한다. 화면은 `hits` 와 맥락만 넘긴다.
-- A 가 `app.css` 에 더하는 것: 새 줄 격자(`.row`), 요약 한 장(`.fit`), 한 줄 누르는 칸(`.pick`), 접는 구역(`.fold`), 아래 고정 막대 자리(`.bar` 와 `.screen` 의 아래 여백). 탭 글자는 App.tsx 에서 바꾼다.
+- A 가 `app.css` 에 더하는 것: 새 줄 격자(`.row`), 요약 한 장(`.fit`), 한 줄 누르는 칸(`.tap`), 접는 구역(`.fold`), 아래 고정 막대(`.bar`). 탭 글자는 App.tsx 에서 바꾼다.
+
+#### 7.3.1 묶음 A 구현 결과 (2026-12-07 23:18, 구현 끝남)
+
+위 계약에서 **바꾼 것**과 **더한 것**이다. 이름·인자가 위 코드와 다르면 여기가 맞다.
+
+| 무엇 | 계약 | 실제 | 이유 |
+|---|---|---|---|
+| 한 줄 누르는 칸 | `.pick` | `.tap`(묶음은 `.taps`) | `.pick` 은 물어보기 시트의 칩 묶음이 이미 쓴다 |
+| 아래 고정 막대 | `.bar` 와 `.screen` 의 아래 여백 | `.bar` 만. `<main>` 다음에 놓는다 | `.phone` 이 세로 flex 라 막대가 탭 위에 제 자리를 차지한다. 여백이 필요 없다 |
+| 근거 주제 찾기 | `topicOfInci(성분)` | `topicIdOfInci(성분)`(`lib/concernEvidence.ts`) | 나이아신아마이드·비타민C·레티놀 주제는 `inci` 가 없어 `topicOfInci` 로 못 찾는다. `inciOfTopic` 의 거꾸로(대표 표기 `ACT[act][0]`)까지 본다. 그래서 유분·붉은기 고민의 나이아신아마이드(「피지 줄이기」 3등급)가 「근거 있음」으로 잡힌다. 코어의 `evidenceIngsFor` 보다 넓다 |
+| 함량 문구 | 「연구 농도 범위 안」 | 「연구로 확인된 함량」 / 「이 함량으로 한 연구 없음」(이쪽은 「모르는 점」으로) | `terms.md` 와 코어 `rangeOf` 의 말에 맞췄다 |
+| 줄의 함량 | 「{성분} 2%」 | `ingAmountLine` 글 그대로(「2% · 전성분 6번째」, 「함량 모름 · 전성분 6번째」) | `data/ingAmount.ts` 는 고치지 않는 파일이다 |
+| `ProductRow`·`ProductList` | `p, concerns?, amountOf?, action?` | 같음 + `why?`·`dim?`(옛 화면용). `ProductList` 의 `action` 은 `(p) => ReactNode` | `ValueCompare` 와 옛 제품 화면이 셋째 줄 글(`why`)과 흐린 묶음(`dim`)을 쓴다. E·D 가 다 옮기면 지운다 |
+| `FitCard` | `fit, onIngredient, onHow` | 같음 + `onJump?` | 안 주면 「같이 쓸 때」 줄이 `data-fit-jump="routine"` 이 붙은 구역으로 내려간다 |
+| `sortHits` 의 줄 | 정하지 않음 | `SortRow`: `{ p, byName, tier?, level, hasEvidence?, concernIngs? }` | `rowFit` 결과를 그대로 펼쳐 넣는다. 없으면 고민이 없는 것으로 본다 |
+
+더한 것:
+
+- `lib/fit.ts`: `findIng(inci, name)`(표기 변형·띄어 쓴 이름까지 찾아 전성분에 적힌 그대로 돌려준다), `concernShort(c)`(「여드름」).
+- `components/layout.tsx`: `<Fold title summary? defaultOpen?>`(접는 구역), `<TopBar title="" back action={["건너뛰기", fn]} />`(제목 없이 뒤로 + 오른쪽 글자 버튼), `<SearchBox placeholder="제품 이름, 올리브영 링크" />`. 검색 버튼 글자는 「검색」이다.
+- `components/verdict.tsx`: `<FitMark kind="good" | "bad" | "unknown" />`(체크·가위표·물음표).
+- `components/pickers.tsx`: `ConcernChips`(옛 `ConcernSeg` 는 같은 것의 옛 이름으로 남겼다), `AvoidList`. 옛 `AvoidPicker` 는 내 루틴 빈 화면이 쓰는 동안만 둔다.
+- `components/QuickProfile.tsx`: `resetQuickProfile()`(시험용. `testkit` 의 `renderAt` 이 부른다).
+- `App.tsx`: `Tabs`, `CriteriaRedirect`, `TopicRedirect`, `titleOf` 를 내보낸다(시험용).
+- CSS: `.textbtn`(글자 버튼), `.topact`, `.rowwrap`(줄 + 줄 끝 버튼), `.mark`, `.note.listhint`.
+- 묶음별 CSS 파일 `web/src/styles/{home,find,product,ing,mine}.css` 는 `main.tsx` 가 `app.css` 다음에 불러온다. 화면에서 따로 `import` 하지 않아도 된다.
+
+지금 상태(다른 묶음이 이어받을 곳):
+
+- `screens/Start.tsx`, `screens/Concern.tsx` 는 돌아가는 빈 틀이다(각각 B, C 가 채운다). 라우트는 이미 있다.
+- `/search?q=<고민 낱말만>` → `/concern/:id` 넘기기는 `Search.tsx` 안의 일이라 C 가 한다. A 는 하지 않았다.
+- 옛 제품 화면(`Product.tsx`)의 판정 카드 자리에 `FitCard` + `QuickProfile` 을 얹어 두었다. 구역 순서·담기 막대·전성분 접기는 D 가 한다.
+- `/topic/:id` 는 성분 화면으로 넘어간다. E 가 성분 화면에 근거 표와 가성비 비교를 합치기 전까지는, 옛 성분 화면의 「근거 자세히 보기」와 제품 화면의 「가성비 전체 보기」가 성분 화면으로 되돌아온다.
+- `Me.tsx` 는 이름만 바꿨다. 화면 제목은 아직 「내 기준」이고 피부 타입 칸도 그대로다(F).
+- `web/e2e/flows.spec.ts` 는 옛 흐름 그대로다(「찾기」 버튼, `/criteria`). B-F 가 끝난 뒤 통합에서 고친다.
+- `docs/terms.md` 와 이 설계서의 낱말이 다른 곳이 있다(「내 화장대」·「내 기준」·「피할 성분 묶음」·「통과만 보기」 ↔ 「내 루틴」·「내 피부」·「피하고 싶은 것」·「걸리는 성분 없는 것만」). A 는 이 설계서에 글자로 적힌 문구를 그대로 썼다. `terms.md` 는 아직 고치지 않았다.
+
+사용 예:
+
+```tsx
+// 요약 한 장 (제품 화면)
+const fit = fitOf({ inci: p.inci, rules, concerns, product: p, shelf: others /* 담아 둔 다른 제품 Product[] */ });
+<FitCard fit={fit} onIngredient={setIng /* IngredientSheet 를 여는 이름 */} onHow={() => setHow(true)} />
+<QuickProfile />                                  {/* 기준도 고민도 없을 때만 스스로 그린다 */}
+<div data-fit-jump="routine">…내 루틴에 넣으면…</div> {/* 「같이 쓸 때 지킬 것」 줄이 여기로 내려온다 */}
+
+// 요약 한 장 (전성분 확인): 제품 없이 전성분과 붙여 넣은 함량만
+const fit = fitOf({ inci: parsed.inci, rules, concerns, pct: parsed.pct });
+
+// 목록
+<ProductList products={ps} label="지금 인기 있는 제품" />                    {/* 내 고민으로 「맞는 점」을 센다 */}
+<ProductList products={ps} concerns={["acne"]} />                            {/* 이 화면의 고민으로 센다 */}
+<ProductList products={recentPs} action={(p) => <button type="button" className="addone" onClick={() => add(p.id)}>담기</button>} />
+<ProductResults hits={hits} label="제품" cat={cat} onCat={setCat} empty={null} />                 {/* 검색 */}
+<ProductResults hits={hits} concerns={[id]} ings={ing ? [ing] : undefined} label="이 성분이 든 제품" empty={…} /> {/* 고민 */}
+<ProductResults hits={hits} ings={[name]} label="이 성분이 든 제품" empty={…} />                 {/* 성분 */}
+// hits 는 { p, byName }[] 이다. 검색어 없이 만든 목록은 byName: false 로 준다
+
+// 추천순으로 몇 개만 뽑기 (홈 묶음, 처치 화면의 3개)
+const top3 = sortHits(ps.map((p) => ({ p, byName: false, ...rowFit(p, rules, [id]) })), "best").slice(0, 3).map((r) => r.p);
+
+// 고민으로 본 성분의 근거 한 줄 (고민 화면의 성분 줄)
+const ev = concernEvidence("acne", "살리실릭애씨드"); // { use: "여드름 병변", grade: 3, text, source, topicId: "bha" } | null
+{ev ? <Grade n={ev.grade} text={GR[ev.grade]} /> : null}
+
+// 고르기
+<ConcernChips onError={() => setMsg(SAVE_FAIL)} onRule={(label) => setMsg(ruleAddedText(label))} /> {/* 칩 8개, 누르면 바로 저장 */}
+<AvoidList variant="rows" />   {/* /start: 한 줄이 누르는 칸 */}
+<AvoidList variant="chips" />  {/* 칩 */}
+
+// 틀
+<Fold title={`전성분 ${p.inci.length}개`} summary={<>걸리는 것 변성알코올</>}>…펼친 내용…</Fold>
+<main className="screen">…</main>
+<div className="bar">                              {/* 아래 고정 막대: main 다음, 탭 위 */}
+  <a href={p.url} target="_blank" rel="noreferrer noopener">올리브영에서 보기</a>
+  <button type="button" className="main" onClick={add}>내 루틴에 담기</button>
+</div>
+```
 
 ### 7.4 시험으로 지킬 동작과 완료 기준
 

@@ -67,6 +67,43 @@ describe("sortHits", () => {
   });
 });
 
+describe("sortHits 추천순(설계서 5.3의 7단계)", () => {
+  type Row = Parameters<typeof sortHits>[0][number];
+  const row = (id: string, over: Partial<Row> & { rank?: number | null; price?: number; ml?: number | null } = {}): Row => {
+    const { rank = 5, price = 10000, ml = 100, ...rest } = over;
+    return { p: p({ id, rank, price, ml }), byName: true, level: "pass", ...rest };
+  };
+  const order = (rows: Row[]) => sortHits(rows, "best").map((r) => r.p.id);
+  it("1 제외는 맨 뒤(이름이 바로 맞고 인기가 높아도)", () => {
+    expect(order([row("out", { level: "out", tier: 0, rank: 1 }), row("ok", { tier: 1, rank: 9 })])).toEqual(["ok", "out"]);
+  });
+  it("2 이름이 바로 맞는 것이 근거 있는 고민 성분보다 먼저", () => {
+    expect(order([row("ev", { tier: 1, hasEvidence: true, concernIngs: ["a"] }), row("name", { tier: 0 })])).toEqual(["name", "ev"]);
+  });
+  it("3 근거 있는 고민 성분이 든 것이 가짓수 많은 것보다 먼저", () => {
+    expect(order([row("many", { concernIngs: ["a", "b", "c"] }), row("ev", { hasEvidence: true, concernIngs: ["a"] })])).toEqual(["ev", "many"]);
+  });
+  it("4 고민 성분 가짓수가 많은 것 먼저, 3가지 이상은 같게 본다", () => {
+    expect(order([row("one", { concernIngs: ["a"], rank: 1 }), row("two", { concernIngs: ["a", "b"], rank: 9 })])).toEqual(["two", "one"]);
+    // 5가지와 3가지는 같아서 다음 단계(인기순)로 넘어간다
+    expect(order([row("five", { concernIngs: ["a", "b", "c", "d", "e"], rank: 9 }), row("three", { concernIngs: ["a", "b", "c"], rank: 1 })])).toEqual(["three", "five"]);
+  });
+  it("5 고민 성분이 같으면 감점이 없는 것 먼저, 고민 성분이 든 감점 제품은 고민 성분이 없는 통과 제품보다 앞", () => {
+    expect(order([row("cut", { level: "cut", rank: 1 }), row("pass", { rank: 9 })])).toEqual(["pass", "cut"]);
+    expect(order([row("pass", { rank: 1 }), row("cut+ing", { level: "cut", concernIngs: ["a"], rank: 9 })])).toEqual(["cut+ing", "pass"]);
+  });
+  it("6 인기순, 순위가 없으면 맨 뒤 → 7 ml당 가격이 낮은 것, 용량을 모르면 맨 뒤", () => {
+    expect(order([row("none", { rank: null }), row("r2", { rank: 2 }), row("r1", { rank: 1 })])).toEqual(["r1", "r2", "none"]);
+    expect(order([row("noml", { ml: null, price: 100 }), row("dear", { price: 30000 }), row("cheap", { price: 5000 })])).toEqual(["cheap", "dear", "noml"]);
+  });
+  it("고민 값이 없으면(고민이 없는 사람) 전의 추천순(이름 일치 → 판정 → 인기순)과 결과가 같다", () => {
+    const lv = { pass: 0, cut: 1, out: 2 } as const;
+    const rows = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => row(`p${i}`, { tier: i % 2, level: i % 3 === 0 ? "cut" : "pass", rank: 8 - i }));
+    const before = [...rows].sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || lv[a.level] - lv[b.level] || a.p.rank! - b.p.rank!).map((r) => r.p.id);
+    expect(order(rows)).toEqual(before);
+  });
+});
+
 // 실제 자료에서 문제가 됐던 모양: 이름에 종류 낱말이 든 다른 종류 제품, 괄호 안 증정품, 다이소 제품(브랜드 빈 칸)
 const PS2: Product[] = [
   p({ id: "B1", brand: "아누아", displayName: "아누아 어성초 크림 토너 250ml", inci: ["정제수", "레티놀"], rank: 1 }),

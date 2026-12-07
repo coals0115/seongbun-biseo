@@ -9,7 +9,6 @@ import {
   compareValue,
   CONCERN,
   formOf,
-  ING,
   isKnown,
   judge,
   ORD,
@@ -20,7 +19,7 @@ import {
   type Product as P,
 } from "@core/mod.ts";
 import { useAppData, useProductMap } from "../state";
-import { HowLink, HowSheet } from "../components/HowSheet";
+import { HowSheet } from "../components/HowSheet";
 import { IngredientSheet } from "../components/IngredientSheet";
 import { PurposeSummary } from "../components/PurposeSummary";
 import { Sec, Toast, TopBar } from "../components/layout";
@@ -30,7 +29,10 @@ import { usePending } from "../data/pending";
 import { ComboCard, SAFE } from "../components/ComboCard";
 import { ProductList } from "../components/ProductRow";
 import { CONCERN_IDS } from "../components/pickers";
-import { GR, Grade, ingKind, LV, perMlText, Stamp, won } from "../components/verdict";
+import { ingKind, perMlText, won } from "../components/verdict";
+import { FitCard, FIT_JUMP_ATTR } from "../components/FitCard";
+import { QuickProfile } from "../components/QuickProfile";
+import { fitOf } from "../lib/fit";
 import { ingLabel } from "../lib/words";
 
 const CEV = { yes: "근거 있음", none: "근거 없음·약함", law: "화장품에 쓸 수 없는 표현" } as const;
@@ -108,8 +110,6 @@ export default function Product() {
   }
 
   const j = judge(p, rules);
-  // 기준을 하나도 안 정했고 안전 규칙에도 안 걸렸으면 「통과」라고 하지 않는다(향료가 든 제품도 통과로 보인다)
-  const noRules = rules.size === 0 && j.level === "pass";
   const n = j.found.reduce((a, f) => a + f.items.length, 0);
   const cl = claimsOf(p);
   const inShelf = shelf.includes(p.id);
@@ -120,6 +120,8 @@ export default function Product() {
   const cs = ORD[p.cat] && p.cat !== "연고" ? combosFor(keys, p.id) : [];
   const keep = cs.filter((c) => c.act !== SAFE).length;
   const fine = cs.filter((c) => c.act === SAFE).length;
+
+  const fit = fitOf({ inci: p.inci, rules, concerns, product: p, shelf: others });
 
   // 눈여겨볼 성분: 내 고민에 쓰는 성분이 이 제품에 있으면 고민별로 묶어 맨 앞에, 그 밖의 것(GOOD)은 뒤에.
   // 전에는 GOOD 9개만 봐서 글리세린·소듐하이알루로네이트·살리실릭애씨드처럼 고민에 쓰는 성분이 있어도 구역이 비었다
@@ -260,49 +262,9 @@ export default function Product() {
           </div>
         </div>
 
-        <div className="verdict">
-          <div className="vtop">
-            {noRules
-              ? <span className="vbig">아직 내 기준이 없어요</span>
-              : (
-                <>
-                  <span className={`vbig ${j.level}`}>{LV[j.level][1]}</span>
-                  <Stamp level={j.level} />
-                </>
-              )}
-          </div>
-          {noRules
-            ? (
-              <p className="note" style={{ margin: 0 }}>
-                피할 성분을 정하면 이 제품이 나한테 맞는지 바로 확인할 수 있어요. 지금은 안전 규칙만 확인했고, 걸리는 것은 없어요.{" "}
-                <button type="button" className="linkbtn" onClick={() => navigate("/criteria")}>내 기준 정하기</button>
-              </p>
-            )
-            : j.found.length ? null : <p className="note" style={{ margin: 0 }}>내 기준에 걸리는 성분이 없어요.</p>}
-          {j.found.flatMap((f) =>
-            f.items.map((i) => {
-              const d = ING[i] ?? { text: f.rule.sub, source: "" };
-              return (
-                <div className="reason" key={`${f.rule.id}-${i}`}>
-                  <span className="who" style={{ color: `var(--${f.rule.kind})` }}>{i}</span>
-                  <span className="rule">{f.rule.label}</span>
-                  <p>
-                    {d.text} <span className="cite">{d.source}</span>
-                    {d.grade ? <>{" "}<Grade n={d.grade} text={GR[d.grade]} /></> : null}
-                  </p>
-                </div>
-              );
-            })
-          )}
-          {j.found.some((f) => f.rule.id === "frag")
-            ? (
-              <p className="note" style={{ margin: 0 }}>
-                향료 표시가 없어도 착향제만 든 제품이 5.9% 있어서, 착향제 이름까지 따로 봐요 <span className="cite">Bennike 2018</span>
-              </p>
-            )
-            : null}
-          {n ? <HowLink onClick={() => setHow(true)} /> : null}
-        </div>
+        {/* 묶음 A: 옛 판정 카드 자리에 요약 한 장을 얹어 두었다. 구역 순서와 나머지는 묶음 D 가 다시 짠다 */}
+        <FitCard fit={fit} onIngredient={setIng} onHow={n ? () => setHow(true) : undefined} />
+        <QuickProfile />
 
         {cl.length
           ? (
@@ -384,7 +346,7 @@ export default function Product() {
 
         {ORD[p.cat] && p.cat !== "연고"
           ? (
-            <div>
+            <div {...{ [FIT_JUMP_ATTR]: "routine" }}>
               <Sec label={inShelf ? "내 루틴에서" : "내 루틴에 넣으면"} btn={["루틴 보기", () => navigate("/shelf")]} />
               <p className="fitline">
                 <b>{SLOT[slotOf(p)]}</b> · {whyOf(p)}

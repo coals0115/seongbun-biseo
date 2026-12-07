@@ -1,0 +1,4 @@
+/* 묶음 B: 홈(/), 첫 진입(/start) 화면에만 쓰는 모양.
+   공용 모양(.row, .fit, .tap, .fold, .bar, .seg …)은 app.css 에 있고 묶음 A 만 고친다.
+   색과 글꼴은 app.css 의 토큰(--bg, --card, --fill, --t1-4, --accent, --pass·--cut·--out)만 쓴다.
+   main.tsx 가 app.css 다음에 이 파일을 불러오므로 화면에서 따로 import 하지 않아도 된다. */
