@@ -76,6 +76,13 @@ export function catByName(name: string, sourceCat: string): string {
     return "선크림";
   }
   if (/샴푸/.test(n)) return "샴푸";
+  // 씻어 내는 제품은 뒤에 「젤」·「오일」·「밤」이 붙어도 세안제다(「클렌징 젤」, 「클렌징 오일」)
+  if (!/바디|핸드|풋/.test(n) && /클렌징|클렌저|미셀라|세안/.test(n)) {
+    if (/오일|밤(?![가-힣])/.test(n)) return "클렌징오일·밤";
+    if (/워터|밀크|미셀라/.test(n)) return "클렌징워터";
+    if (/티슈|패드/.test(n)) return "클렌징티슈";
+    return "클렌징폼";
+  }
   if (/바디|핸드|풋/.test(n)) {
     if (/워시|클렌저|스크럽/.test(n)) return "바디워시";
     if (/핸드/.test(n)) return "핸드";
@@ -84,9 +91,7 @@ export function catByName(name: string, sourceCat: string): string {
   }
   const words: [RegExp, string][] = [
     [/패드/g, "패드"],
-    [/클렌징 ?(오일|밤)|오일 ?클렌/g, "클렌징오일·밤"],
-    [/클렌징 ?(워터|밀크)|미셀라/g, "클렌징워터"],
-    [/클렌징|클렌저|폼|워시/g, "클렌징폼"],
+    [/폼|워시/g, "클렌징폼"],
     [/필링|스크럽/g, "필링"],
     [/패치/g, "패치"],
     [/마스크|시트/g, "마스크"],
@@ -117,15 +122,35 @@ const paOf = (name: string): "vc" | "ret" | "nia" | null =>
 const PA_ING = { nia: ["나이아신아마이드"], vc: ["아스코빅애씨드"], ret: ["레티놀", "레티날", "레틴알"] } as const;
 const PA_WORD = { nia: /나이아신(아마이드)?/, vc: /비타민 ?C|비타C|비타 C|아스코빅(애씨드)?|비타민씨/i, ret: /레티놀|레티날|레티노[가-힣]*/ } as const;
 
-/** 「30ml+30ml」, 「50ml (+10ml)」, 「30ml*2」 같은 기획 상품은 판매가가 전체 용량 값이라 합친다 */
+const VOL = /(\d+(?:\.\d+)?)\s*(ml|g)(?![a-z])/gi;
+
+/**
+ * 판매가에 해당하는 용량(ml 또는 g). ml당 가격의 분모라서, 확실하지 않으면 null 로 둔다.
+ * - 제품 이름의 괄호 밖 첫 용량이 본품이다. 「50+50ml」·「50ml+50ml」처럼 같은 것을 더한 표기는 합치고, 「2입」·「*2」·「x2」는 곱한다
+ * - 괄호 안 「(+크림 20ml)」 같은 증정품은 세지 않는다(다른 제품일 수 있다)
+ * - 「(500ml/250ml)」·「30ml/50ml 택1」처럼 용량을 고르는 상품은 어느 값의 가격인지 몰라 null
+ * - 이름에 용량이 없으면 고시표의 용량 칸을 쓰되, 숫자가 하나일 때만 쓴다
+ */
 export function volumeOf(vol: string, title: string): number | null {
-  const src = /\d\s*(ml|g)/i.test(vol) ? vol : title;
-  const nums = [...src.matchAll(/(\d+(?:\.\d+)?)\s*(ml|g)(?![a-z])/gi)].map((m) => Number(m[1]));
-  if (!nums.length) return null;
-  const mult = src.match(/(?:ml|g)\s*[*x×]\s*(\d+)/i);
-  const base = src.includes("+") ? nums.reduce((a, b) => a + b, 0) : nums[0];
-  const v = base * (mult ? Number(mult[1]) : 1);
-  return v > 0 && v < 100000 ? v : null;
+  const ok = (v: number) => (v > 0 && v < 100000 ? v : null);
+  const name = title.replace(/\s+/g, " ");
+  // 용량 선택지: 「숫자ml/숫자ml」
+  if (/\d\s*(?:ml|g)\s*\/\s*\d+(?:\.\d+)?\s*(?:ml|g)/i.test(name)) return null;
+  const outside = name.replace(/\([^)]*\)|\[[^\]]*\]/g, " ");
+  const plus = outside.match(/(\d+(?:\.\d+)?)\s*(?:ml|g)?\s*\+\s*(\d+(?:\.\d+)?)\s*(ml|g)(?![a-z])/i);
+  const first = [...outside.matchAll(VOL)][0];
+  if (first || plus) {
+    const base = plus ? Number(plus[1]) + Number(plus[2]) : Number(first![1]);
+    const mult = outside.match(/(?:ml|g)\s*(?:[*x×]\s*(\d+)|(\d+)\s*(?:입|개|매|ea)(?![가-힣a-z]))/i);
+    const n = mult ? Number(mult[1] ?? mult[2]) : 1;
+    return ok(base * (n >= 2 && n <= 20 ? n : 1));
+  }
+  // 이름 괄호 안에만 용량이 있으면(「토너 (250ml)」) 그 하나를 쓴다
+  const inName = [...name.matchAll(VOL)];
+  if (inName.length === 1) return ok(Number(inName[0][1]));
+  if (inName.length > 1) return null;
+  const inVol = [...vol.matchAll(VOL)];
+  return inVol.length === 1 ? ok(Number(inVol[0][1])) : null;
 }
 
 /** 제품명에 적힌 주 성분 함량: 성분 이름 바로 뒤에 나오는 「숫자%」 */
