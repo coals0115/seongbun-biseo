@@ -146,7 +146,7 @@ export default function Concern() {
           <Sec label="이 고민에 쓰는 성분" />
           <p className="note listhint">성분을 누르면 그 성분이 든 제품만 볼 수 있어요</p>
           <div className="cings">
-            {rows.map((r) => {
+            {rows.filter((r) => loading || error || r.n > 0 || DRUG_ONLY.has(r.name)).map((r) => {
               const label = ingLabel(r.name, commonNameOf(r.name));
               const none = !loading && !error && r.n === 0;
               const range = r.ev ? TOPIC[r.ev.topicId].range : null;
@@ -169,7 +169,7 @@ export default function Concern() {
                           {range ? <span>연구로 확인된 함량 {rangeText(range)}</span> : null}
                         </span>
                       )
-                      : <span className="cing-tx">{ING[r.name]?.text ?? "이 고민으로 본 근거 정리는 없어요"}</span>}
+                      : <span className="cing-tx">{ING[r.name]?.text ?? "이 고민에 흔히 쓰는 성분이에요. 근거 정리는 아직 없어요."}</span>}
                   </button>
                   <button
                     type="button"

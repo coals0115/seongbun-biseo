@@ -184,3 +184,9 @@ Deno.test("build: 전성분이 120개를 넘으면 여러 제품 묶음으로 �
   assertEquals([...rows.keys()], ["A2"]);
   assertEquals(skipped, { "전성분이 너무 많음(여러 제품 묶음)": 1 });
 });
+
+Deno.test("구성품 이름은 성분이 아니다: 종류 낱말뿐이거나 띄어 쓴 이름이 종류 낱말로 끝나면", async () => {
+  const { isPartName } = await import("./build-products.ts");
+  for (const n of ["크림", "토너", "PDRN 수분크림", "시카 앰플", "증정품"]) assertEquals(isPartName(n), true, n);
+  for (const n of ["정제수", "호호바씨오일", "세라마이드엔피", "아르간 커넬 오일", "크림쉐어버터"]) assertEquals(isPartName(n), false, n);
+});

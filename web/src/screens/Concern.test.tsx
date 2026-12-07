@@ -63,9 +63,9 @@ const productNames = (c: HTMLElement) => [...c.querySelectorAll(".row .nm")].map
 const countOf = (name: string) => PRODUCTS.filter((p) => p.inci.includes(name)).length;
 
 describe("고민 화면 /concern/:id — 이 고민에 쓰는 성분", () => {
-  it("성분 줄은 이 고민으로 본 근거 세기가 높은 것 → 든 제품이 많은 것 순서고, 든 제품이 없는 줄은 그 뒤다", () => {
+  it("성분 줄은 이 고민으로 본 근거 세기가 높은 것 → 든 제품이 많은 것 순서고, 든 제품이 없는 줄은 약국 약 성분만 맨 뒤에 남는다", () => {
     const { container } = renderConcern("/concern/acne");
-    const want = [...CONCERN.acne.ings].sort((a, b) =>
+    const want = [...CONCERN.acne.ings].filter((n) => countOf(n) > 0 || n === "벤조일퍼옥사이드").sort((a, b) =>
       Number(countOf(b) > 0) - Number(countOf(a) > 0) ||
       (concernEvidence("acne", b)?.grade ?? 0) - (concernEvidence("acne", a)?.grade ?? 0) || countOf(b) - countOf(a)
     );
@@ -87,16 +87,14 @@ describe("고민 화면 /concern/:id — 이 고민에 쓰는 성분", () => {
     expect(first.querySelector(".cing-go")!.textContent).toBe("2개");
   });
 
-  it("든 제품이 0개인 성분은 흐리게 두고 누를 수 없다. 약국 약 성분이라고 적는 것은 벤조일퍼옥사이드뿐이다", () => {
+  it("든 제품이 0개인 성분은 감추고, 약국 약 성분(벤조일퍼옥사이드)만 흐리게 남겨 누를 수 없게 한다", () => {
     const { container, getByText } = renderConcern("/concern/acne");
     const dim = [...container.querySelectorAll(".cing.dim")];
     const bpo = dim.find((n) => n.textContent!.includes("벤조일퍼옥사이드"))!;
     expect((bpo.querySelector(".cing-pick") as HTMLButtonElement).disabled).toBe(true);
     getByText("화장품에는 없어요. 약국 약에 쓰는 성분이에요.");
-    // 아젤라익애씨드도 이 자료에서는 0개지만 약국 약이라고 말하지 않는다
-    const aze = dim.find((n) => n.textContent!.includes("아젤라익애씨드"))!;
-    expect(aze.textContent).toContain("이 성분이 든 제품이 아직 없어요.");
-    expect(aze.textContent).not.toContain("약국");
+    // 아젤라익애씨드는 이 자료에서 0개라 줄이 없다
+    expect(container.textContent).not.toContain("아젤라익");
   });
 
   it("성분 줄을 누르면 주소에 ?ing= 이 붙고 아래 제품 목록이 그 성분으로 좁혀진다. 다시 누르면 풀린다", () => {
@@ -186,7 +184,8 @@ describe("고민 화면 — 고민마다 다른 구역", () => {
     for (const id of Object.keys(CONCERN) as ConcernId[]) {
       const r = renderConcern(`/concern/${id}`);
       r.getByRole("heading", { level: 1, name: CONCERN[id].t });
-      expect(r.container.querySelectorAll(".cing")).toHaveLength(CONCERN[id].ings.length);
+      const shown = CONCERN[id].ings.filter((n) => countOf(n) > 0 || n === "벤조일퍼옥사이드").length;
+      expect(r.container.querySelectorAll(".cing")).toHaveLength(shown);
       r.unmount();
     }
   });

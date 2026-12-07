@@ -301,6 +301,15 @@ const ONE_CHAR_NAMES = new Set(["금", "꿀", "팥", "황", "쌀", "감", "락",
  * 성분 이름으로 보기 어려운 것을 고른다. 변환 뒤에 세어서 0에 가까운지 본다.
  * 낱말이 조사·문장 어미로 끝남(안내 문장 조각), 마침표, 자리 번호가 아닌 쉼표, 1글자, 숫자뿐, 콜론·대괄호, 용량·함량으로 끝남, 괄호 짝이 안 맞음
  */
+/** 제품 종류 낱말뿐이거나 「○○ 수분크림」처럼 종류 낱말로 끝나는 구성품 이름 */
+const PART_WORD = /(?:크림|토너|세럼|로션|앰플|에센스|젤|겔|패드|마스크|미스트|클렌저|폼|오일|밤|스틱|쿠션|팩|본품|리필|증정품?)$/;
+export function isPartName(n: string): boolean {
+  const t = n.trim();
+  if (/^(?:크림|토너|세럼|로션|앰플|에센스|젤|겔|패드|마스크|미스트|클렌저|폼|밤|스틱|쿠션|팩|본품|리필|증정품?)$/.test(t)) return true;
+  // 띄어 쓴 두 낱말 이상이 종류 낱말로 끝나면 구성품 이름이다(성분 이름은 띄어 쓰지 않고 「…오일」은 한 낱말이다)
+  return /\s/.test(t) && PART_WORD.test(t) && !/오일$/.test(t);
+}
+
 export function suspiciousNames(names: Iterable<string>): string[] {
   const out: string[] = [];
   for (const n of new Set(names)) {
@@ -366,7 +375,10 @@ export function build(
     // 고시표 글의 줄바꿈 때문에 이름 가운데에 공백이 끼는 일이 있다(「소듐아세틸레 이티드하이알루로네이트」).
     // 표준명은 붙여 쓰므로 공백을 없애 같은 성분으로 모은다
     const squash = (n: string) => n.replace(/\s+/g, "");
-    const inci = [...new Set(parsed.inci.map(squash))];
+    // 구성품 이름(「크림」, 「1.크림」, 「PDRN 수분크림」)과 잘린 조각(「/석시네이트」)은 성분이 아니다.
+    // 판정·검색에 성분처럼 나오지 않게 뺀다(빼고 나서 3개 미만이면 아래에서 「전성분 없음」으로 뺀다)
+    const odd = new Set(suspiciousNames(parsed.inci));
+    const inci = [...new Set(parsed.inci.filter((n) => !odd.has(n) && !isPartName(n)).map(squash))];
     const inciPct = Object.fromEntries(Object.entries(parsed.pct).map(([k, v]) => [squash(k), v]));
     // 전성분이 없거나(「상세페이지 참조」) 여러 구성품이 섞여 성분으로 읽히지 않으면 뺀다
     if (inci.length < 3) {
