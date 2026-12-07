@@ -60,7 +60,7 @@ async function list(p, dir, specs) {
   const f = `${dir}/list.jsonl`;
   const seen = new Set(readJsonl(f).map((x) => x.no));
   // 페이지를 옮겨 다니면 한 쪽에 1분씩 걸린다(뒤에 있는 탭이라 스크립트가 느리다). 한 번 연 페이지 안에서 목록 HTML 만 받아 읽는다
-  await goto(p, 'https://www.oliveyoung.co.kr/store/main/main.do');
+  await goto(p, 'https://www.oliveyoung.co.kr/store/display/getMCategoryList.do?dispCatNo=100000100010016');
   for (const spec of specs) {
     const [code, catName] = spec.split(':');
     let added = 0, total = '';
@@ -92,7 +92,7 @@ async function list(p, dir, specs) {
         // 429 에 바로 다시 치면 제한이 길어진다. 35분 쉰다
         console.log(`[${elapsed()}] ${catName} ${pg}쪽 HTTP ${res.status} — 35분 쉬고 다시`);
         await sleep(35 * 60 * 1000);
-        await goto(p, 'https://www.oliveyoung.co.kr/store/main/main.do').catch(() => {});
+        await goto(p, 'https://www.oliveyoung.co.kr/store/display/getMCategoryList.do?dispCatNo=100000100010016').catch(() => {});
         pg--;
         continue;
       }
@@ -158,8 +158,8 @@ async function detail(p, dir, gapMs, from = 0, to = Infinity) {
   }
   const todo = items.filter((x) => !done.has(x.no)).sort((a, b) => nth.get(a.no) - nth.get(b.no));
   console.log(`목록 ${items.length} · 받은 것 ${done.size} · 남은 것 ${todo.length} · 간격 ${gapMs}ms`);
-  await goto(p, 'https://www.oliveyoung.co.kr/store/main/main.do');
-  let ok = 0, err = 0, n429 = 0;
+  await goto(p, 'https://www.oliveyoung.co.kr/store/display/getMCategoryList.do?dispCatNo=100000100010016');
+  let ok = 0, err = 0, n429 = 0, streak = 0;
   for (let i = 0; i < todo.length; i++) {
     const { no } = todo[i];
     let r;
@@ -180,17 +180,20 @@ async function detail(p, dir, gapMs, from = 0, to = Infinity) {
     } catch (e) {
       // 페이지가 죽었으면(탭 닫힘·이동) 다시 연다
       console.log(`[${elapsed()}] 페이지 오류: ${e.message.slice(0, 80)} — 다시 엶`);
-      await sleep(5000);
-      await goto(p, 'https://www.oliveyoung.co.kr/store/main/main.do').catch(() => {});
+      await sleep(8000);
+      await goto(p, 'https://www.oliveyoung.co.kr/store/display/getMCategoryList.do?dispCatNo=100000100010016').catch(() => {});
+      await sleep(4000); // 첫 화면이 한 번 더 옮겨 가는 동안 부르면 다시 죽는다
       i--;
-      if (++err > 30) throw new Error('페이지 오류가 30번 넘음');
+      // 잇달아 난 오류만 센다(한 번 성공하면 0으로). 30번 잇달아 나면 멈춘다
+      if (++streak > 30) throw new Error('페이지 오류가 잇달아 30번 넘음');
       continue;
     }
+    streak = 0;
     if (r.status === 429 || r.status === 403) {
       n429++;
       console.log(`[${elapsed()}] HTTP ${r.status} (${n429}번째) — 받은 것 ${ok}. 사람이 확인 화면을 누르거나 35분이 지나면 이어감`);
       await waitHuman(p);
-      await goto(p, 'https://www.oliveyoung.co.kr/store/main/main.do').catch(() => {});
+      await goto(p, 'https://www.oliveyoung.co.kr/store/display/getMCategoryList.do?dispCatNo=100000100010016').catch(() => {});
       i--;
       continue;
     }
