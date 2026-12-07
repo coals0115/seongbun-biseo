@@ -16,7 +16,7 @@ export function PurposeSummary({ inci, onPick }: { inci: string[]; onPick?: (nam
     return (
       <div>
         <Sec label="성분 구성" />
-        <p className="note">성분 사전을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</p>
+        <p className="note">성분 사전을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>
       </div>
     );
   }
@@ -51,7 +51,7 @@ export function PurposeSummary({ inci, onPick }: { inci: string[]; onPick?: (nam
                 <>
                   <p className="note" style={{ margin: "10px 0 0" }}>
                     {picked.group === ETC_GROUP
-                      ? "머리카락용 제품에서 하는 일이나 드문 일로 사전에 적힌 성분이에요: " + picked.parts.map((p) => p.name).join(", ")
+                      ? "성분 사전에 머리카락용 제품에서 하는 일이나 드문 일만 적힌 성분이에요: " + picked.parts.map((p) => p.name).join(", ")
                       : [...new Set(picked.parts.map((p) => p.easy))].join(". ") + "."}
                   </p>
                   <div className="inci" style={{ marginTop: 6 }}>

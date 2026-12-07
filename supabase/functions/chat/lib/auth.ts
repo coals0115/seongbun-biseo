@@ -38,7 +38,7 @@ export async function userClient(
   env: SupabaseEnv | null = supabaseEnv(),
 ): Promise<{ client: SupabaseClient; userId: string } | Response> {
   const m = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(\S+)\s*$/i);
-  if (!m) return errorResponse(401, "로그인이 필요해요");
+  if (!m) return errorResponse(401, "연결이 끊겼어요. 새로고침한 뒤 다시 보내 주세요.");
   if (!env) return errorResponse(500, "서버 설정이 빠졌어요");
   const jwt = m[1];
   const client = createClient(env.url, env.anonKey, {
@@ -49,16 +49,16 @@ export async function userClient(
   try {
     res = await client.auth.getUser(jwt);
   } catch {
-    return errorResponse(503, "로그인을 확인하지 못했어요. 잠시 뒤 다시 보내 주세요");
+    return errorResponse(503, "연결을 확인하지 못했어요. 잠시 뒤 다시 보내 주세요.");
   }
   const { data, error } = res;
   if (error) {
     // 네트워크·인증 서버 오류(재시도 가능, 5xx)는 503, 나머지(만료·위조 토큰)는 401
     const retryable = error.name === "AuthRetryableFetchError" || (error.status ?? 0) >= 500;
     return retryable
-      ? errorResponse(503, "로그인을 확인하지 못했어요. 잠시 뒤 다시 보내 주세요")
-      : errorResponse(401, "로그인이 필요해요");
+      ? errorResponse(503, "연결을 확인하지 못했어요. 잠시 뒤 다시 보내 주세요.")
+      : errorResponse(401, "연결이 끊겼어요. 새로고침한 뒤 다시 보내 주세요.");
   }
-  if (!data.user) return errorResponse(401, "로그인이 필요해요");
+  if (!data.user) return errorResponse(401, "연결이 끊겼어요. 새로고침한 뒤 다시 보내 주세요.");
   return { client, userId: data.user.id };
 }

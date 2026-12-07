@@ -59,7 +59,7 @@ const askReply: UIMessageChunk[] = [
     id: "ask-1",
     data: { type: "ask", id: "ask-1", data: { question: "지금 상태가 어떤가요?", options: OPTIONS } },
   } as UIMessageChunk,
-  ...fixedText("fixed-a", "상태를 골라 주시면 거기에 맞는 처치를 알려 드릴게요."),
+  ...fixedText("fixed-a", "상태를 고르면 지금 할 일을 알려 드릴게요."),
   { type: "finish" },
 ];
 
@@ -152,7 +152,7 @@ describe("AskSheet", () => {
     ask("질문");
     await screen.findByText(UNCONFIRMED_TEXT);
     expect(screen.queryByText("검사 전 답")).toBeNull();
-    expect(screen.queryByText("근거 확인 중")).toBeNull();
+    expect(screen.queryByText("근거 확인중")).toBeNull();
     await waitFor(() => expect(save).toHaveBeenCalled());
     expect(JSON.stringify((save.mock.calls[0] as unknown as [UIMessage[]])[0])).not.toContain("검사 전 답");
   });
@@ -168,7 +168,7 @@ describe("AskSheet", () => {
     const { t } = fakeTransport([err]);
     renderSheet(t);
     ask("아주 긴 질문");
-    expect(await screen.findByRole("alert")).toHaveTextContent("대화가 길어져 더 이어 갈 수 없어요. 새 대화를 눌러 주세요.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("대화가 길어졌어요. 새 대화를 눌러 이어서 물어봐 주세요.");
     expect(screen.queryByRole("button", { name: "다시 보내기" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "새 대화" }));
     await waitFor(() => expect(screen.queryByText("아주 긴 질문")).toBeNull());
@@ -249,7 +249,7 @@ describe("AskSheet", () => {
     await waitFor(() => expect(calls).toHaveLength(1));
   });
 
-  it("도구 결과 제품이 화면 데이터에 있으면 지금 내 기준으로 다시 판정한다", async () => {
+  it("도구 결과 제품이 화면 데이터에 있으면 지금 내 기준으로 다시 확인한다", async () => {
     const frag = new Set(["frag"] as const);
     const p = TEST_PRODUCTS.find((x) => judge(x, frag).level === "out")!;
     const row = {
@@ -264,7 +264,7 @@ describe("AskSheet", () => {
     expect(card.textContent).toContain("향료·착향제");
   });
 
-  it("이번 질문에서만 뺀 조건(avoid)은 내 기준이 없어도 카드 판정에 얹고, 머리에 조건을 적는다", async () => {
+  it("이번 질문에서만 뺀 조건(avoid)은 내 기준이 없어도 카드 결과에 얹고, 머리에 조건을 적는다", async () => {
     const frag = new Set(["frag"] as const);
     const p = TEST_PRODUCTS.find((x) => judge(x, frag).level === "out")!;
     const row = {
@@ -284,13 +284,13 @@ describe("AskSheet", () => {
   it("머리 문구: 기준이 없으면 문장으로 알린다(「내 기준 적용」·「홈」이라고 쓰지 않는다)", () => {
     const { t } = fakeTransport([[]]);
     renderSheet(t, undefined, fakeData());
-    expect(screen.getByText(/내 기준을 아직 안 정했어요. 안전 규칙만 봐요/)).toBeInTheDocument();
+    expect(screen.getByText(/내 기준을 아직 안 정했어요. 안전 규칙만 확인해요/)).toBeInTheDocument();
     expect(screen.queryByText(/내 기준 적용|홈 ·/)).toBeNull();
   });
   it("머리 문구: 기준을 켰으면 몇 개로 보는지", () => {
     const { t } = fakeTransport([[]]);
     renderSheet(t, undefined, fakeData({ rules: new Set(["frag"] as const) }));
-    expect(screen.getByText(/내 기준 1개로 봐요/)).toBeInTheDocument();
+    expect(screen.getByText(/내 기준 1개로 확인해요/)).toBeInTheDocument();
   });
 
   it("기준 저장을 기다리는 동안 보내기는 바쁨, 그 사이 닫으면 보내지 않는다", async () => {

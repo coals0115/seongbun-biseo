@@ -1,4 +1,4 @@
-// 판정 칩·근거 등급 칸 (프로토타입 stamp·grade·LV·GR)
+// 결과 칩(통과·감점·제외)·근거 세기 칸 (프로토타입 stamp·grade·LV·GR)
 import { activeRules, GOOD, ruleMatches, type RuleId } from "@core/mod.ts";
 
 export type Level = "pass" | "cut" | "out";
@@ -6,7 +6,7 @@ export type Level = "pass" | "cut" | "out";
 export const LV: Record<Level, [string, string]> = {
   pass: ["통과", "내 기준을 통과했어요"],
   cut: ["감점", "감점 기준에 걸렸어요"],
-  out: ["제외", "내 기준에서 제외돼요"],
+  out: ["제외", "제외 기준에 걸렸어요"],
 };
 
 export const GR: Record<number, string> = {

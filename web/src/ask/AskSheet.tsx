@@ -39,24 +39,36 @@ function defaultTransport(): ChatTransport<UIMessage> {
   });
 }
 
-/** 오류를 사용자 문장으로. 함수 오류 글(JSON { error })이 있으면 그 글 */
-export const TOO_LONG_TEXT = "대화가 길어져 더 이어 갈 수 없어요. 새 대화를 눌러 주세요.";
+export const TOO_LONG_TEXT = "대화가 길어졌어요. 새 대화를 눌러 이어서 물어봐 주세요.";
+export const SEND_FAIL_TEXT = "질문을 보내지 못했어요. 새로고침한 뒤 다시 보내 주세요.";
+export const LIMIT_10MIN_TEXT = "질문이 많아서 잠깐 쉬어 가요. 10분쯤 뒤에 다시 물어봐 주세요.";
+export const LIMIT_DAY_TEXT = "오늘 물어볼 수 있는 횟수를 다 썼어요. 내일 다시 물어봐 주세요.";
 
+/**
+ * 오류를 사용자 문장으로. 함수 오류 글(JSON { error })은 화면에 그대로 쓰지 않는다: 「POST 만 받아요」,
+ * 「messages 배열이 필요해요」 같은 개발자 말이 섞여 있다. 상태 코드(와 서버가 붙인 code)로 사용자가 할 수 있는 일을 말하고,
+ * 서버 글은 콘솔에만 남긴다
+ */
 export function errorText(e: Error): string {
   const { statusCode, responseBody } = e as { statusCode?: number; responseBody?: string };
   if (e.name === "SessionError") return "연결을 준비하지 못했어요. 다시 보내 주세요.";
+  if (typeof statusCode !== "number") return "연결이 끊겼어요. 인터넷 연결을 확인하고 다시 보내 주세요.";
+  let code = "";
+  let serverText = responseBody ?? "";
+  try {
+    const j = JSON.parse(responseBody ?? "");
+    if (typeof j?.code === "string") code = j.code;
+    if (typeof j?.error === "string") serverText = j.error;
+  } catch {
+    // JSON 이 아니면 받은 글 그대로 콘솔에 남긴다
+  }
+  console.warn("[성분 비서] 물어보기 오류:", statusCode, serverText.slice(0, 200));
   if (statusCode === 413) return TOO_LONG_TEXT;
   if (statusCode === 401 || statusCode === 403) return "연결이 끊겼어요. 새로고침한 뒤 다시 보내 주세요.";
-  if (typeof statusCode === "number") {
-    try {
-      const j = JSON.parse(responseBody ?? "");
-      if (typeof j?.error === "string" && j.error) return j.error;
-    } catch {
-      // JSON 이 아니면 아래 일반 문장
-    }
-    return "답을 받지 못했어요. 잠시 뒤 다시 보내 주세요.";
-  }
-  return "연결이 끊겼어요. 인터넷 연결을 확인하고 다시 보내 주세요.";
+  if (statusCode === 429) return code === "limit_day" ? LIMIT_DAY_TEXT : LIMIT_10MIN_TEXT;
+  // 400·405(요청 모양이 틀림: 옛 화면 파일일 때)와 500(서버 설정)은 다시 보내도 같아서 새로고침을 권한다
+  if (statusCode < 500 || statusCode === 500) return SEND_FAIL_TEXT;
+  return "답을 받지 못했어요. 잠시 뒤 다시 보내 주세요.";
 }
 
 /** 화면마다 추천 질문(프로토타입 suggestions 중 실제 함수로 답할 수 있는 것) */
@@ -69,7 +81,7 @@ function suggestions(ctx: AskContext, flagged: boolean): string[] {
 
 export interface AskSheetProps {
   context: AskContext;
-  /** 열자마자 보낼 질문(검색 화면의 「물어보기로 질문하기」) */
+  /** 열자마자 보낼 질문(검색 화면의 「이대로 물어보기」) */
   initialText?: string;
   onClose: () => void;
   transport?: ChatTransport<UIMessage>;
@@ -183,7 +195,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
     : context.topic && Object.hasOwn(TOPIC, context.topic)
     ? `${TOPIC[context.topic].name} 보는 중`
     : "";
-  const rulesLabel = rules.size > 0 ? `내 기준 ${rules.size}개로 봐요` : "내 기준을 아직 안 정했어요. 안전 규칙만 봐요";
+  const rulesLabel = rules.size > 0 ? `내 기준 ${rules.size}개로 확인해요` : "내 기준을 아직 안 정했어요. 안전 규칙만 확인해요";
   const shownProduct = context.productId ? map.get(context.productId) : undefined;
   const flagged = shownProduct ? judge(shownProduct, rules).level !== "pass" : false;
 
@@ -212,7 +224,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
       {/* 기준을 하나도 안 켰으면 서버는 안전 규칙만 본다. 「내 기준 적용」이라고 하면 통과가 내 기준 통과처럼 읽힌다 */}
       <span className="ctx">{[ctxLabel, rulesLabel].filter(Boolean).join(" · ")}</span>
       <div className="msg bot">
-        <p>성분, 제품, 트러블 무엇이든 물어보세요. 답마다 출처를 달아 드려요.</p>
+        <p>성분, 제품, 트러블 무엇이든 물어보세요. 성분 효과를 말할 때는 출처를 달아 드려요.</p>
       </div>
       {messages.length === 0
         ? (

@@ -28,10 +28,10 @@ describe("내 기준 /criteria", () => {
   it("선택지는 처음 기준 4개 + 골라 켜는 기준 8개, 안전 규칙 칸은 스위치가 없고 잠금 표시", () => {
     const { getAllByRole, getByText } = renderAt("/criteria", "/criteria", <Criteria />, fakeData());
     expect(getAllByRole("switch")).toHaveLength(12);
-    const lock = getByText("여드름에 스테로이드 금지").closest(".sw")!;
+    const lock = getByText("스테로이드 제외").closest(".sw")!;
     expect(lock).toHaveClass("locked");
     expect(lock.getAttribute("role")).toBeNull();
-    expect(lock.textContent).toContain("항상 적용");
+    expect(lock.textContent).toContain("항상 켜져 있어요");
   });
 
   it("켠 규칙은 aria-checked 로 보이고, 끄면 setRule(id, false)", () => {
@@ -62,27 +62,27 @@ describe("내 기준 /criteria", () => {
     const setRule = vi.fn(async () => {});
     const setConcerns = vi.fn(async () => {});
     const { getByRole } = renderAt("/criteria", "/criteria", <Criteria />, fakeData({ setRule, setConcerns }));
-    fireEvent.click(getByRole("button", { name: "여드름" }));
+    fireEvent.click(getByRole("button", { name: "여드름·트러블" }));
     expect(setConcerns).toHaveBeenCalledWith(["acne"]);
     expect(setRule).toHaveBeenCalledWith("come", true);
   });
 
-  it("「추가」는 첫 추천이 아니라 입력한 글 그대로 넣는다", () => {
+  it("「넣기」는 첫 추천이 아니라 입력한 글 그대로 넣는다", () => {
     const setRule = vi.fn(async () => {});
     const { getByLabelText, getByRole } = renderAt("/criteria", "/criteria", <Criteria />, fakeData({ setRule }));
     // 「글라이콜」이 든 성분은 많지만(부틸렌글라이콜 등) 그 가운데 하나를 대신 넣지 않는다
     fireEvent.change(getByLabelText("피할 성분 이름"), { target: { value: "글라이콜" } });
-    fireEvent.click(getByRole("button", { name: "추가" }));
+    fireEvent.click(getByRole("button", { name: "넣기" }));
     expect(setRule).toHaveBeenCalledTimes(1);
     expect(setRule).toHaveBeenCalledWith("x:out:글라이콜", true);
   });
 
-  it("「추가」: 띄어쓰기만 다른 같은 이름이 제품 전성분에 있으면 그 이름으로 넣고, 추천을 누르면 그 추천을 넣는다", () => {
+  it("「넣기」: 띄어쓰기만 다른 같은 이름이 제품 전성분에 있으면 그 이름으로 넣고, 추천을 누르면 그 추천을 넣는다", () => {
     const setRule = vi.fn(async () => {});
     const name = TEST_PRODUCTS.flatMap((p) => p.inci).find((i) => i === "부틸렌글라이콜")!;
     const { getByLabelText, getByRole, getAllByRole } = renderAt("/criteria", "/criteria", <Criteria />, fakeData({ setRule }));
     fireEvent.change(getByLabelText("피할 성분 이름"), { target: { value: "부틸렌 글라이콜" } });
-    fireEvent.click(getByRole("button", { name: "추가" }));
+    fireEvent.click(getByRole("button", { name: "넣기" }));
     expect(setRule).toHaveBeenLastCalledWith(`x:out:${name}`, true);
 
     fireEvent.change(getByLabelText("피할 성분 이름"), { target: { value: "나이아신" } });
@@ -99,12 +99,12 @@ describe("내 기준 /criteria", () => {
       fakeData({ setRule, rules: new Set<RuleId>(["x:out:다이메티콘"]) }),
     );
     fireEvent.change(getByLabelText("피할 성분 이름"), { target: { value: "디메치콘" } });
-    fireEvent.click(getByRole("button", { name: "추가" }));
+    fireEvent.click(getByRole("button", { name: "넣기" }));
     await findByText("이미 넣어 둔 성분이에요");
     expect(setRule).not.toHaveBeenCalled();
   });
 
-  it("스위치를 누르면 저장을 먼저 부르고, 판정이 바뀐 제품 수는 그 뒤에 세어 알린다", async () => {
+  it("스위치를 누르면 저장을 먼저 부르고, 결과가 바뀐 제품 수는 그 뒤에 세어 알린다", async () => {
     const order: string[] = [];
     const setRule = vi.fn(async () => {
       order.push("setRule");
@@ -115,8 +115,8 @@ describe("내 기준 /criteria", () => {
     fireEvent.click(getByRole("switch", { name: /향이 들어간 건 피하고 싶어요/ }));
     // 누른 그 자리에서는 저장만 불렀고, 아직 세지 않았다
     expect(order).toEqual(["setRule"]);
-    expect(queryByText(/판정이 바뀐 제품/)).toBeNull();
-    await findByText(/판정이 바뀐 제품이 \d+개 있어요/);
+    expect(queryByText(/결과가 바뀐 제품/)).toBeNull();
+    await findByText(/결과가 바뀐 제품이 \d+개 있어요/);
   });
 
   it("글자를 누르면 스위치는 그대로고 설명이 펼쳐진다. 스위치만 켜고 끈다", () => {
@@ -159,16 +159,16 @@ describe("내 기준 /criteria", () => {
     getByText(/내 기준은 피부 타입, 고민, 피할 성분 세 가지예요/);
   });
 
-  it("판정이 바뀌면 알림의 「보기」로 바뀐 제품 목록을 볼 수 있다", async () => {
+  it("결과가 바뀌면 알림의 「바뀐 제품 보기」로 바뀐 제품 목록을 볼 수 있다", async () => {
     const hit = TEST_PRODUCTS.filter((p) => judge(p, new Set<RuleId>()).level !== judge(p, new Set<RuleId>(["frag"])).level);
     expect(hit.length).toBeGreaterThan(5);
     const { getByRole, findByRole, container, queryByText } = renderAt("/criteria", "/criteria", <Criteria />, fakeData());
-    expect(queryByText(/방금 판정이 바뀐 제품/)).toBeNull();
+    expect(queryByText(/방금 결과가 바뀐 제품/)).toBeNull();
     fireEvent.click(getByRole("switch", { name: /향이 들어간 건 피하고 싶어요/ }));
-    const view = await findByRole("button", { name: "보기" });
-    const list = container.querySelector('[aria-label="판정이 바뀐 제품"]')!;
+    const view = await findByRole("button", { name: "바뀐 제품 보기" });
+    const list = container.querySelector('[aria-label="결과가 바뀐 제품"]')!;
     expect(list.querySelectorAll(".row").length).toBe(Math.min(5, hit.length));
-    expect(list.closest("div[tabindex]")!.textContent).toContain(`방금 판정이 바뀐 제품 ${hit.length}`);
+    expect(list.closest("div[tabindex]")!.textContent).toContain(`방금 결과가 바뀐 제품 ${hit.length}`);
     fireEvent.click(view);
     expect(document.activeElement).toBe(list.closest("div[tabindex]"));
   });

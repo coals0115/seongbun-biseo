@@ -4,7 +4,7 @@ import data from "./prototype.json" with { type: "json" };
 export type BaseRuleId = "frag" | "come" | "alc" | "talc" | "ster";
 /** 골라 켜는 기준. 해롭다는 판정이 아니라 「피하고 싶은 사람이 켜는」 거르기다 */
 export type ExtraRuleId = "etoh" | "paraben" | "silicone" | "sulfate" | "peg" | "mineral" | "dye" | "phenoxy";
-/** 사용자가 직접 고른 성분: `x:out:성분이름` · `x:cut:성분이름` */
+/** 사용자가 직접 넣은 피할 성분: `x:out:성분이름` · `x:cut:성분이름` */
 export type CustomRuleId = `x:${"out" | "cut"}:${string}`;
 export type RuleId = BaseRuleId | ExtraRuleId | CustomRuleId;
 
@@ -141,6 +141,13 @@ const COMEDOGENIC: string[] = [
 /** prototype.json 의 label 을 바꾼다. 향료 규칙은 25종 말고 향료·에센셜오일도 잡으므로 이름도 그것을 말한다(화면에 들어가니 짧게) */
 const LABELS: Partial<Record<RuleId, string>> = {
   frag: "향료·착향제·에센셜오일 제외",
+  // 「금지」는 이 앱의 「제외」와 다른 낱말이라 「제외」로 맞춘다
+  ster: "스테로이드 제외",
+};
+
+/** prototype.json 의 sub(기준 설명)를 바꾼다. 「빼지 않고」를 이 앱의 낱말 「제외」로 맞춘다 */
+const SUBS: Partial<Record<RuleId, string>> = {
+  come: "여드름 피부용. 근거가 약해서 제외하지 않고 감점만 해요",
 };
 
 /** prototype.json 의 hits 를 이 목록으로 바꾼다. prototype.json 은 프로토타입에서 뽑은 원본이라 손으로 고치지 않는다 */
@@ -191,7 +198,7 @@ function toRules(raw: RawRule[], locked: boolean): Rule[] {
   return raw.map(({ id, label, sub, kind, hits }) => ({
     id,
     label: LABELS[id] ?? label,
-    sub,
+    sub: SUBS[id] ?? sub,
     kind,
     hits: [...new Set((HITS[id] ?? hits).flatMap(spellingVariants))],
     ...(PATTERNS[id] ? { pattern: PATTERNS[id] } : {}),
@@ -315,7 +322,7 @@ export function customRule(id: string): Rule | null {
   const name = m[2].trim();
   return {
     id: id as CustomRuleId,
-    label: m[1] === "out" ? "내가 고른 성분 제외" : "내가 고른 성분 감점",
+    label: m[1] === "out" ? "내가 넣은 성분 제외" : "내가 넣은 성분 감점",
     sub: name,
     kind: m[1] as "out" | "cut",
     // 옛 표기로 넣어도(디메치콘) 표준명(다이메티콘)이 든 제품을 잡게 표준명의 표기 변형도 넣는다

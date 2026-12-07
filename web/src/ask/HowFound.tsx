@@ -1,5 +1,5 @@
 // 「이 결과를 어떻게 찾았나」: 물어보기 답 하나가 실제로 거친 단계.
-// data-progress(useChat onData 로만 온다, 분류 결과)와 메시지에 남은 도구·되묻기·처치·근거 검사 파트로 만든다
+// data-progress(useChat onData 로만 온다, 분류 결과)와 메시지에 남은 도구·되묻기·트러블 안내·근거 검사 파트로 만든다
 import { useState } from "react";
 import type { UIMessage } from "ai";
 import { dataOf, sealOf, type GroundData } from "./ground";
@@ -27,17 +27,17 @@ const ROUTE: Record<string, string> = {
 };
 
 const TOOL: Record<string, [string, Kind]> = {
-  searchEvidence: ["논문·식약처 고시에서 근거를 찾았어요", "rag"],
+  searchEvidence: ["논문과 식약처 기준에서 근거를 찾았어요", "rag"],
   concernIngredients: ["그 고민에 쓰는 성분을 찾았어요", "db"],
-  findProducts: ["그 성분이 든 제품을 찾아 내 기준에 대어 봤어요", "db"],
-  findCategory: ["제품을 찾아 내 기준에 대어 봤어요", "db"],
-  getProduct: ["제품의 전성분을 내 기준에 대어 봤어요", "db"],
-  checkRoutine: ["아침·저녁 어디에 쓰는지, 같이 써도 되는지 봤어요", "db"],
-  checkIngredients: ["붙여 넣은 전성분을 내 기준에 대어 봤어요", "db"],
-  careFor: ["상태에 맞는 처치표를 찾았어요", "db"],
+  findProducts: ["그 성분이 든 제품을 찾아 내 기준으로 확인했어요", "db"],
+  findCategory: ["제품을 찾아 내 기준으로 확인했어요", "db"],
+  getProduct: ["제품의 전성분을 내 기준으로 확인했어요", "db"],
+  checkRoutine: ["아침·저녁 어디에 쓰는지, 같이 써도 되는지 확인했어요", "db"],
+  checkIngredients: ["붙여 넣은 전성분을 내 기준으로 확인했어요", "db"],
+  careFor: ["상태에 맞는 할 일을 찾았어요", "db"],
 };
 
-const KIND_LABEL: Record<Kind, string> = { rag: "출처", db: "데이터", llm: "질문 읽기", chk: "확인" };
+const KIND_LABEL: Record<Kind, string> = { rag: "출처", db: "제품 정보", llm: "질문 읽기", chk: "확인" };
 
 /** 도구 입력에서 사람이 읽을 것만 한국어로: 무엇으로 찾았나 */
 const INPUT_LABEL: Record<string, string> = {
@@ -45,7 +45,7 @@ const INPUT_LABEL: Record<string, string> = {
   ingredient: "성분",
   category: "종류",
   concern: "고민",
-  maxPrice: "가격 상한",
+  maxPrice: "최대 가격",
 };
 const brief = (x: unknown) => {
   if (!x || typeof x !== "object") return "";
@@ -84,12 +84,12 @@ export function howSteps(progress: Progress[], message: UIMessage | undefined): 
       else steps.push([label, kind, d]);
       continue;
     }
-    if (part.type === "data-ask") steps.push(["상태를 먼저 물었어요", "llm", "상태마다 처치가 달라요"]);
-    if (part.type === "data-care") steps.push(["상태에 맞는 처치표를 찾았어요", "db", "처치 순서와 하지 말 것"]);
+    if (part.type === "data-ask") steps.push(["상태를 먼저 물었어요", "llm", "상태마다 할 일이 달라요"]);
+    if (part.type === "data-care") steps.push(["상태에 맞는 할 일을 찾았어요", "db", "할 일 순서와 하지 말 것"]);
     const g = dataOf<GroundData>(part, "ground");
     if (!g || g.preamble || g.empty || g.fixed || fixed.has(g.draftId)) continue;
     const title = "답을 출처와 맞춰 봤어요";
-    if (g.error) check = [title, "chk", "확인하다 문제가 생겨 답을 숨겼어요"];
+    if (g.error) check = [title, "chk", "확인하다 문제가 생겨 답을 보여 드리지 않았어요"];
     else if (g.pass && Array.isArray(g.scrubbed)) {
       const how = g.fallback
         ? "출처로 확인되지 않는 내용이 많아 답을 내지 않았어요"

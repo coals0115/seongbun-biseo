@@ -32,11 +32,11 @@ Deno.test("실데이터 표기 「레틴알」·「하이드록시피나콜론�
   assertEquals(formOf(P["A000000254656"], "ret"), { ing: "레틴알", form: "레티날" });
   assertEquals(formOf(P["A000000251856"], "ret"), { ing: "하이드록시피나콜론레티노에이트", form: "기타 레티노이드" });
 });
-Deno.test("함량은 모르지만 기능성 고시 원료면 고시 함량으로 근거 범위 안", () => {
+Deno.test("함량은 모르지만 기능성 고시 원료면 고시 함량으로 「연구로 확인된 함량」", () => {
   const p = P["A000000268189"]; // 이니스프리 비타민C 그린티 엔자임 세럼, pct 없음
   assertEquals(p.fn, "아스코빌테트라이소팔미테이트");
-  assertEquals(rangeOf(p, p.fn!), { inRange: true, label: "근거 범위 안" });
-  assertEquals(amountText(p, p.fn!), "기능성(2%)");
+  assertEquals(rangeOf(p, p.fn!), { inRange: true, label: "연구로 확인된 함량" });
+  assertEquals(amountText(p, p.fn!), "기능성 화장품 기준 2%");
 });
 Deno.test("제품명에 나온 형태를 전성분 순서보다 먼저 고른다 (HPR이 앞에 있어도 레티놀 제품은 레티놀)", async () => {
   const { isKnown } = await import("./amount.ts");

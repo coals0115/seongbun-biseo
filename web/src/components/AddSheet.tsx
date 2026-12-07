@@ -1,4 +1,4 @@
-// 화장대에 담기 시트 (프로토타입 openAdd). 여러 개를 연달아 담고, 담을 때마다 지킬 것을 바로 알려 준다
+// 내 화장대에 담기 시트 (프로토타입 openAdd). 여러 개를 연달아 담고, 담을 때마다 지킬 것을 바로 알려 준다
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { combosFor, judge } from "@core/mod.ts";
 import { goodsNoOf } from "../data/products";
@@ -37,9 +37,9 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
   let body: ReactNode;
   if (isLink && !no) {
     // 쿠팡 같은 다른 쇼핑몰 주소, 올리브영 단축 주소(상품 번호가 없는 주소)
-    body = <p className="note">올리브영 상품 주소(goodsNo 가 든 주소)만 찾을 수 있어요. 제품 이름으로 찾아보세요.</p>;
+    body = <p className="note">올리브영 상품 페이지 주소만 찾을 수 있어요. 제품 이름으로 찾아보세요.</p>;
   } else if (isLink && !linked) {
-    body = <p className="note">아직 성분 비서에 없는 제품이에요.</p>;
+    body = <p className="note">아직 성분 비서에 없는 제품이라 담을 수 없어요. 성분은 전성분 확인에서 바로 볼 수 있어요.</p>;
   } else {
     // 검색 화면과 같은 방식으로 찾는다(여러 낱말·성분·종류). 담아 둔 제품을 먼저, 그다음 인기순
     const rank = (p: { rank?: number | null }) => p.rank ?? 1e9;
@@ -86,11 +86,11 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
                           </>
                         )}
                         <br />
-                        {n.length ? `같이 쓸 때 지킬 것: ${n.map((c) => c.act).join(" / ")}` : "화장대 제품과 같이 써도 괜찮아요."}
+                        {n.length ? `같이 쓸 때 지킬 것: ${n.map((c) => c.act).join(" / ")}` : "내 화장대 제품과 같이 써도 괜찮아요."}
                       </>,
                     );
                   } catch {
-                    setLive("저장하지 못했어요. 다시 눌러 주세요");
+                    setLive(inS ? "빼지 못했어요. 다시 눌러 주세요." : "담지 못했어요. 다시 눌러 주세요.");
                   }
                 }}
               >
@@ -106,12 +106,12 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
 
   return (
     <Sheet
-      title="화장대에 제품 담기"
+      title="내 화장대에 담기"
       onClose={close}
       footer={
         <div className="sfoot">
           <button type="button" className={"save" + (shelf.length ? "" : " ghost")} style={{ width: "100%" }} onClick={close}>
-            {shelf.length ? `완료 (화장대 ${shelf.length}개)` : "닫기"}
+            {shelf.length ? `다 담았어요 (${shelf.length}개)` : "닫기"}
           </button>
         </div>
       }

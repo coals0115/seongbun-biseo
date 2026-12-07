@@ -5,6 +5,7 @@ import {
   amountText,
   claimsOf,
   combosFor,
+  commonNameOf,
   compareValue,
   CONCERN,
   formOf,
@@ -30,6 +31,7 @@ import { ComboCard, SAFE } from "../components/ComboCard";
 import { ProductList } from "../components/ProductRow";
 import { CONCERN_IDS } from "../components/pickers";
 import { GR, Grade, ingKind, LV, perMlText, Stamp, won } from "../components/verdict";
+import { ingLabel } from "../lib/words";
 
 const CEV = { yes: "근거 있음", none: "근거 없음·약함", law: "화장품에 쓸 수 없는 표현" } as const;
 const SLOT = { am: "아침", pm: "저녁", both: "아침·저녁" } as const;
@@ -71,11 +73,11 @@ export default function Product() {
             </div>
           </div>
           <p className="note">
-            이 제품은 전성분을 아직 받지 못해서 내 기준으로 판정하지 못했어요. 제품 상자의 전성분을 사진으로 찍거나, 올리브영 상세페이지의 전성분을 복사해 붙여 넣으면 바로 판정해 드려요.
+            이 제품은 전성분을 아직 받지 못해서 내 기준으로 확인하지 못했어요. 제품 상자의 전성분을 사진으로 찍거나, 올리브영 상세페이지의 전성분을 복사해 붙여 넣으면 바로 확인할 수 있어요.
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="btn-line" style={{ background: "var(--accent)", color: "var(--on-accent)" }} onClick={() => navigate(`/check?for=${encodeURIComponent(pend.id)}`)}>
-              전성분으로 바로 확인하기
+              전성분으로 확인하기
             </button>
             <a className="btn-line" href={pend.url} target="_blank" rel="noreferrer">올리브영에서 전성분 보기</a>
           </div>
@@ -89,8 +91,17 @@ export default function Product() {
         <TopBar title="제품" />
         <main className="screen">
           <p className="note">
-            {loading ? "제품을 불러오는 중이에요." : error ? "제품을 불러오지 못했어요. 새로고침해 주세요." : "아직 성분 비서에 없는 제품이에요."}
+            {loading
+              ? "제품을 불러오는 중이에요."
+              : error
+              ? "제품을 불러오지 못했어요. 새로고침해 주세요."
+              : "아직 성분 비서에 없는 제품이에요. 전성분을 붙여 넣으면 바로 확인할 수 있어요."}
           </p>
+          {loading || error ? null : (
+            <button type="button" className="btn-line" style={{ background: "var(--accent)", color: "var(--on-accent)" }} onClick={() => navigate("/check")}>
+              전성분으로 확인하기
+            </button>
+          )}
         </main>
       </>
     );
@@ -139,7 +150,7 @@ export default function Product() {
       <div>
         <Sec
           label={me ? `같은 성분, 더 싼 ${p.cat}` : `같은 성분, 함량이 확인된 ${p.cat}`}
-          // 가 봐야 비교할 제품이 하나도 없으면(「조건에 맞는 제품이 없어요」) 길을 내지 않는다
+          // 가 봐야 비교할 제품이 하나도 없으면(「맞는 제품이 없어요」) 길을 내지 않는다
           btn={cmp.known.length + cmp.unknown.length
             ? ["가성비 전체 보기", () => navigate(`/topic/${pa}?cat=${encodeURIComponent(p.cat)}&form=${encodeURIComponent(f.form)}`)]
             : undefined}
@@ -152,7 +163,7 @@ export default function Product() {
                 {r ? " · " + r.label : ""}
               </>
             )
-            : `이 제품은 함량이 공개되지 않아 가성비를 계산할 수 없어요. 아래는 같은 형태(${f.form}) 중 함량이 확인된 제품이에요.`}
+            : `이 제품은 함량을 적지 않아서 가성비를 계산할 수 없어요. 아래는 같은 형태(${f.form}) 중 함량이 확인된 제품이에요.`}
         </p>
         {alts.length ? <ProductList products={alts.map((x) => x.product)} why={why} /> : (
           <p className="note">
@@ -196,12 +207,12 @@ export default function Product() {
     try {
       await data.addToShelf(p.id);
     } catch {
-      setToast({ msg: "담지 못했어요. 다시 눌러 주세요" });
+      setToast({ msg: "담지 못했어요. 다시 눌러 주세요." });
       return;
     }
     const k = combosFor([...others, p], p.id).filter((c) => c.act !== SAFE).length;
     setToast({
-      msg: k ? `내 화장대에 담았어요. 같이 쓸 때 지킬 것이 ${k}개 있어요` : "내 화장대에 담았어요",
+      msg: k ? `내 화장대에 담았어요. 같이 쓸 때 지킬 것이 ${k}개 있어요.` : "내 화장대에 담았어요",
       undo: () => void data.removeFromShelf(p.id).catch(() => {}),
     });
   };
@@ -244,7 +255,7 @@ export default function Product() {
                 color: inShelf ? "var(--t1)" : "var(--on-accent)",
               }}
             >
-              {inShelf ? "화장대에 담김 · 보기" : "+ 내 화장대에 담기"}
+              {inShelf ? "내 화장대에서 보기" : "내 화장대에 담기"}
             </button>
           </div>
         </div>
@@ -263,7 +274,7 @@ export default function Product() {
           {noRules
             ? (
               <p className="note" style={{ margin: 0 }}>
-                피하고 싶은 성분을 정하면 이 제품이 나한테 맞는지 바로 판정해 드려요. 지금은 안전 규칙만 봤고, 걸리는 것은 없어요.{" "}
+                피할 성분을 정하면 이 제품이 나한테 맞는지 바로 확인할 수 있어요. 지금은 안전 규칙만 확인했고, 걸리는 것은 없어요.{" "}
                 <button type="button" className="linkbtn" onClick={() => navigate("/criteria")}>내 기준 정하기</button>
               </p>
             )
@@ -328,7 +339,7 @@ export default function Product() {
                     {byConcern.map(({ c, have }) => (
                       <div key={c}>
                         <b>내 고민 {CONCERN[c].t}에 쓰는 성분</b>
-                        <div className="good-list">{have.map((i) => <span key={i}>{CHECK}{i}</span>)}</div>
+                        <div className="good-list">{have.map((i) => <span key={i}>{CHECK}{ingLabel(i, commonNameOf(i))}</span>)}</div>
                       </div>
                     ))}
                     {otherGood.length
@@ -397,7 +408,7 @@ export default function Product() {
                   </>
                 )
                 : !cs.length
-                ? <p className="note">화장대 제품과 같이 써도 괜찮아요.</p>
+                ? <p className="note">내 화장대 제품과 같이 써도 괜찮아요.</p>
                 : null}
             </div>
           )
@@ -406,7 +417,7 @@ export default function Product() {
         {alt}
 
         <button type="button" className="btn-line" onClick={add}>
-          {inShelf ? "화장대에서 보기" : "내 화장대에 담기"}
+          {inShelf ? "내 화장대에서 보기" : "내 화장대에 담기"}
         </button>
         <button
           type="button"
@@ -425,7 +436,7 @@ export default function Product() {
             }
           }}
         >
-          이 판정 공유하기
+          이 결과 공유하기
         </button>
       </main>
       {ing ? <IngredientSheet name={ing} onClose={() => setIng(null)} /> : null}

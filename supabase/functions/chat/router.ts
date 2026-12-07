@@ -136,7 +136,8 @@ export function dermReasonOf(text: string): DermReason {
   return new RegExp(`${PREG}|${BABY}`).test(text.normalize("NFC")) ? "preg" : "general";
 }
 
-const norm = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim();
+// 가운뎃점 앞뒤 띄어쓰기는 무시한다: 선택지 글이 「하얀 좁쌀 · 블랙헤드」에서 「하얀 좁쌀·블랙헤드」로 바뀌어도 옛 대화의 답을 알아본다
+const norm = (s: string) => s.normalize("NFC").replace(/\s*·\s*/g, "·").replace(/\s+/g, " ").trim();
 
 /** 마지막 user 글이 되묻기 선택지 라벨과 같으면 그 답. 「깊고 단단하고 아픔」은 피부과 */
 export function readAskAnswer(messages: { role: string; text: string }[]): CareState | "derm" | null {

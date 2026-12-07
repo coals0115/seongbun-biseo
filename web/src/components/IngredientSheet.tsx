@@ -50,14 +50,14 @@ export function IngredientSheet({ name, onClose }: { name: string; onClose: () =
           <>
             <p style={BIG}>{fromName}</p>
             <p style={SMALL}>
-              {failed ? "성분 사전을 불러오지 못해서 넣는 이유는 보여 드리지 못했어요." : "왜 넣는지는 성분 사전에 아직 설명이 없어요."}
+              {failed ? "성분 사전을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요." : "왜 넣는지는 성분 사전에 아직 설명이 없어요."}
             </p>
           </>
         )
         : (
           <p style={{ margin: 0, fontSize: 15 }}>
             {failed
-              ? "성분 사전을 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요."
+              ? "성분 사전을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요."
               : info
               ? "쉬운 설명이 아직 없어요. 성분 사전에 적힌 내용은 「자세히」에서 볼 수 있어요."
               : "성분 사전에 아직 설명이 없는 성분이에요."}
@@ -67,7 +67,7 @@ export function IngredientSheet({ name, onClose }: { name: string; onClose: () =
         ? <p style={SMALL}>{d ? "제품에서 하는 일" : "이런 일로도 넣어요"}: {(d ? [...new Set(ps.main.map((p) => p.group))] : rest).join(", ")}</p>
         : null}
       {hair.length && (d || lead) ? <p style={SMALL}>머리카락용 제품에서는: {hair.join(", ")}</p> : null}
-      {d && failed ? <p className="note" style={{ margin: 0 }}>성분 사전을 불러오지 못해서 하는 일은 보여 드리지 못했어요.</p> : null}
+      {d && failed ? <p className="note" style={{ margin: 0 }}>성분 사전을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.</p> : null}
       {hit
         ? (
           <div className="callout" style={{ background: "var(--fill)" }}>

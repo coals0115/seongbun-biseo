@@ -60,7 +60,7 @@ export default function Topic() {
         {t.range || t.caution
           ? (
             <div className="callout">
-              {t.range ? <span><b>연구로 확인된 농도</b> {t.range.min === t.range.max ? t.range.min : `${t.range.min}-${t.range.max}`}{t.range.unit} · {g(t.range.note)}</span> : null}
+              {t.range ? <span><b>연구로 확인된 함량</b> {t.range.min === t.range.max ? t.range.min : `${t.range.min}-${t.range.max}`}{t.range.unit} · {g(t.range.note)}</span> : null}
               {t.caution ? <span><b>쓸 때</b> {g(t.caution)}</span> : null}
             </div>
           )

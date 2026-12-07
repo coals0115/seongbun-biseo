@@ -1,7 +1,7 @@
 // 내 화장대 (프로토타입 vShelf): 고민 → 맞는 성분, 아침·저녁 루틴, 요일표, 같이 쓸 때 지킬 것, 담아 둔 제품
 import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { actsOf, ACTN, CONCERN, combosFor, DAYS, isSun, routine, weekPlan, type Product } from "@core/mod.ts";
+import { actsOf, ACTN, commonNameOf, CONCERN, combosFor, DAYS, isSun, routine, weekPlan, type Product } from "@core/mod.ts";
 import { useAppData, useProductMap } from "../state";
 import { AddSheet } from "../components/AddSheet";
 import { Art } from "../components/Art";
@@ -11,6 +11,7 @@ import { focusScreen, Sec, Toast, TopBar } from "../components/layout";
 import { SaveAccount } from "../components/SaveAccount";
 import { AvoidPicker, CONCERN_IDS, ConcernPicker, concernName } from "../components/pickers";
 import { ProductRow } from "../components/ProductRow";
+import { ingLabel } from "../lib/words";
 
 export const PLUS = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -48,7 +49,7 @@ export default function Shelf() {
           setAdding(false);
           setEdit(false);
           setNewc(nc);
-          if (nc.size) setToast({ msg: `새로 생긴 조합 ${nc.size}개에 표시했어요` });
+          if (nc.size) setToast({ msg: `같이 쓸 때 볼 것이 ${nc.size}개 새로 생겼어요` });
         }}
       />
     )
@@ -62,7 +63,7 @@ export default function Shelf() {
         <TopBar />
         <main className="screen">
           <h1 className="hello">내 화장대</h1>
-          <p className="note">화장대를 불러오지 못했어요. 위의 다시 시도를 눌러 주세요.</p>
+          <p className="note">내 화장대를 불러오지 못했어요. 위의 「다시 시도」를 눌러 주세요.</p>
         </main>
       </>
     );
@@ -74,7 +75,7 @@ export default function Shelf() {
         <TopBar />
         <main className="screen">
           <h1 className="hello">내 화장대</h1>
-          <p className="note">화장대를 불러오는 중이에요.</p>
+          <p className="note">내 화장대를 불러오는 중이에요.</p>
         </main>
       </>
     );
@@ -96,7 +97,7 @@ export default function Shelf() {
           ...lack.map((i) => (
             <button key={i} type="button" aria-label={i + " 든 제품 찾기"} onClick={() => navigate(`/search?q=${encodeURIComponent(i)}`)}>
               {PLUS}
-              {i}
+              {ingLabel(i, commonNameOf(i))}
             </button>
           )),
         ];
@@ -104,7 +105,7 @@ export default function Shelf() {
           <div key={c}>
             <b>{concernName(c, refs)}</b>
             {have.length
-              ? <div className="good-list">{have.map((i) => <span key={i}>{CHECK}{i}</span>)}</div>
+              ? <div className="good-list">{have.map((i) => <span key={i}>{CHECK}{ingLabel(i, commonNameOf(i))}</span>)}</div>
               : <p className="miss">맞는 성분이 화장대에 아직 없어요.</p>}
             {C.sun && !sun ? <p className="miss">선크림이 없어요. 이 고민은 선크림이 먼저예요.</p> : null}
             {fills.length
@@ -130,12 +131,12 @@ export default function Shelf() {
           {/* 탭 이름만 보면 담아 둔 제품 목록을 기대한다. 무엇을 하는 곳이고 왜 비었는지 먼저 말한다 */}
           <p className="note">담아 둔 제품을 모아 보고 아침·저녁 루틴을 짜는 곳이에요. 아직 담은 제품이 없어서, 고민과 쓰는 제품부터 물어봐요.</p>
           <div className="empty">
-            <b>내 루틴 점검하기</b>
+            <b>내 루틴 짜 보기</b>
             <p>고민과 지금 쓰는 제품을 알려 주면 아침·저녁 루틴을 짜 드려요.</p>
             <div className="stepn"><span>1</span>고민 (여러 개 골라도 돼요)</div>
             <ConcernPicker />
             {cover}
-            <div className="stepn"><span>2</span>피하고 싶은 것 (여러 개 골라도 돼요)</div>
+            <div className="stepn"><span>2</span>피할 성분 묶음 (여러 개 골라도 돼요)</div>
             <AvoidPicker />
             <div className="stepn"><span>3</span>지금 쓰는 제품 담기</div>
             <button type="button" className="addbtn" onClick={() => setAdding(true)}>{PLUS}제품 담기</button>
@@ -172,7 +173,7 @@ export default function Shelf() {
     try {
       await removeFromShelf(p.id);
     } catch {
-      setToast({ msg: "빼지 못했어요. 다시 눌러 주세요" });
+      setToast({ msg: "빼지 못했어요. 다시 눌러 주세요." });
       return;
     }
     // 누른 버튼이 줄과 함께 사라진다. 초점이 body 로 떨어지지 않게 다음 줄의 빼기 버튼(없으면 화면 본문)으로 옮긴다
@@ -181,7 +182,7 @@ export default function Shelf() {
       if (btns?.length) btns[Math.min(at, btns.length - 1)].focus();
       else focusScreen();
     }, 0);
-    setToast({ msg: `화장대에서 뺐어요 · ${p.displayName}`, undo: () => void addToShelf(p.id).catch(() => {}) });
+    setToast({ msg: `내 화장대에서 뺐어요 · ${p.displayName}`, undo: () => void addToShelf(p.id).catch(() => {}) });
   };
 
   return (
@@ -286,20 +287,20 @@ export default function Shelf() {
           ? (
             <div className="callout">
               <b>레티놀 제품이 {rets.length}개예요.</b>{" "}
-              {someNames(rets)}. 같은 날 겹쳐 바르지 말고 하나만 쓰세요.
+              {someNames(rets)}. 같은 날에는 하나만 쓰세요.
             </div>
           )
           : null}
 
         <div>
-          <Sec label={`담은 제품 ${shelf.length}`} btn={[edit ? "완료" : "빼기", () => setEdit(!edit)]} />
+          <Sec label={`담은 제품 ${shelf.length}`} btn={[edit ? "빼기 끝내기" : "빼기", () => setEdit(!edit)]} />
           <div className="list" aria-label="담은 제품" ref={listRef}>
             {shelf.map((p) =>
               edit
                 ? (
                   <div className="erow" key={p.id}>
                     <ProductRow p={p} />
-                    <button type="button" className="rm" aria-label={"화장대에서 빼기: " + p.displayName} onClick={() => void remove(p)}>
+                    <button type="button" className="rm" aria-label={"내 화장대에서 빼기: " + p.displayName} onClick={() => void remove(p)}>
                       빼기
                     </button>
                   </div>

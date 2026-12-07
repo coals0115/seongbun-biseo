@@ -22,8 +22,8 @@ import { logError } from "./lib/log.ts";
 import { NoKeyChatModel } from "./lib/nokey_model.ts";
 import { wrapData } from "./prompts.ts";
 
-export const NO_KEY_TEXT = "지금은 AI 답변을 쓸 수 없어요. 잠시 뒤 다시 물어봐 주세요";
-export const ERROR_TEXT = "답을 만드는 중에 문제가 생겼어요. 질문을 조금 바꿔 다시 물어봐 주세요.";
+export const NO_KEY_TEXT = "지금은 AI 답변을 쓸 수 없어요. 잠시 뒤 다시 물어봐 주세요.";
+export const ERROR_TEXT = "답을 만들지 못했어요. 잠시 뒤 다시 물어봐 주세요.";
 
 /** NVIDIA_API_KEY 가 있을 때만 만든다. 모듈에서 한 번(예시 임베딩 캐시가 임베더 인스턴스마다라서) */
 export interface Llm {
@@ -431,7 +431,7 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
     }
     const body = parseBody(raw);
     if (!body) return errorResponse(400, "messages 배열이 필요해요");
-    if (body.messages.length > MAX_MESSAGES) return errorResponse(413, "대화가 너무 길어요. 새 대화로 물어봐 주세요");
+    if (body.messages.length > MAX_MESSAGES) return errorResponse(413, "대화가 길어졌어요. 새 대화를 눌러 이어서 물어봐 주세요.");
     const history = sanitizeHistory(body.messages);
     // 이번 요청의 질문은 마지막 user 글이다. 마지막이 assistant 면(또는 user 글이 비어 빠졌으면) 답할 질문이 없다
     if (body.messages.at(-1)!.role !== "user" || history.at(-1)?.role !== "user") {
@@ -451,7 +451,7 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
       rules = await store.userRules();
     } catch (e) {
       logError("user_rules_error", e);
-      return errorResponse(503, "내 기준을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요");
+      return errorResponse(503, "내 기준을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요.");
     }
     // 한 사람이 짧은 시간에 너무 많이 물으면 거절한다(모델 키 남용 막기).
     // 기록(ask_tick RPC)이 실패하면 막지 않고 지나간다: 횟수 표가 잠깐 안 되는 동안 모든 사용자의 질문을 막는 쪽이
@@ -460,8 +460,8 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
     if (deps.llm) {
       try {
         const used = await store.askTick();
-        if (used.recent > ASK_LIMIT_10MIN) return errorResponse(429, "질문이 많아서 잠깐 쉬어 가요. 10분쯤 뒤에 다시 물어봐 주세요");
-        if (used.day > ASK_LIMIT_DAY) return errorResponse(429, "오늘 물어볼 수 있는 횟수를 다 썼어요. 내일 다시 물어봐 주세요");
+        if (used.recent > ASK_LIMIT_10MIN) return errorResponse(429, "질문이 많아서 잠깐 쉬어 가요. 10분쯤 뒤에 다시 물어봐 주세요.", "limit_10min");
+        if (used.day > ASK_LIMIT_DAY) return errorResponse(429, "오늘 물어볼 수 있는 횟수를 다 썼어요. 내일 다시 물어봐 주세요.", "limit_day");
       } catch (e) {
         logError("ask_tick_error", e);
       }

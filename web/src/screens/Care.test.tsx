@@ -22,7 +22,7 @@ vi.mock("../data/drugs", () => ({
   }),
 }));
 
-describe("처치 /care/:state", () => {
+describe("트러블 났을 때 /care/:state", () => {
   it("빨갛게 올라옴: 과산화벤조일이 든 허가 약을 일반의약품 표시와 함께 보인다", () => {
     const { getByText, queryByText } = renderAt("/care/red", "/care/:state", <Care />, fakeData());
     getByText("약국에서 살 수 있는 약 (식약처 허가)");
@@ -41,7 +41,7 @@ describe("처치 /care/:state", () => {
     try {
       const { getByText, container } = renderAt("/care/red", "/care/:state", <Care />, fakeData());
       getByText(/약 목록을 불러오지 못했어요/);
-      getByText("BPO 2.5%를 그 자리에만 바르기");
+      getByText("벤조일퍼옥사이드(BPO) 2.5%를 그 자리에만 바르기");
       expect(container.textContent).not.toContain("drugs 읽기 실패");
     } finally {
       drugState.error = null;
@@ -56,7 +56,7 @@ describe("처치 /care/:state", () => {
   it("빨갛게 올라옴: 지금 할 일·하지 마세요·물어볼 것, 피부과 안내 없음", () => {
     const { getByText, container } = renderAt("/care/red", "/care/:state", <Care />, fakeData());
     getByText("빨갛게 올라옴 (고름 없음)", { selector: "h2" });
-    getByText("BPO 2.5%를 그 자리에만 바르기");
+    getByText("벤조일퍼옥사이드(BPO) 2.5%를 그 자리에만 바르기");
     getByText("짜기, 스크럽");
     getByText("벤조일퍼옥사이드(BPO) 2.5%");
     expect(container.querySelector(".doctor")).toBeNull();

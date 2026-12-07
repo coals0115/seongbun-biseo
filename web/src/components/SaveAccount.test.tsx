@@ -10,6 +10,7 @@ const { getUser, linkIdentity, signInWithOAuth } = vi.hoisted(() => ({
 }));
 vi.mock("../lib/supabase", () => ({ supabase: { auth: { getUser, linkIdentity, signInWithOAuth } } }));
 
+import { ALREADY_LINKED } from "../lib/link";
 import { SaveAccount as Bare } from "./SaveAccount";
 
 // 개인정보 처리 안내 링크가 있어 라우터 안에서 그린다
@@ -76,16 +77,16 @@ describe("SaveAccount", () => {
     linkIdentity.mockResolvedValue({ error: { code: "identity_already_exists", message: "x" } });
     render(<SaveAccount />);
     fireEvent.click(await screen.findByRole("button", { name: /구글 계정으로 저장하기/ }));
-    expect(await screen.findByText("이 구글 계정은 이미 다른 기록에 연결돼 있어요")).toBeTruthy();
+    expect(await screen.findByText(ALREADY_LINKED)).toBeTruthy();
     await waitFor(() =>
       expect((screen.getByRole("button", { name: /구글 계정으로 저장하기/ }) as HTMLButtonElement).disabled).toBe(false)
     );
   });
 
-  it("이미 구글 계정이면 버튼 없이 「구글 계정으로 저장됨」", async () => {
+  it("이미 구글 계정이면 버튼 없이 「구글 계정에 저장했어요」", async () => {
     getUser.mockResolvedValue({ data: { user: { is_anonymous: false } } });
     render(<SaveAccount />);
-    expect(await screen.findByText("구글 계정으로 저장됨")).toBeTruthy();
+    expect(await screen.findByText("구글 계정에 저장했어요")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByRole("link", { name: "개인정보 처리 안내" })).toBeTruthy();
   });

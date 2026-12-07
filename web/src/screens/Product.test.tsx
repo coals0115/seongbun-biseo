@@ -35,10 +35,11 @@ describe("제품 화면", () => {
   });
 
   it("제품이 내세우는 말과 담기 버튼이 있다", () => {
-    const { getByText, getByRole } = renderAt(`/product/${ID}`, "/product/:id", <Product />, fakeData());
+    const { getByText, getAllByRole } = renderAt(`/product/${ID}`, "/product/:id", <Product />, fakeData());
     getByText("제품이 내세우는 말");
     getByText("저자극기미크림");
-    getByRole("button", { name: "내 화장대에 담기" });
+    // 위아래 담기 버튼은 이름이 같다
+    expect(getAllByRole("button", { name: "내 화장대에 담기" })).toHaveLength(2);
   });
 
   it("같은 성분 더 싼 것은 같은 종류·형태에서 3개까지", () => {
@@ -69,7 +70,7 @@ describe("제품 화면", () => {
       const products = one(["정제수", "글리세린", "살리실릭애씨드", "병풀추출물", "알란토인"]);
       const { container } = renderAt("/product/P1", "/product/:id", <Product />, fakeData({ products, concerns: ["acne", "red"] }));
       const groups = [...sec(container)!.querySelectorAll(".cov > div")].map((d) => d.textContent);
-      expect(groups).toEqual(["내 고민 여드름·트러블에 쓰는 성분살리실릭애씨드", "내 고민 붉은기에 쓰는 성분병풀추출물", "그 밖에알란토인"]);
+      expect(groups).toEqual(["내 고민 여드름·트러블에 쓰는 성분살리실산(살리실릭애씨드)", "내 고민 붉은기에 쓰는 성분병풀·시카(병풀추출물)", "그 밖에알란토인"]);
       // 전성분에서도 굵게 보인다
       expect(container.querySelector('.inci button[aria-label="살리실릭애씨드, 눈여겨볼 성분"]')).not.toBeNull();
     });
@@ -79,7 +80,7 @@ describe("제품 화면", () => {
       const data = fakeData({ products, concerns: ["dry"], rules: new Set<RuleId>(["alc"]) });
       const { container } = renderAt("/product/P1", "/product/:id", <Product />, data);
       expect(container.querySelector(".verdict .stamp")!.textContent).toBe("감점");
-      expect(sec(container)!.textContent).toContain("내 고민 건조에 쓰는 성분글리세린소듐하이알루로네이트");
+      expect(sec(container)!.textContent).toContain("내 고민 건조에 쓰는 성분글리세린히알루론산(소듐하이알루로네이트)");
     });
 
     it("고민을 안 골랐으면 전처럼 눈여겨볼 성분만, 그것도 없으면 구역이 없다", () => {

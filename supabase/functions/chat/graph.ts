@@ -40,7 +40,7 @@
 //    (route 에 "other"(인사·무관한 질문 안내)가 더해졌다. 붙여 넣은 전성분은 route "product" 와 { tool: "checkIngredients" })
 //    | { step: "error", kind: "recursion" | "error" }
 // 6. 도구 파트(dynamic-tool): output 은 JSON 글이라 JSON.parse 해서 읽는다. 저장소·임베딩 오류는
-//    { error: "데이터를 불러오지 못했어요" } 로 온다(자세한 내용은 서버 로그에만).
+//    { error: "제품 정보를 불러오지 못했어요" } 로 온다(자세한 내용은 서버 로그에만).
 // 7. reasoning 파트는 흐르지 않는다.
 // 8. 다음 요청: 화면은 messages(UIMessage[], 마지막은 user)와 context { productId?, topic? } 만 보낸다. 함수
 //    (handler.ts sanitizeHistory)는 user 는 text 파트만, assistant 는 확정된 글 하나만 남긴다: text 파트를 뒤에서부터
@@ -92,8 +92,8 @@ const NOT_A_CLAIM: RegExp[] = [
   /(근거|제품|문서|결과|성분|연구)\s*(를|을|은|는|도)?\s*(못\s*찾았|찾지\s*못했)/,
   /성분\s*비서에\s*(아직\s*)?(없는|없어요)/,
   /화장대에\s*(담은|등록된)?\s*제품이\s*없/,
-  /붙여\s*넣|내\s*기준\s*탭|알려\s*주(면|세요|시면)|물어봐\s*주세요|물어보세요|골라\s*주세요/,
-  /안전\s*규칙만\s*(본|봤|적용)/,
+  /붙여\s*넣|내\s*기준\s*탭|알려\s*주(면|세요|시면)|물어봐\s*주세요|물어보세요|다시\s*물어(볼|보면|봐도)|골라\s*주세요/,
+  /안전\s*규칙만\s*(본|봤|적용|확인)/,
   /고민에\s*쓰는\s*성분.{0,20}(없어요|들어\s*있지\s*않)/,
   /낫는다고는?\s*(할|말할)\s*수\s*없/,
 ];
@@ -224,9 +224,12 @@ export function dropNonClaims(unsupported: string[], evidence: string): string[]
     return true;
   });
 }
-export const SCRUB_FALLBACK = "근거를 찾지 못했어요. 질문을 조금 바꿔 다시 물어봐 주세요.";
-/** 다시 쓴 답에서 질문에 대한 답 문장이 빠졌을 때 앞에 붙이는 문장 */
-export const NO_LEAD_TEXT = "물어본 내용은 근거를 못 찾았어요.";
+export const SCRUB_FALLBACK = "근거를 찾지 못했어요. 성분 이름이나 제품 이름을 넣어 다시 물어봐 주세요.";
+/**
+ * 다시 쓴 답에서 질문에 대한 답 문장이 빠졌을 때 앞에 붙이는 문장. 뒤에 남은 글이 이어지므로 그 글이 무엇인지와
+ * 다음에 할 일을 한 문장으로 붙인다. 첫 문장은 SAYS_UNKNOWN(「찾지 못했」)에 걸려야 한다(withLead 가 두 번 붙이지 않게)
+ */
+export const NO_LEAD_TEXT = "물어본 내용은 근거를 찾지 못했어요. 아래는 찾은 내용이고, 성분 이름을 넣어 다시 물어볼 수도 있어요.";
 
 export interface GraphDeps {
   model: BaseChatModel;
@@ -280,7 +283,7 @@ export const looksPasted = (text: string): boolean =>
   (text.includes("전성분") && (/\n/.test(text.trim()) || (text.match(/[,，、]/g)?.length ?? 0) >= 2));
 
 const isTrouble = (r: Route | undefined) => r === "trouble" || r === "mark";
-/** 지식을 묻는 길(효과·근거·같이 쓰기·자국·처치). 이 길에서 답 문장이 빠지면 「근거를 못 찾았어요」로 채운다. 제품 찾기 길은 목록이 답이다 */
+/** 지식을 묻는 길(효과·근거·같이 쓰기·자국·처치). 이 길에서 답 문장이 빠지면 「근거를 찾지 못했어요」(NO_LEAD_TEXT)로 채운다. 제품 찾기 길은 목록이 답이다 */
 const asksKnowledge = (r: Route | undefined) => r === "evidence" || r === "routine" || r === "mark" || r === "trouble";
 
 /** 모델에 넘길 대화. 붙여 넣은 글과 도구 결과는 data 블록으로 감싼다 */
@@ -428,7 +431,7 @@ export function scrubText(
   const out = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
   if (!dropped.length || !out || hits.some((n) => n === 0)) return { text: SCRUB_FALLBACK, dropped, fallback: true };
   // 첫 문장(질문에 대한 답)이 지워졌으면 남은 문장만으로는 주어 없는 조각이 답으로 나간다.
-  // 출처 줄 말고 남은 문장이 없으면 고정 안내로, 있으면 「근거를 못 찾았어요」를 앞에 붙여 답 문장을 채운다
+  // 출처 줄 말고 남은 문장이 없으면 고정 안내로, 있으면 「근거를 찾지 못했어요」(NO_LEAD_TEXT)를 앞에 붙여 답 문장을 채운다
   const all = text.normalize("NFC").split(/\r?\n/).flatMap(splitSentences);
   const left = out.split(/\r?\n/).flatMap(splitSentences).filter((x) => !/^출처\s*[:：]/.test(x));
   // 남은 것이 「연도는 이래요.」 같은 머리말 한 줄뿐이면 고정 안내

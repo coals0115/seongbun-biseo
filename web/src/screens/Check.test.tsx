@@ -33,10 +33,10 @@ beforeEach(() => {
 
 const paste = (r: ReturnType<typeof renderAt>, text: string) => {
   fireEvent.change(r.getByLabelText("전성분"), { target: { value: text } });
-  fireEvent.click(r.getByRole("button", { name: "판정하기" }));
+  fireEvent.click(r.getByRole("button", { name: "내 기준으로 확인하기" }));
 };
 
-describe("전성분 붙여 넣어 확인하기 /check", () => {
+describe("전성분 확인 /check", () => {
   it("향료가 든 전성분은 향료 기준을 켠 사람에게 제외로 나온다", () => {
     const { getByLabelText, getByRole, getByText, getAllByText } = renderAt(
       "/check",
@@ -45,8 +45,8 @@ describe("전성분 붙여 넣어 확인하기 /check", () => {
       fakeData({ rules: new Set<RuleId>(["frag"]) }),
     );
     fireEvent.change(getByLabelText("전성분"), { target: { value: "전성분: 정제수, 글리세린, 향료, 리모넨" } });
-    fireEvent.click(getByRole("button", { name: "판정하기" }));
-    getByText("내 기준에서 제외돼요");
+    fireEvent.click(getByRole("button", { name: "내 기준으로 확인하기" }));
+    getByText("제외 기준에 걸렸어요");
     getByText("전성분 4개");
     expect(getAllByText("향료").length).toBeGreaterThan(0);
   });
@@ -61,7 +61,7 @@ describe("전성분 붙여 넣어 확인하기 /check", () => {
   it("성분으로 읽을 수 없는 글은 안내를 보여 준다", () => {
     const { getByLabelText, getByRole, getByText } = renderAt("/check", "/check", <Check />, fakeData());
     fireEvent.change(getByLabelText("전성분"), { target: { value: "이거 좋아요?" } });
-    fireEvent.click(getByRole("button", { name: "판정하기" }));
+    fireEvent.click(getByRole("button", { name: "내 기준으로 확인하기" }));
     getByText(/성분을 나누지 못했어요/);
   });
 
@@ -88,8 +88,8 @@ describe("전성분 붙여 넣어 확인하기 /check", () => {
     // 바꾸기 전에는 통과라고 말하지 않는다
     r.getByText(/한글 이름으로 바꾸는 중이에요/);
     expect(r.queryByText("내 기준을 통과했어요")).toBeNull();
-    await r.findByText(/영문 전성분을 한글 이름으로 바꿔서 봤어요. 6개 중 5개를 찾았어요/);
-    r.getByText("내 기준에서 제외돼요");
+    await r.findByText(/영문 전성분을 한글 이름으로 바꿔서 확인했어요. 6개 중 5개를 찾았어요/);
+    r.getByText("제외 기준에 걸렸어요");
     r.getByRole("button", { name: "향료, 제외 기준" });
     r.getByRole("button", { name: "레몬껍질오일, 제외 기준" });
     r.getByText("전성분 6개");
@@ -118,7 +118,7 @@ describe("전성분 붙여 넣어 확인하기 /check", () => {
     const r = renderAt("/check", "/check", <Check />, fakeData({ rules: new Set<RuleId>(["frag"]), products: [] }));
     const many = Array.from({ length: 320 }, (_, i) => `성분${i}`);
     paste(r, [...many.slice(0, 310), "향료", ...many.slice(310)].join(", "));
-    r.getByText("성분이 321개라 앞 300개만 판정했어요.");
+    r.getByText("성분이 321개라 앞 300개만 확인했어요.");
     r.getByText("전성분 300개");
     // 301번째 뒤에 있는 향료는 보지 않았다
     r.getByText("내 기준을 통과했어요");
@@ -170,7 +170,7 @@ describe("성분 화면 /ing/:name", () => {
     expect(calls).toEqual([["x:out:나이아신아마이드", true]]);
   });
 
-  it("내가 고른 성분이면 빼기 버튼이 나온다", () => {
+  it("내가 넣은 피할 성분이면 빼기 버튼이 나온다", () => {
     const { getByRole } = renderAt(
       `/ing/${encodeURIComponent("판테놀")}`,
       "/ing/:name",

@@ -48,9 +48,9 @@ describe("성분 화면 /topic/nia", () => {
     expect(container.querySelector(".row .meta > span:last-child")!.textContent).toBe("함량 모름 · 전성분 2번째");
   });
 
-  it("「내 기준 통과만」·「근거 범위 안만」 토글이 있다", () => {
+  it("「통과만 보기」·「연구된 함량만 보기」 토글이 있다", () => {
     const { getByRole } = renderAt("/topic/nia", "/topic/:id", <Topic />, fakeData({ rules: new Set(["frag"]) as never }));
-    expect(getByRole("button", { name: "내 기준 통과만" })).toHaveAttribute("aria-pressed", "true");
-    expect(getByRole("button", { name: "근거 범위 안만" })).toHaveAttribute("aria-pressed", "false");
+    expect(getByRole("button", { name: "통과만 보기" })).toHaveAttribute("aria-pressed", "true");
+    expect(getByRole("button", { name: "연구된 함량만 보기" })).toHaveAttribute("aria-pressed", "false");
   });
 });

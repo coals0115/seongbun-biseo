@@ -368,7 +368,7 @@ Deno.test("makeTools: 저장소·임베딩 오류는 모델·화면에 일반 �
     const fc = await tools.find((t) => t.name === "findCategory")!.invoke({ category: "세럼" });
     const se = await tools.find((t) => t.name === "searchEvidence")!.invoke({ query: "PDRN" });
     for (const out of [fc, se]) {
-      assertEquals(JSON.parse(out as string), { error: "데이터를 불러오지 못했어요" });
+      assertEquals(JSON.parse(out as string), { error: "제품 정보를 불러오지 못했어요" });
       assert(!String(out).includes("secret_table") && !String(out).includes("401"));
     }
   } finally {

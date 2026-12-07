@@ -1,4 +1,4 @@
-// 물어보기 답의 파트별 그리기. 제품·판정은 도구 결과 파트에서만 카드로 만든다
+// 물어보기 답의 파트별 그리기. 제품과 그 결과(통과·감점·제외)는 도구 결과 파트에서만 카드로 만든다
 // (LLM 글 속 제품 이름은 카드로 만들지 않는다)
 import { Component, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -38,7 +38,7 @@ export function TextBubble({ t }: { t: ShownText }) {
   return (
     <div className={"msg bot" + (t.state === "checking" ? " checking" : "")} aria-busy={t.state === "checking"}>
       {lines.length ? lines.map((l, i) => <p key={i}><InlineText line={l} /></p>) : <p>…</p>}
-      {t.state === "checking" ? <span className="chk-tag">근거 확인 중</span> : null}
+      {t.state === "checking" ? <span className="chk-tag">근거 확인중</span> : null}
     </div>
   );
 }
@@ -72,11 +72,11 @@ export interface CareData {
   doctor?: string;
 }
 
-/** 처치 판정표 카드. 자세한 내용은 처치 화면으로 */
+/** 트러블 안내 카드. 자세한 내용은 「트러블 났을 때」 화면으로 */
 export function CarePart({ d, onOpen }: { d: CareData; onOpen: () => void }) {
   const navigate = useNavigate();
   return (
-    <div className="msg bot care-card" aria-label={`처치 · ${d.title}`}>
+    <div className="msg bot care-card" aria-label={`트러블 났을 때 · ${d.title}`}>
       <p>
         <b>{d.title}</b>
       </p>
@@ -112,7 +112,7 @@ export function CarePart({ d, onOpen }: { d: CareData; onOpen: () => void }) {
             navigate(`/care/${d.state}`);
           }}
         >
-          처치 화면에서 자세히 보기
+          할 일 자세히 보기
         </button>
       </div>
     </div>
@@ -137,10 +137,11 @@ export interface ToolRow {
 }
 
 const RULE_LABEL = new Map([...SAFETY, ...PRESET_RULES].map((r) => [r.id as string, r.label]));
-/** 기준 id → 화면 이름. 내가 고른 성분은 그 성분 이름 */
+/** 기준 id → 화면 이름. 내가 넣은 피할 성분은 그 성분 이름 */
 const ruleLabel = (id: string): string => RULE_LABEL.get(id) ?? customRule(id)?.sub ?? id;
 
-export const TOOL_BROKEN = "결과를 표시하지 못했어요. 다시 물어봐 주세요.";
+export const TOOL_BROKEN = "결과를 보여 드리지 못했어요. 다시 물어봐 주세요.";
+export const TOOL_FAILED = "제품 정보를 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요.";
 const OUT_OF_RANGE_NOTE = "* 이 함량으로 한 연구 없음";
 
 // ---- 모양 검사: 함수가 보낸 도구 결과도 모양이 다를 수 있다고 보고 걸러 낸다 ----
@@ -180,7 +181,7 @@ function ToolRowCard({ r, onOpen, avoid }: { r: ToolRow; onOpen: () => void; avo
   const j = p ? judge(p, avoid.length ? new Set<RuleId>([...rules, ...avoid]) : rules) : null;
   const level: Level = j ? j.level : r.level;
   const found = j ? j.found.map((f) => f.rule.label) : r.found.map(ruleLabel);
-  // 근거 범위 밖 함량은 순위를 내리지 않고 * 만 붙인다
+  // 연구로 확인된 함량 밖이면 순위를 내리지 않고 * 만 붙인다
   const why = [
     ...found,
     r.match.length ? `${r.match.slice(0, 3).join(", ")} 들어 있음` : null,
@@ -233,7 +234,7 @@ const more = (rows: ToolRow[], total?: number | null) => {
   const all = Math.max(total ?? 0, rows.length);
   return all > MAX_ROWS ? ` (${all}개 중 ${MAX_ROWS}개)` : "";
 };
-/** 보인 줄 가운데 근거 범위 밖 함량이 있으면 * 설명 */
+/** 보인 줄 가운데 연구로 확인된 함량 밖인 것이 있으면 * 설명 */
 const rangeNote = (shown: ToolRow[]) => (shown.some((r) => r.outOfRange) ? <p className="note">{OUT_OF_RANGE_NOTE}</p> : null);
 
 interface RoutineItem {
@@ -286,7 +287,8 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
   }
   if (!v || typeof v !== "object" || Array.isArray(v)) return <p className="note">{TOOL_BROKEN}</p>;
   const o = v as Record<string, unknown>;
-  if (typeof o.error === "string") return <p className="note">{o.error}</p>;
+  // 도구가 실패하면 { error } 를 준다. 서버 글을 그대로 쓰지 않고 다음에 할 일을 말한다
+  if (typeof o.error === "string") return <p className="note">{TOOL_FAILED}</p>;
 
   if (name === "findProducts") {
     const groups = arr(o.groups).flatMap((g) => {
@@ -303,7 +305,7 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
     });
     const others = rowsOf(o.others);
     if (!groups.some((g) => g.known.length || g.unknown.length) && !others.length) {
-      return <p className="note">이 성분이 든 제품을 찾지 못했어요.</p>;
+      return <p className="note">이 성분이 든 제품을 찾지 못했어요. 성분 이름을 다르게 적어 다시 물어봐 주세요.</p>;
     }
     const shown = [...groups.flatMap((g) => [...cap(g.known), ...cap(g.unknown)]), ...cap(others)];
     const avoid = avoidOf(o.avoid);
@@ -323,7 +325,7 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
   if (name === "findCategory") {
     const cat = str(o.cat) ?? "";
     const [pass, cut, out] = (["pass", "cut", "out"] as const).map((k) => rowsOf(o[k]));
-    if (!pass.length && !cut.length && !out.length) return <p className="note">이 종류의 제품을 찾지 못했어요.</p>;
+    if (!pass.length && !cut.length && !out.length) return <p className="note">이 종류의 제품을 찾지 못했어요. 토너, 세럼, 크림처럼 종류 이름으로 다시 물어봐 주세요.</p>;
     const avoid = avoidOf(o.avoid);
     // 이번 질문에서 뺀 조건이 있으면 머리에 적는다(「토너 · 향료·착향제·에센셜오일 없음 · 통과」)
     const cond = arr(o.applied).filter((x): x is string => typeof x === "string" && x.length > 0);
@@ -344,7 +346,7 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
     );
   }
   if (name === "getProduct") {
-    if (o.notFound) return <p className="note">그 제품은 아직 성분 비서에 없어요.</p>;
+    if (o.notFound) return <p className="note">그 제품은 아직 성분 비서에 없어요. 전성분을 붙여 넣으면 바로 확인해 드려요.</p>;
     const p = rowOf(o.product);
     if (!p) return <p className="note">{TOOL_BROKEN}</p>;
     return (
@@ -358,7 +360,7 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
   const am = arr(o.am).map(itemOf).filter((x): x is RoutineItem => x !== null);
   const pm = arr(o.pm).map(itemOf).filter((x): x is RoutineItem => x !== null);
   const combos = arr(o.combos).filter(isCombo);
-  if (!am.length && !pm.length) return <p className="note">화장대에 제품을 담으면 루틴을 짜 드려요.</p>;
+  if (!am.length && !pm.length) return <p className="note">내 화장대에 제품을 담으면 루틴을 짜 드려요.</p>;
   return (
     <div className="tool-card">
       <table className="rt-table">

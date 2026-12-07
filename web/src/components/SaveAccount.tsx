@@ -20,7 +20,7 @@ export function SaveAccount() {
     return (
       <>
         <div className="callout" role="status">
-          <b>구글 계정으로 저장됨</b>
+          <b>구글 계정에 저장했어요</b>
           이 브라우저 기록을 구글 계정에 연결했어요.
         </div>
         {PRIVACY}

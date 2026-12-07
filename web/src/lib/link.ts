@@ -4,9 +4,9 @@ import { supabase } from "./supabase";
 
 export type LinkResult = { ok: true } | { ok: false; message: string };
 
-export const ALREADY_LINKED = "이 구글 계정은 이미 다른 기록에 연결돼 있어요";
-export const LINK_FAIL = "구글 계정을 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요";
-export const SIGNIN_FAIL = "구글로 로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요";
+export const ALREADY_LINKED = "이 구글 계정에는 이미 저장한 기록이 있어요. 위의 「구글로 로그인」을 누르면 그 기록을 볼 수 있어요.";
+export const LINK_FAIL = "구글 계정을 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.";
+export const SIGNIN_FAIL = "구글로 로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요.";
 
 /** 테스트에서 가짜로 바꿔 끼우는 부분만 적은 클라이언트 모양 */
 export interface LinkClient {

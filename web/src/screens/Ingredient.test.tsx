@@ -20,7 +20,7 @@ const at = (name: string, over = {}) => renderAt(`/ing/${encodeURIComponent(name
 describe("성분 화면 /ing/:name", () => {
   it("근거 정리가 있는 성분: 제목에 흔한 이름을 같이 적고, 요약과 근거 보기가 사전 설명·피하기 버튼보다 위에 있다", () => {
     const { getByRole, container } = at("살리실릭애씨드");
-    getByRole("heading", { name: "살리실릭애씨드(살리실산)" });
+    getByRole("heading", { name: "살리실산(살리실릭애씨드)" });
     const text = container.textContent!;
     const line = text.indexOf("여드름 병변(피부에 이상이 생긴 자리)을 줄이는 데 근거가 있지만");
     const go = text.indexOf("근거 자세히 보기");
@@ -38,7 +38,7 @@ describe("성분 화면 /ing/:name", () => {
     const { container } = at("살리실릭애씨드", { rules: new Set(["frag"]) });
     const lines = [...container.querySelectorAll(".row .meta > span:last-child")].map((n) => n.textContent);
     expect(lines).toEqual(["2% · 전성분 2번째", "함량 모름 · 전성분 4번째 · 향료"]);
-    expect(container.textContent).toContain("추천순은 내 기준 통과 → 올리브영 인기 순서예요. 함량 순서가 아니에요.");
+    expect(container.textContent).toContain("추천순은 내 기준 통과 제품부터 보여 줘요. 그다음은 올리브영 인기 순서예요. 함량 순서가 아니에요.");
   });
 
   it("근거 정리가 없는 성분은 전처럼 피하기가 목록 위에 있다", () => {

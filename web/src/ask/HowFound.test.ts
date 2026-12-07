@@ -26,7 +26,7 @@ describe("howSteps", () => {
     // 근거 확인은 마지막 결과 한 줄만 보인다
     expect(s.map(([t, k]) => `${t}/${k}`)).toEqual([
       "질문을 읽었어요/llm",
-      "논문·식약처 고시에서 근거를 찾았어요/rag",
+      "논문과 식약처 기준에서 근거를 찾았어요/rag",
       "답을 출처와 맞춰 봤어요/chk",
     ]);
     expect(howSteps([{ step: "classify", route: "derm", layer: 1 }], undefined)[0][1]).toBe("db");

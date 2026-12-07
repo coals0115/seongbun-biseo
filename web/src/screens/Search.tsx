@@ -1,7 +1,7 @@
 // 검색. 제품 전체를 이미 읽어 두므로 이름·브랜드·종류·전성분을 브라우저에서 바로 찾는다
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { CONCERN, TOPIC } from "@core/mod.ts";
+import { commonNameOf, CONCERN, TOPIC } from "@core/mod.ts";
 import { ASK_EVENT, MARK, openAsk } from "../ask/open";
 import { ingIndex, suggestIngredients } from "../data/ingIndex";
 import { loadByEnglish } from "../data/ingInfo";
@@ -15,6 +15,7 @@ import { ProductResults } from "../components/ProductResults";
 import { PendingResults } from "../components/PendingResults";
 import { StateList } from "../components/StateList";
 import { Grade } from "../components/verdict";
+import { ingLabel } from "../lib/words";
 
 const TKEY = /뾰루지|여드름|트러블|짰|고름|좁쌀|올라왔|났어/;
 
@@ -40,10 +41,10 @@ function NotFound({ text, onAsk, onCheck }: { text: string; onAsk: () => void; o
     <>
       <p className="note">{text}</p>
       <button type="button" className="btn-line" style={{ marginTop: 10, width: "100%" }} onClick={onCheck}>
-        전성분 붙여 넣어 확인하기
+        전성분으로 확인하기
       </button>
       <button type="button" className="btn-line" style={{ marginTop: 8, width: "100%" }} onClick={onAsk}>
-        물어보기로 질문하기
+        이대로 물어보기
       </button>
     </>
   );
@@ -143,7 +144,7 @@ export default function Search() {
     if (loading || !products.length) return SUGG;
     const ok = SUGG.filter(([v]) => MARK.test(v) || TKEY.test(v) || searchProducts(products, v, { noFix: true }).hits.length > 0);
     const top = products.filter((p) => /^A\d+$/.test(p.id)).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9))[0];
-    return top ? [...ok, [OY_GOODS + top.id, "올리브영 링크 붙여넣기"] as [string, string]] : ok;
+    return top ? [...ok, [OY_GOODS + top.id, "올리브영 링크 붙여 넣기"] as [string, string]] : ok;
   }, [loading, products]);
 
   // 검색어 지우기(X): 글자만이 아니라 결과도 치우고, 바로 다시 칠 수 있게 입력 칸에 초점을 둔다
@@ -208,8 +209,8 @@ export default function Search() {
         <div>
           <NotFound
             text={no
-              ? "아직 성분 비서에 없는 제품이에요. 상세페이지의 전성분을 복사해 붙여 넣으면 바로 판정해 드려요."
-              : "상품 번호가 든 올리브영 상품 주소(goodsNo=…)만 찾을 수 있어요. 짧은 링크나 다른 쇼핑몰 주소라면 제품 이름으로 찾거나, 전성분을 붙여 넣어 확인해 보세요."}
+              ? "아직 성분 비서에 없는 제품이에요. 상세페이지의 전성분을 복사해 붙여 넣으면 바로 확인할 수 있어요."
+              : "올리브영 상품 페이지 주소만 찾을 수 있어요. 짧은 링크나 다른 쇼핑몰 주소라면 제품 이름으로 찾아보세요. 전성분을 붙여 넣어 확인할 수도 있어요."}
             onAsk={() => openAsk(raw)}
             onCheck={() => navigate("/check")}
           />
@@ -222,9 +223,9 @@ export default function Search() {
       ? (
         <div>
           <Sec label="톤·자국 고민인가요?" />
-          <p className="note">자국 고민은 물어보기에서 답해요.</p>
+          <p className="note">자국 고민은 아직 정리한 화면이 없어서 물어보기에서 답해요.</p>
           <button type="button" className="btn-line" style={{ marginTop: 10, width: "100%" }} onClick={() => openAsk(raw)}>
-            물어보기로 질문하기
+            자국 고민 물어보기
           </button>
         </div>
       )
@@ -256,7 +257,7 @@ export default function Search() {
             <Sec label={`${CONCERN[id].t} 고민에 쓰는 성분`} />
             <div className="seg">
               {CONCERN[id].ings.map((name) => (
-                <button key={name} type="button" onClick={() => navigate(`/ing/${encodeURIComponent(name)}`)}>{name}</button>
+                <button key={name} type="button" onClick={() => navigate(`/ing/${encodeURIComponent(name)}`)}>{ingLabel(name, commonNameOf(name))}</button>
               ))}
             </div>
             <p className="note" style={{ marginTop: 10 }}>이 성분이 든 제품을 아래에 모았어요. 성분을 누르면 설명과 근거를 볼 수 있어요.</p>
@@ -308,13 +309,13 @@ export default function Search() {
               <PendingResults query={raw} />
             </>
           )
-          // 판정된 제품이 없으면 준비 중 제품을 맨 위에 보여 주고, 그것도 없을 때만 「결과 없음」을 말한다
+          // 확인한 제품이 없으면 준비중 제품을 맨 위에 보여 주고, 그것도 없을 때만 「결과 없음」을 말한다
           : (
             <PendingResults
               query={raw}
               fallback={
                 <NotFound
-                  text="검색 결과가 없어요. 제품의 전성분을 붙여 넣어 확인하거나, 물어보기에 고민을 그대로 적어 보세요."
+                  text="검색 결과가 없어요. 전성분을 붙여 넣어 확인하거나, 검색한 말 그대로 물어볼 수 있어요."
                   onAsk={() => openAsk(raw)}
                   onCheck={() => navigate("/check")}
                 />

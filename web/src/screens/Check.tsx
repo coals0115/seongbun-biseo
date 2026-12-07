@@ -1,4 +1,4 @@
-// 전성분 붙여 넣어 확인하기: 성분 비서에 없는 제품도 전성분 글만 있으면 내 기준으로 판정한다
+// 전성분 확인: 성분 비서에 없는 제품도 전성분 글만 있으면 내 기준으로 확인한다
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { activeRules, ING, judgeInci, parseInciText } from "@core/mod.ts";
@@ -16,7 +16,7 @@ import { GR, Grade, ingKind, LV, Stamp } from "../components/verdict";
 const KEY = "seongbun.check";
 /** 붙여 넣는 글은 여기까지만 본다. 전성분은 길어도 수천 자다 */
 const MAX_TEXT = 20000;
-/** 성분은 여기까지만 판정한다 */
+/** 성분은 여기까지만 확인한다 */
 const MAX_INCI = 300;
 const HANGUL = /[가-힣]/;
 /** 보이지 않고 공백도 아닌 글자(word joiner). 영문 이름의 낱말을 잠깐 붙여 두는 데 쓴다 */
@@ -56,7 +56,7 @@ function readSaved(): string {
 export default function Check() {
   const navigate = useNavigate();
   const { rules, products } = useAppData();
-  // 「전성분 준비 중」 제품에서 넘어왔으면 어느 제품을 확인하는지 보여 준다
+  // 「전성분 준비중」 제품에서 넘어왔으면 어느 제품을 확인하는지 보여 준다
   const forId = useSearchParams()[0].get("for") ?? "";
   const pend = usePending(!!forId).find((x) => x.id === forId) ?? null;
   const [text, setText] = useState(readSaved);
@@ -89,7 +89,7 @@ export default function Check() {
   const trNow = english && tr?.key === trKey ? tr : null;
   const waiting = english && !trNow;
 
-  /** 화면에 보여 주고 판정할 목록. 영문 이름은 찾은 한글 이름으로 바꾸고, 못 바꾼 이름은 그대로 둔다(`dim`) */
+  /** 화면에 보여 주고 내 기준으로 확인할 목록. 영문 이름은 찾은 한글 이름으로 바꾸고, 못 바꾼 이름은 그대로 둔다(`dim`) */
   const view = useMemo(() => {
     if (!parsed) return null;
     const map = trNow?.map ?? null;
@@ -123,9 +123,9 @@ export default function Check() {
       const got = await readLabel(file);
       setText(got);
       run(got);
-      setPhotoMsg("사진에서 읽은 글이에요. 틀린 글자가 있으면 아래에서 고친 뒤 다시 판정해 주세요.");
+      setPhotoMsg("사진에서 읽은 글이에요. 틀린 글자가 있으면 아래에서 고친 뒤 「내 기준으로 확인하기」를 눌러 주세요.");
     } catch (e) {
-      setPhotoMsg(e instanceof Error ? e.message : "사진을 읽지 못했어요.");
+      setPhotoMsg(e instanceof Error ? e.message : "사진을 읽지 못했어요. 전성분을 글로 붙여 넣어 주세요.");
     } finally {
       setReading(false);
     }
@@ -162,7 +162,7 @@ export default function Check() {
             : null}
           <Sec label="전성분 넣기" />
           <p className="note" style={{ marginBottom: 10 }}>
-            제품 상자의 전성분을 사진으로 찍거나, 쇼핑몰 상세페이지의 전성분을 복사해 붙여 넣으세요. 성분 비서에 없는 제품도 내 기준으로 바로 판정해요.
+            전성분은 상자에 적힌 성분 전체 목록이에요. 상자를 사진으로 찍거나, 쇼핑몰 상세페이지에서 복사해 붙여 넣으세요. 성분 비서에 없는 제품도 내 기준으로 바로 확인해요.
           </p>
           <label className={"photo-btn" + (reading ? " busy" : "")}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
@@ -207,7 +207,7 @@ export default function Check() {
               : null}
             <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
               <button type="submit" className="btn-line" style={{ background: "var(--accent)", color: "var(--on-accent)" }} disabled={!text.trim()}>
-                판정하기
+                내 기준으로 확인하기
               </button>
               {!text.trim()
                 ? (
@@ -246,15 +246,15 @@ export default function Check() {
             : (
               <>
                 {view.total > MAX_INCI
-                  ? <p className="live" role="status">성분이 {view.total}개라 앞 {MAX_INCI}개만 판정했어요.</p>
+                  ? <p className="live" role="status">성분이 {view.total}개라 앞 {MAX_INCI}개만 확인했어요.</p>
                   : null}
                 {trNow
                   ? (
                     <p className="live" role="status">
                       {trNow.map
-                        ? `영문 전성분을 한글 이름으로 바꿔서 봤어요. ${foreign.length}개 중 ${view.found}개를 찾았어요.` +
-                          (view.found < foreign.length ? " 못 찾은 이름은 흐리게 보여요. 그 성분은 내 기준으로 보지 못했어요." : "")
-                        : "영문 이름을 한글 이름으로 바꾸지 못했어요. 적힌 이름 그대로 봐서 내 기준에 걸리는 성분을 놓쳤을 수 있어요. 잠시 뒤에 다시 판정해 주세요."}
+                        ? `영문 전성분을 한글 이름으로 바꿔서 확인했어요. ${foreign.length}개 중 ${view.found}개를 찾았어요.` +
+                          (view.found < foreign.length ? " 못 찾은 이름은 흐리게 보여요. 그 성분은 내 기준으로 확인하지 못했어요." : "")
+                        : "영문 이름을 한글 이름으로 바꾸지 못했어요. 적힌 이름 그대로 확인해서 내 기준에 걸리는 성분을 놓쳤을 수 있어요. 잠시 뒤 다시 눌러 주세요."}
                     </p>
                   )
                   : null}
@@ -294,7 +294,7 @@ export default function Check() {
                   )}
                   {rules.size ? null : (
                     <p className="note" style={{ margin: 0 }}>
-                      아직 내 기준을 정하지 않아서 안전 규칙만 봤어요.{" "}
+                      아직 내 기준을 정하지 않아서 안전 규칙만 확인했어요.{" "}
                       <button type="button" className="linkbtn" onClick={() => navigate("/criteria")}>내 기준 정하기</button>
                     </p>
                   )}

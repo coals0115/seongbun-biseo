@@ -20,7 +20,7 @@ import { Sec, Toast, TopBar } from "../components/layout";
 import { ProductResults } from "../components/ProductResults";
 import { SAVE_FAIL } from "../components/pickers";
 import { GR, Grade } from "../components/verdict";
-import { glosser } from "../lib/words";
+import { glosser, ingLabel } from "../lib/words";
 
 export default function Ingredient() {
   const { name: rawName = "" } = useParams();
@@ -47,7 +47,7 @@ export default function Ingredient() {
     void setRule(id, on).then(() => setToast(done), () => setToast(SAVE_FAIL));
 
   const T = topicId ? TOPIC[topicId] : null;
-  // 화면마다 「살리실산」/「살리실릭애씨드」로 다르게 불러서, 제목에 흔한 이름을 같이 적는다
+  // 화면마다 「살리실산」/「살리실릭애씨드」로 다르게 불러서, 제목은 흔한 이름을 앞에, 전성분 표기를 괄호로 적는다
   const common = commonNameOf(name);
   const g = glosser();
 
@@ -60,7 +60,7 @@ export default function Ingredient() {
             내 기준 <b style={{ color: `var(--${hit.kind})` }}>{hit.label}</b>에 걸리는 성분이에요.
           </p>
         )
-        : <p className="note" style={{ margin: 0 }}>내 기준에 걸리지 않는 성분이에요. 나한테 안 맞았다면 피할 성분으로 넣어 두세요.</p>}
+        : <p className="note" style={{ margin: 0 }}>내 기준에 걸리지 않는 성분이에요. 나한테 안 맞았다면 피할 성분에 넣어 두세요.</p>}
       {mine
         ? (
           <button type="button" className="btn-line" style={{ marginTop: 10 }} onClick={() => save(mine.id, false, "피할 성분에서 뺐어요")}>
@@ -73,7 +73,7 @@ export default function Ingredient() {
             type="button"
             className="btn-line"
             style={{ marginTop: 10 }}
-            onClick={() => save(customRuleId(name, "out"), true, "피할 성분에 넣었어요. 이 성분이 든 제품은 제외로 보여요")}
+            onClick={() => save(customRuleId(name, "out"), true, "피할 성분에 넣었어요. 이 성분이 든 제품은 제외로 보여요.")}
           >
             피할 성분에 넣기
           </button>
@@ -87,7 +87,7 @@ export default function Ingredient() {
       <TopBar title="성분" />
       <main className="screen">
         <div className="ihead">
-          <h2>{name}{common ? `(${common})` : ""}</h2>
+          <h2>{ingLabel(name, common)}</h2>
           {info?.en ? <div className="alias">{info.en}</div> : null}
           {/* 근거 정리가 있는 성분은 그 요약과 가는 길을 사전 설명보다 먼저 보인다 */}
           {T

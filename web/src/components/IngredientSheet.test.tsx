@@ -115,6 +115,6 @@ describe("성분 구성", () => {
     fireEvent.click(r.getByRole("button", { name: "잔탄검" }));
     expect(picked).toEqual(["잔탄검"]);
     fireEvent.click(r.getByRole("button", { name: "그 밖에 2" }));
-    r.getByText(/머리카락용 제품에서 하는 일이나 드문 일로 사전에 적힌 성분이에요: 헤어컨디셔닝제, 대전방지제/);
+    r.getByText(/성분 사전에 머리카락용 제품에서 하는 일이나 드문 일만 적힌 성분이에요: 헤어컨디셔닝제, 대전방지제/);
   });
 });

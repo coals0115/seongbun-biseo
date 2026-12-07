@@ -4,7 +4,7 @@ import { Component, lazy, Suspense, useEffect, useMemo, useState, type Component
 import type { AskContext } from "./transport";
 import type { AskSheetProps } from "./AskSheet";
 
-export const ASK_LOAD_FAIL = "물어보기를 열지 못했어요. 새로고침한 뒤 다시 눌러 주세요";
+export const ASK_LOAD_FAIL = "물어보기를 열지 못했어요. 새로고침한 뒤 다시 눌러 주세요.";
 
 export type AskRequest = { key: number; text?: string };
 type Loader = () => Promise<{ AskSheet: ComponentType<AskSheetProps> }>;

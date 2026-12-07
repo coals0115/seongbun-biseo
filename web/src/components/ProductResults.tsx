@@ -142,10 +142,10 @@ export function ProductResults(
   }
   const pass = noRules ? "안전 규칙 통과" : "내 기준 통과";
   const bestNote = concerns?.length
-    ? `추천순은 고민에 쓰는 성분이 많이 든 것 → ${pass} → 올리브영 인기 순서예요. 가격은 따지지 않아요.`
+    ? `추천순은 고민에 쓰는 성분이 많이 든 제품부터 보여 줘요. 그다음은 ${pass}, 올리브영 인기 순서예요. 가격은 따지지 않아요.`
     : ings?.length
-    ? `추천순은 ${pass} → 올리브영 인기 순서예요. 함량 순서가 아니에요.`
-    : `추천순은 이름이 바로 맞는 것 → ${pass} → 올리브영 인기 순서예요. 가격은 따지지 않아요.`;
+    ? `추천순은 ${pass} 제품부터 보여 줘요. 그다음은 올리브영 인기 순서예요. 함량 순서가 아니에요.`
+    : `추천순은 이름이 바로 맞는 제품부터 보여 줘요. 그다음은 ${pass}, 올리브영 인기 순서예요. 가격은 따지지 않아요.`;
 
   return (
     <div ref={root}>
@@ -179,7 +179,7 @@ export function ProductResults(
             {noRules || sort === "best"
               ? (
                 <p className="note" style={{ margin: "0 0 8px" }}>
-                  {noRules ? "아직 내 기준이 없어요. 지금은 안전 규칙만 봤어요. " : ""}
+                  {noRules ? "아직 내 기준이 없어요. 지금은 안전 규칙만 확인했어요. " : ""}
                   {sort === "best" ? bestNote : ""}
                 </p>
               )
@@ -192,7 +192,9 @@ export function ProductResults(
                 </button>
               )
               : null}
-            {!rows.length ? <p className="note">이 조건에 맞는 제품이 없어요.</p> : null}
+            {!rows.length
+              ? <p className="note">{passOnly ? "통과한 제품이 없어요. 「통과만 보기」를 끄면 나머지 제품을 볼 수 있어요." : "이 종류에는 제품이 없어요. 위에서 다른 종류를 골라 보세요."}</p>
+              : null}
           </>
         )
         : empty}

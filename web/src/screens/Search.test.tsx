@@ -41,7 +41,7 @@ describe("자국 고민은 물어보기로", () => {
     expect(queryByText("트러블이 났나요? 상태를 골라 주세요")).toBeNull();
     expect(ask.texts).toEqual(["여드름 자국"]);
     // 닫은 뒤 다시 열 수 있다
-    fireEvent.click(getByRole("button", { name: "물어보기로 질문하기" }));
+    fireEvent.click(getByRole("button", { name: "자국 고민 물어보기" }));
     expect(ask.texts).toEqual(["여드름 자국", "여드름 자국"]);
   });
 
@@ -131,7 +131,7 @@ describe("검색 예시", () => {
     // 「하얘지고 싶어」는 고민(톤)으로 읽지만 MANY 에 그 성분이 든 제품이 없어 빠진다
     expect(queryByRole("button", { name: /고민 · 미백/ })).toBeNull();
     getByRole("button", { name: /고민 · 트러블/ });
-    fireEvent.click(getByRole("button", { name: /올리브영 링크 붙여넣기/ }));
+    fireEvent.click(getByRole("button", { name: /올리브영 링크 붙여 넣기/ }));
     expect(getByTestId("where").textContent).toBe("/product/A000000000000");
   });
   it("실제 제품 자료에서는 모든 예시가 결과를 낸다", () => {
@@ -152,7 +152,7 @@ describe("고민 검색", () => {
     expect(hasSec("제품 1")).toBe(true);
     // 줄마다 왜 맞는지(그 고민에 쓰는 성분 중 든 것)와, 추천순이 무슨 기준인지 적는다
     expect(container.querySelector(".row .meta > span:last-child")!.textContent).toBe("세라마이드엔피 들어 있음");
-    getByText(/추천순은 고민에 쓰는 성분이 많이 든 것 →/);
+    getByText(/추천순은 고민에 쓰는 성분이 많이 든 제품부터 보여 줘요/);
   });
   it("고민 두 개를 한 문장에 적으면 둘 다 잡는다(「건조하고 가끔 붉어져요」)", () => {
     const products = [...MANY, mk({ id: "R1", brand: "시험", displayName: "시험 진정 세럼", cat: "세럼", inci: ["정제수", "병풀추출물"] })];
@@ -197,7 +197,7 @@ describe("링크", () => {
   });
   it("올리브영 상품 주소가 아닌 링크에는 「없는 제품」이 아니라 찾을 수 있는 주소를 알려 준다", () => {
     const { getByText, queryByText } = renderSearch(`/search?q=${encodeURIComponent("https://oy.run/abc")}`);
-    getByText(/상품 번호가 든 올리브영 상품 주소/);
+    getByText(/올리브영 상품 페이지 주소만 찾을 수 있어요/);
     expect(queryByText(/아직 성분 비서에 없는 제품/)).toBeNull();
   });
 });
@@ -230,12 +230,12 @@ describe("「전체」 칩과 검색어 지우기", () => {
 });
 
 describe("기준을 하나도 안 켰을 때", () => {
-  it("「통과만」이라고 하지 않고 안전 규칙만 봤다고 알린다", () => {
+  it("「통과만」이라고 하지 않고 안전 규칙만 확인했다고 알린다", () => {
     const q = `/search?q=${encodeURIComponent("시험")}`;
     const off = renderSearch(q);
     // 기준이 없으면 통과만 보기를 내놓지 않는다(「걸림 없음」 같은 다른 이름도 쓰지 않는다)
     expect(off.queryByRole("button", { name: /통과만|걸림 없음/ })).toBeNull();
-    off.getByText(/아직 내 기준이 없어요. 지금은 안전 규칙만 봤어요./);
+    off.getByText(/아직 내 기준이 없어요. 지금은 안전 규칙만 확인했어요./);
     cleanup();
     const on = renderSearch(q, fakeData({ products: MANY, rules: new Set<RuleId>(["frag"]) }));
     on.getByRole("button", { name: "통과만 보기 71" });
@@ -255,7 +255,7 @@ describe("기준을 하나도 안 켰을 때", () => {
   });
   it("추천순이 무슨 기준인지 정렬 아래에 한 줄로 적고, 다른 정렬에서는 적지 않는다", () => {
     const { getByText, queryByText, getByRole } = renderSearch(`/search?q=${encodeURIComponent("시험")}`, fakeData({ products: MANY, rules: new Set<RuleId>(["frag"]) }));
-    getByText("추천순은 이름이 바로 맞는 것 → 내 기준 통과 → 올리브영 인기 순서예요. 가격은 따지지 않아요.");
+    getByText("추천순은 이름이 바로 맞는 제품부터 보여 줘요. 그다음은 내 기준 통과, 올리브영 인기 순서예요. 가격은 따지지 않아요.");
     fireEvent.change(getByRole("combobox", { name: "정렬" }), { target: { value: "price" } });
     expect(queryByText(/추천순은/)).toBeNull();
   });
@@ -268,16 +268,16 @@ describe("기준을 하나도 안 켰을 때", () => {
     fireEvent.submit(container.querySelector("form.search")!);
     expect((getByRole("combobox", { name: "정렬" }) as HTMLSelectElement).value).toBe("best");
   });
-  it("가성비 비교도 「내 기준 통과만」 대신 「안전 규칙 통과만」", () => {
+  it("가성비 비교도 「통과만 보기」 대신 「안전 규칙 통과만 보기」", () => {
     const ui = (rules: Set<RuleId>) => (
       <AppDataContext.Provider value={fakeData({ rules })}>
         <MemoryRouter><ValueCompare topicId="nia" /></MemoryRouter>
       </AppDataContext.Provider>
     );
     const off = render(ui(new Set()));
-    off.getByRole("button", { name: "안전 규칙 통과만" });
+    off.getByRole("button", { name: "안전 규칙 통과만 보기" });
     cleanup();
-    render(ui(new Set<RuleId>(["frag"]))).getByRole("button", { name: "내 기준 통과만" });
+    render(ui(new Set<RuleId>(["frag"]))).getByRole("button", { name: "통과만 보기" });
   });
 });
 
@@ -335,14 +335,14 @@ describe("뒤로 왔을 때", () => {
       </AppDataContext.Provider>
     );
     const first = render(ui());
-    const pass = first.getByRole("button", { name: "안전 규칙 통과만" });
+    const pass = first.getByRole("button", { name: "안전 규칙 통과만 보기" });
     expect(pass.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(pass);
-    fireEvent.click(first.getByRole("button", { name: "근거 범위 안만" }));
+    fireEvent.click(first.getByRole("button", { name: "연구된 함량만 보기" }));
     cleanup();
     const back = render(ui());
-    expect(back.getByRole("button", { name: "안전 규칙 통과만" }).getAttribute("aria-pressed")).toBe("false");
-    expect(back.getByRole("button", { name: "근거 범위 안만" }).getAttribute("aria-pressed")).toBe("true");
+    expect(back.getByRole("button", { name: "안전 규칙 통과만 보기" }).getAttribute("aria-pressed")).toBe("false");
+    expect(back.getByRole("button", { name: "연구된 함량만 보기" }).getAttribute("aria-pressed")).toBe("true");
   });
 });
 

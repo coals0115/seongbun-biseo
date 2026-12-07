@@ -11,7 +11,7 @@ import { Grade } from "../components/verdict";
 
 /**
  * 고민 칩을 눌렀을 때 넣는 검색어. 검색이 그 고민으로 알아듣는 짧은 말이다(「트러블」은 상태 고르기로 간다).
- * 자국·톤은 처치 화면이 아직 없어 물어보기로 보낸다(프로토타입 물어보기 예시 문구)
+ * 자국·톤은 「트러블 났을 때」 화면이 아직 없어 물어보기로 보낸다(프로토타입 물어보기 예시 문구)
  */
 const CONCERN_Q: Record<Exclude<ConcernId, "tone">, string> = {
   acne: "트러블",
@@ -72,7 +72,7 @@ export default function Home() {
             <div>
               <Sec label="내 기준" />
               <div className="crit">
-                <span>기준을 정하면 내 피부에 맞춰 판정해요. 지금은 안전 규칙만 적용해요.</span>
+                <span>기준을 정하면 내 피부에 맞춰 확인해요. 지금은 안전 규칙(스테로이드가 들었는지)만 확인해요.</span>
               </div>
               <button type="button" className="btn-line" style={{ marginTop: 12, background: "var(--accent)", color: "var(--on-accent)" }} onClick={() => navigate("/criteria")}>
                 30초 만에 내 기준 정하기
@@ -94,8 +94,9 @@ export default function Home() {
         </div>
         <button type="button" className="addbtn" onClick={() => navigate("/check")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          전성분 붙여 넣어 바로 확인하기
+          전성분으로 확인하기
         </button>
+        <p className="note" style={{ margin: 0 }}>전성분은 상자에 적힌 성분 전체 목록이에요.</p>
         {cats.length
           ? (
             <div>
@@ -125,7 +126,7 @@ export default function Home() {
               <div className="crit">
                 {head ? <b>{head}</b> : null}
                 {on.map((r) => <i key={r.id}>{r.label}</i>)}
-                {mine ? <i>내가 고른 성분 {mine}개</i> : null}
+                {mine ? <i>내가 넣은 피할 성분 {mine}개</i> : null}
               </div>
             </div>
           )

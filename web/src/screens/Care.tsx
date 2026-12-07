@@ -1,4 +1,4 @@
-// 트러블 처치 (프로토타입 vCare): 지금 할 일, 하지 마세요, 약국·병원에서 물어볼 것. 집 처치 단계가 아니면 피부과 안내
+// 트러블 났을 때 (프로토타입 vCare): 지금 할 일, 하지 마세요, 약국·병원에서 물어볼 것. 집에서 다룰 단계가 아니면 피부과 안내
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CARE, CARE_DRUG_NOTE, type CareState, cosmeticIngsForCare, drugsForCare, spellingVariants, TOPIC } from "@core/mod.ts";
@@ -8,14 +8,14 @@ import { useDrugs } from "../data/drugs";
 import { glosser, withIGa } from "../lib/words";
 import { useAppData } from "../state";
 
-/** 판정표가 고른 성분이 든 실제 약(식약처 허가정보). 목록도 이유도 없으면 아무것도 그리지 않는다 */
+/** 트러블 안내가 고른 성분이 든 실제 약(식약처 허가정보). 목록도 이유도 없으면 아무것도 그리지 않는다 */
 function DrugList({ state }: { state: CareState }) {
   const { drugs, loading, error } = useDrugs();
   const list = drugsForCare(state, drugs);
   const note = CARE_DRUG_NOTE[state];
   if (loading) return null;
-  // 약 목록만 못 읽었을 때 구역이 말없이 사라지지 않게 한 줄로 알린다(나머지 처치 안내는 그대로 쓸 수 있다)
-  if (error) return <p className="note" role="status">약 목록을 불러오지 못했어요. 새로고침하면 다시 읽어요.</p>;
+  // 약 목록만 못 읽었을 때 구역이 말없이 사라지지 않게 한 줄로 알린다(나머지 안내는 그대로 쓸 수 있다)
+  if (error) return <p className="note" role="status">약 목록을 불러오지 못했어요. 새로고침해 주세요.</p>;
   if (!list.length) return note ? <p className="note">{note}</p> : null;
   return (
     <div>
@@ -64,7 +64,7 @@ function CosmeticLink({ state }: { state: CareState }) {
         <div key={x.inci}>
           <p className="fitline">
             <b>{x.name}</b> · {g(TOPIC[x.topicId].line)}
-            {r ? ` 연구로 확인된 농도는 ${r.min === r.max ? r.min : `${r.min}-${r.max}`}${r.unit}예요.` : ""}
+            {r ? ` 연구로 확인된 함량은 ${r.min === r.max ? r.min : `${r.min}-${r.max}`}${r.unit}예요.` : ""}
           </p>
           <button
             type="button"
@@ -89,7 +89,7 @@ export default function Care() {
   if (!c) {
     return (
       <>
-        <TopBar title="처치" />
+        <TopBar title="트러블 났을 때" />
         <main className="screen">
           <p className="note">이 상태는 아직 안내가 없어요. 검색에서 상태를 다시 골라 주세요.</p>
         </main>
@@ -99,7 +99,7 @@ export default function Care() {
   return (
     <>
       {/* 상태 이름은 본문 제목에 한 번만 쓴다 */}
-      <TopBar title="트러블 처치" />
+      <TopBar title="트러블 났을 때" />
       <main className="screen">
         <div className="ihead">
           <h2 style={{ fontSize: 24 }}>{c.t}</h2>

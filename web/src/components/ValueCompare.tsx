@@ -15,7 +15,7 @@ export function rangeNote(ing: string): string {
   if (r) {
     return `* 표시는 이 함량으로 시험한 연구가 없다는 뜻이에요. 효과가 없다는 뜻은 아니에요. 연구로 확인된 함량은 ${r[0]}-${r[1]}%예요(${r[2]}).`;
   }
-  return GOSI[ing] ? `이 형태는 기능성 고시 함량(${GOSI[ing]})을 기준으로 봐요.` : "";
+  return GOSI[ing] ? `이 형태는 식약처가 기능성 화장품에 정한 함량(${GOSI[ing]})을 기준으로 봐요.` : "";
 }
 
 /** 이 활성 성분이 주 성분인 제품들의 종류(처음 나온 순서) */
@@ -70,7 +70,7 @@ export function ValueCompare(
   const setPass = (v: boolean) => update({ pass: v });
   const setInRange = (v: boolean) => update({ inRange: v });
   // 켜 둔 기준이 하나도 없으면 「통과」는 안전 규칙만 본 결과다
-  const passLabel = rules.size ? "내 기준 통과만" : "안전 규칙 통과만";
+  const passLabel = rules.size ? "통과만 보기" : "안전 규칙 통과만 보기";
 
   const cat = catPick && cats.includes(catPick) ? catPick : cats.includes("세럼") ? "세럼" : cats[0];
   const r = compareValue(products, a, { cat, form: formPick, on: rules, passOnly: pass, inRangeOnly: inRange });
@@ -105,7 +105,7 @@ export function ValueCompare(
         : null}
       <div className="seg" style={{ marginBottom: 10 }}>
         <button type="button" aria-pressed={pass} onClick={() => setPass(!pass)}>{passLabel}</button>
-        <button type="button" aria-pressed={inRange} onClick={() => setInRange(!inRange)}>근거 범위 안만</button>
+        <button type="button" aria-pressed={inRange} onClick={() => setInRange(!inRange)}>연구된 함량만 보기</button>
       </div>
       <p className="fitline">
         {best
@@ -114,7 +114,7 @@ export function ValueCompare(
               함량이 확인된 {r.form} {cat} 중 ml당 가장 싼 제품: <b>{best.product.displayName}</b>, {perMlText(best.perMl!)}
             </>
           )
-          : "조건에 맞는 제품이 없어요. 위 조건을 풀어 보세요."}
+          : "맞는 제품이 없어요. 위에서 켠 버튼을 꺼 보세요."}
       </p>
       {r.known.length
         ? (
@@ -124,13 +124,13 @@ export function ValueCompare(
           </>
         )
         : null}
-      {r.hidden ? <p className="note" style={{ marginTop: 8 }}>조건 때문에 숨긴 제품 {r.hidden}개</p> : null}
+      {r.hidden ? <p className="note" style={{ marginTop: 8 }}>위에서 켠 버튼 때문에 안 보이는 제품 {r.hidden}개</p> : null}
       {r.unknown.length
         ? (
           <div style={{ marginTop: 18 }}>
             <Sec label={`함량 모름 ${r.unknown.length}`} />
             <p className="note" style={{ margin: "-4px 0 8px" }}>
-              함량 표시도 기능성 고시도 없어서 가성비를 계산할 수 없어요. 이 {r.form} {cat} {r.known.length + r.hidden + r.unknown.length + r.unknownHidden}개 중 {r.unknown.length}개예요.
+              함량을 적지 않았고 기능성 화장품도 아니라서 가성비를 계산할 수 없어요. 이 {r.form} {cat} {r.known.length + r.hidden + r.unknown.length + r.unknownHidden}개 중 {r.unknown.length}개예요.
             </p>
             <ProductList products={r.unknown.map((x) => x.product)} why={whyUnknown} dim label="함량 모름" />
           </div>

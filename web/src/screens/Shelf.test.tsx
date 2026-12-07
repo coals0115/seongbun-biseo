@@ -10,13 +10,13 @@ const name = (id: string) => TEST_PRODUCTS.find((p) => p.id === id)!.displayName
 describe("내 화장대 /shelf", () => {
   it("화장대가 비면 빈 상태 안내를 보이고 오류가 없다", () => {
     const { getByText, getByRole, container } = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
-    getByText("내 루틴 점검하기");
+    getByText("내 루틴 짜 보기");
     getByText(/고민과 지금 쓰는 제품을 알려 주면/);
     // 고민 칩 8개
     const seg = getByRole("group", { name: "내 고민" });
     expect(within(seg).getAllByRole("button")).toHaveLength(8);
-    // 피하고 싶은 것 4개
-    const av = getByRole("group", { name: "피하고 싶은 것" });
+    // 피할 성분 묶음 4개
+    const av = getByRole("group", { name: "피할 성분 묶음" });
     expect(within(av).getAllByRole("button")).toHaveLength(4);
     expect(container.querySelector(".rt")).toBeNull();
   });
@@ -28,7 +28,7 @@ describe("내 화장대 /shelf", () => {
       <Shelf />,
       fakeData({ shelfError: "shelf_items 읽기 실패: down" }),
     );
-    expect(queryByText("내 루틴 점검하기")).toBeNull();
+    expect(queryByText("내 루틴 짜 보기")).toBeNull();
     getByText(/화장대를 불러오지 못했어요/);
   });
 
@@ -45,7 +45,7 @@ describe("내 화장대 /shelf", () => {
     expect(setRef).toHaveBeenCalledWith("acne", "고름이 잡힘");
   });
 
-  it("피하고 싶은 것을 누르면 그 규칙을 켠다", () => {
+  it("피할 성분 묶음을 누르면 그 규칙을 켠다", () => {
     const setRule = vi.fn(async () => {});
     const { getByRole } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ setRule }));
     fireEvent.click(getByRole("button", { name: "향이 들어간 건 피하고 싶어요" }));
@@ -81,7 +81,7 @@ describe("내 화장대 /shelf", () => {
       fakeData({ shelf: [RET, VC], removeFromShelf }),
     );
     fireEvent.click(getByRole("button", { name: "빼기" }));
-    fireEvent.click(getByRole("button", { name: `화장대에서 빼기: ${name(VC)}` }));
+    fireEvent.click(getByRole("button", { name: `내 화장대에서 빼기: ${name(VC)}` }));
     expect(removeFromShelf).toHaveBeenCalledWith(VC);
   });
 
@@ -111,7 +111,7 @@ describe("내 화장대 /shelf", () => {
   it("레티놀 제품이 2개면 하나만 쓰라고 알린다", () => {
     const { getByText } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelf: [RET, "A000000149970"] }));
     getByText("레티놀 제품이 2개예요.");
-    getByText(/같은 날 겹쳐 바르지 말고 하나만 쓰세요/);
+    getByText(/같은 날에는 하나만 쓰세요/);
   });
 
   it("바디·메이크업 제품은 루틴에 넣지 않고 몇 개인지 한 줄로 알린다", () => {
@@ -149,11 +149,11 @@ describe("내 화장대 /shelf", () => {
     expect(setRule).toHaveBeenCalledWith("come", true);
   });
 
-  it("고민 칩이 판정 기준을 같이 켜면 그 순간 한 줄로 알린다(이미 켜져 있으면 알리지 않는다)", async () => {
+  it("고민 칩이 기준을 같이 켜면 그 순간 한 줄로 알린다(이미 켜져 있으면 알리지 않는다)", async () => {
     const b = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
     fireEvent.click(within(b.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
     await waitFor(() =>
-      expect(b.container.querySelector(".live")?.textContent).toBe("판정 기준에도 반영했어요(모공 막는 성분 감점). 내 기준 탭에서 끌 수 있어요.")
+      expect(b.container.querySelector(".live")?.textContent).toBe("「모공 막는 성분 감점」도 같이 켰어요. 내 기준 탭에서 끌 수 있어요.")
     );
     b.unmount();
     const a = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ rules: new Set(["come"]) }));
@@ -189,12 +189,12 @@ describe("내 화장대 /shelf", () => {
     const long = "다크서클이 너무 심해서 컨실러로도 안 가려져요 어떡하죠";
     const { getByLabelText, getByRole, container } = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
     fireEvent.change(getByLabelText("다른 고민 적기"), { target: { value: long } });
-    fireEvent.click(getByRole("button", { name: "추가" }));
+    fireEvent.click(getByRole("button", { name: "고민 넣기" }));
     const live = container.querySelector(".live")!.textContent!;
     expect(live).toContain("아직 이해하지 못했어요");
     expect(live).toContain(long.slice(0, 20) + "…");
     expect(live).not.toContain(long);
-    fireEvent.click(getByRole("button", { name: "물어보기에 그대로 적어 보세요" }));
+    fireEvent.click(getByRole("button", { name: "이대로 물어보기" }));
     window.removeEventListener("seongbun:ask", on);
     expect(asked).toEqual([long]);
   });
@@ -207,7 +207,7 @@ describe("내 화장대 /shelf", () => {
       fakeData({ concerns: ["dry"], refs: { dry: "겉은 번들, 속은 당김" } }),
     );
     fireEvent.change(getByLabelText("다른 고민 적기"), { target: { value: "각질이 일어나요" } });
-    fireEvent.click(getByRole("button", { name: "추가" }));
+    fireEvent.click(getByRole("button", { name: "고민 넣기" }));
     expect(container.querySelector(".live")!.textContent).toBe("건조로 이해했어요. 다른 고민이 더 있으면 따로 적어 주세요.");
   });
 });

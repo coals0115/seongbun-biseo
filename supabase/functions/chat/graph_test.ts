@@ -8,7 +8,7 @@ import type { CareState, RuleId } from "../_shared/core/mod.ts";
 import { memoryStore } from "./lib/store.ts";
 import { fakeEmbedder } from "./lib/embed.ts";
 import { ScriptedChatModel } from "./lib/scripted_model.ts";
-import { buildGraph, dice, NO_LEAD_TEXT, SCRUB_DICE, SCRUB_FALLBACK, scrubText } from "./graph.ts";
+import { buildGraph, dice, dropNonClaims, NO_LEAD_TEXT, SCRUB_DICE, SCRUB_FALLBACK, scrubText, withLead } from "./graph.ts";
 import type { GraphDeps } from "./graph.ts";
 import type { Route } from "./router.ts";
 import { makeLlmRoute } from "./router.ts";
@@ -857,4 +857,19 @@ Deno.test("dropNonClaims: 고민에 쓰는 성분이 들었다는 문장은 도�
     ], ev),
     ["좁쌀 고민에 쓰는 유니콘추출물이 든 제품이에요.", "좁쌀 고민에 쓰는 나이아신아마이드가 들어서 좁쌀이 나아요."],
   );
+});
+
+Deno.test("고정 문구(NO_LEAD_TEXT·SCRUB_FALLBACK)는 다음에 할 일을 말하고, 모른다는 문장으로 잡힌다", () => {
+  // 다음 행동이 붙어 있다
+  assert(/다시 물어/.test(NO_LEAD_TEXT), NO_LEAD_TEXT);
+  assert(/다시 물어봐 주세요/.test(SCRUB_FALLBACK), SCRUB_FALLBACK);
+  // withLead 는 첫 문장이 이미 모른다고 말하면(「찾지 못했」·「못 찾았」 두 꼴 모두) 다시 붙이지 않는다
+  const once = withLead("레티놀은 햇빛에 분해돼요.");
+  assertEquals(once, `${NO_LEAD_TEXT}\n\n레티놀은 햇빛에 분해돼요.`);
+  assertEquals(withLead(once), once);
+  assertEquals(withLead("이 부분은 근거를 못 찾았어요. 하나예요."), "이 부분은 근거를 못 찾았어요. 하나예요.");
+  assertEquals(withLead("이 부분은 근거를 찾지 못했어요. 하나예요."), "이 부분은 근거를 찾지 못했어요. 하나예요.");
+  // 근거 검사기가 고정 문구의 문장을 잡아도 주장이 아닌 안내로 본다
+  const sentences = [...NO_LEAD_TEXT.split(/(?<=[.])\s+/), ...SCRUB_FALLBACK.split(/(?<=[.])\s+/)];
+  assertEquals(dropNonClaims(sentences, "(없음)"), []);
 });

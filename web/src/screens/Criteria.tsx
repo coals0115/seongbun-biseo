@@ -1,4 +1,4 @@
-// 내 기준 (프로토타입 vCrit). 스위치를 바꾸면 같은 화면의 판정이 그 자리에서 다시 계산된다
+// 내 기준 (프로토타입 vCrit). 스위치를 바꾸면 같은 화면의 결과(통과·감점·제외)가 그 자리에서 바뀐다
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -24,7 +24,7 @@ import { ProductList } from "../components/ProductRow";
 import { Grade, Stamp } from "../components/verdict";
 
 const SKINS = ["건성", "중성", "복합성", "지성"];
-/** 「방금 판정이 바뀐 제품」에 보여 주는 수 */
+/** 「방금 결과가 바뀐 제품」에 보여 주는 수 */
 const CHANGED_TOP = 5;
 const AVOID_TEXT = new Map(AVOID.map((a) => [a.rule, a.text]));
 
@@ -43,7 +43,7 @@ const MORE: Record<string, string> = {
   alc: "전성분에 「변성알코올」로 적힌 것만 찾아요. 에탄올까지 넓게 보려면 아래 「에탄올 감점」을 켜세요.",
   talc: "전성분에 「탤크」가 있으면 감점해요. 탤크는 파우더·쿠션에 쓰는 광물 가루예요.",
   etoh: "에탄올·알코올·아이소프로필알코올·변성알코올을 찾아요. 세틸알코올·세테아릴알코올은 이름만 비슷한 다른 성분이라 걸리지 않아요.",
-  paraben: "메틸파라벤·프로필파라벤처럼 이름이 「파라벤」으로 끝나는 성분을 찾아요. EU 과학위원회(SCCS)는 정해진 농도 안에서는 안전하다고 봤어요(메틸파라벤 0.4%, 프로필파라벤 0.14%까지).",
+  paraben: "메틸파라벤·프로필파라벤처럼 이름이 「파라벤」으로 끝나는 성분을 찾아요. EU 과학위원회(SCCS)는 정해진 함량 안에서는 안전하다고 봤어요(메틸파라벤 0.4%, 프로필파라벤 0.14%까지).",
   silicone: "다이메티콘·사이클로펜타실록세인처럼 이름에 「메티콘」, 「실록세인」이 든 성분을 찾아요.",
   sulfate: "소듐라우릴설페이트·소듐라우레스설페이트 같은 성분을 찾아요. 미국 화장품 원료 검토 위원회(CIR)는 소듐라우릴설페이트를 씻어 내는 제품에는 써도 되고, 오래 바르는 제품에는 1%를 넘기지 말라고 했어요.",
   peg: "이름에 「피이지-숫자」가 든 성분을 찾아요. 불순물은 1,4-다이옥세인을 말하고, 미국 화장품 원료 검토 위원회(CIR)는 정제해서 없애야 한다고 했어요.",
@@ -58,7 +58,7 @@ function splitSub(sub: string): [string, string] {
   return i < 0 ? [sub, ""] : [sub.slice(0, i + 1), sub.slice(i + 2)];
 }
 
-/** 판정이 바뀐 제품 수 알림. 「보기」를 누르면 그 제품 목록으로 간다(layout 의 Toast 는 되돌리기 버튼만 있어서 따로 둔다) */
+/** 결과가 바뀐 제품 수 알림. 「바뀐 제품 보기」를 누르면 그 제품 목록으로 간다(layout 의 Toast 는 되돌리기 버튼만 있어서 따로 둔다) */
 function DiffToast({ msg, onView, onDone }: { msg: string; onView: () => void; onDone: () => void }) {
   const [host] = useState(() => document.querySelector(".phone") ?? document.body);
   const [hold, setHold] = useState(false);
@@ -84,7 +84,7 @@ function DiffToast({ msg, onView, onDone }: { msg: string; onView: () => void; o
           onView();
         }}
       >
-        보기
+        바뀐 제품 보기
       </button>
     </div>,
     host,
@@ -97,7 +97,7 @@ export default function Criteria() {
   const toggleConcern = useConcernToggle();
   const [toast, setToast] = useState<string | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
-  /** 방금 바꾼 기준 때문에 판정이 달라진 제품 */
+  /** 방금 바꾼 기준 때문에 결과가 달라진 제품 */
   const [changed, setChanged] = useState<string[]>([]);
   const [diffToast, setDiffToast] = useState<string | null>(null);
   const clearDiff = useCallback(() => setDiffToast(null), []);
@@ -118,10 +118,10 @@ export default function Criteria() {
           setChanged(ids);
           if (ids.length) {
             setToast(null);
-            setDiffToast(`판정이 바뀐 제품이 ${ids.length}개 있어요`);
+            setDiffToast(`결과가 바뀐 제품이 ${ids.length}개 있어요`);
           } else {
             setDiffToast(null);
-            setToast("판정이 바뀐 제품은 없어요");
+            setToast("결과가 바뀐 제품은 없어요");
           }
         }, 0),
       () => setToast(SAVE_FAIL),
@@ -180,7 +180,7 @@ export default function Criteria() {
     );
   };
 
-  // 내가 고른 성분
+  // 내가 넣은 피할 성분
   const mine = [...rules].filter(isCustomRuleId).map((id) => customRule(id)!).filter(Boolean);
   const sugg = suggestIngredients(ingIndex(products), ingQ).filter((e) => !mine.some((m) => m.hits.includes(e.name)));
   const addMine = (name: string, kind: "out" | "cut") => {
@@ -194,7 +194,7 @@ export default function Criteria() {
     const id = customRuleId(name, kind);
     withDiff(toggled(id, true), () => setRule(id, true));
   };
-  /** 「추가」: 입력한 글과 같은 이름(띄어쓰기만 다른 것 포함)이 제품 전성분에 있으면 그 이름을, 없으면 입력한 글 그대로 넣는다 */
+  /** 「넣기」: 입력한 글과 같은 이름(띄어쓰기만 다른 것 포함)이 제품 전성분에 있으면 그 이름을, 없으면 입력한 글 그대로 넣는다 */
   const addTyped = () => {
     const t = ingQ.trim();
     if (!t) return;
@@ -225,10 +225,10 @@ export default function Criteria() {
       <main className="screen">
         <h1 className="hello">내 기준</h1>
         <p className="note">
-          내 기준은 피부 타입, 고민, 피할 성분 세 가지예요. 제품 판정은 「피할 것」에서 켠 것으로 정하고, 바꾸면 모든 화면에서 바로 다시 계산해요.
+          내 기준은 피부 타입, 고민, 피할 성분 세 가지예요. 통과·감점·제외는 피할 성분으로만 정해요. 바꾸면 모든 화면에 바로 반영돼요.
         </p>
         <p className="note">
-          「감점」은 피하고 싶은 성분이 들었다는 주의 표시고, 「제외」는 내 기준에 안 맞는다는 더 센 표시예요.
+          「감점」은 피할 성분이 들었다는 주의 표시고, 「제외」는 내 기준에 안 맞는다는 더 센 표시예요.
         </p>
 
         <div>
@@ -248,7 +248,7 @@ export default function Criteria() {
               aria-pressed={acne}
               onClick={() => withDiff(toggled("come", !acne), () => toggleConcern("acne", !acne))}
             >
-              여드름
+              {CONCERN.acne.t}
             </button>
             {CONCERN_IDS.filter((c) => c !== "acne").map((c) => {
               const on = concerns.includes(c);
@@ -265,19 +265,19 @@ export default function Criteria() {
             })}
           </div>
           <p className="note" style={{ marginTop: 8 }}>
-            여드름을 고르면 모공 막는 성분 감점도 같이 켜져요. 고른 고민은 내 화장대에서 맞는 성분을 찾을 때도 써요.
+            여드름·트러블을 고르면 모공 막는 성분 감점도 같이 켜져요. 고른 고민은 내 화장대에서 맞는 성분을 찾을 때도 써요.
           </p>
         </div>
 
         <div>
-          <Sec label="피할 것" />
+          <Sec label="피할 성분 묶음" />
           <div className="sw-list">
             {RULES.map((x) => sw(x))}
             {SAFETY.map((x) => (
               <div className="sw locked" key={x.id}>
                 <span>
                   {x.label}
-                  <small>항상 적용 · {x.sub}</small>
+                  <small>항상 켜져 있어요 · {x.sub}</small>
                 </span>
                 <svg className="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
                   <rect x="5" y="11" width="14" height="9" rx="2" />
@@ -300,7 +300,7 @@ export default function Criteria() {
         </div>
 
         <div>
-          <Sec label={`내가 고른 성분 ${mine.length}`} />
+          <Sec label={`내가 넣은 피할 성분 ${mine.length}`} />
           <p className="note" style={{ marginBottom: 8 }}>
             나한테 안 맞았던 성분을 직접 넣어 두면, 그 성분이 든 제품을 알려 줘요.
           </p>
@@ -318,7 +318,7 @@ export default function Criteria() {
               value={ingQ}
               onChange={(e) => setIngQ(e.target.value)}
             />
-            <button type="submit">추가</button>
+            <button type="submit">넣기</button>
           </form>
           {ingQ.trim()
             ? (
@@ -328,9 +328,9 @@ export default function Criteria() {
                     {e.name} · <span style={{ color: "var(--t3)" }}>제품 {e.n}개</span>
                   </button>
                 ))}
-                {!sugg.length ? <p className="note">제품 전성분에서 못 찾은 이름이에요. 그래도 「추가」를 누르면 넣어 둘게요.</p> : null}
+                {!sugg.length ? <p className="note">제품 전성분에서 못 찾은 이름이에요. 그래도 「넣기」를 누르면 넣어 둘게요.</p> : null}
                 {sugg.length && !typedIsExact
-                  ? <p className="note">「추가」를 누르면 입력한 이름 그대로 넣어요. 위에서 고르면 그 성분을 넣어요.</p>
+                  ? <p className="note">「넣기」를 누르면 입력한 이름 그대로 넣어요. 위에서 고르면 그 성분을 넣어요.</p>
                   : null}
               </div>
             )
@@ -345,7 +345,7 @@ export default function Criteria() {
                       <small>{r.kind === "out" ? "있으면 제외" : "있으면 감점"}</small>
                     </span>
                     <span className="mine-btns">
-                      <button type="button" onClick={() => flipMine(r)}>{r.kind === "out" ? "감점으로" : "제외로"}</button>
+                      <button type="button" onClick={() => flipMine(r)}>{r.kind === "out" ? "감점으로 바꾸기" : "제외로 바꾸기"}</button>
                       <button type="button" aria-label={`${r.sub} 빼기`} onClick={() => removeMine(r.id)}>빼기</button>
                     </span>
                   </div>
@@ -356,7 +356,7 @@ export default function Criteria() {
         </div>
 
         <div>
-          <Sec label="판정 보는 법" />
+          <Sec label="결과 보는 법" />
           <div className="legend2">
             <div><Stamp level="pass" /><span>내 기준에 걸리는 성분이 없어요</span></div>
             <div><Stamp level="cut" /><span>감점 기준에 걸린 성분이 있어요</span></div>
@@ -370,10 +370,10 @@ export default function Criteria() {
         {changedPs.length
           ? (
             <div ref={changedRef} tabIndex={-1}>
-              <Sec label={`방금 판정이 바뀐 제품 ${changed.length}`} />
-              <ProductList products={changedPs.slice(0, CHANGED_TOP)} label="판정이 바뀐 제품" />
+              <Sec label={`방금 결과가 바뀐 제품 ${changed.length}`} />
+              <ProductList products={changedPs.slice(0, CHANGED_TOP)} label="결과가 바뀐 제품" />
               {changedPs.length > CHANGED_TOP
-                ? <p className="note" style={{ marginTop: 10 }}>인기 있는 순서로 {CHANGED_TOP}개만 보여 줘요. 나머지 {changedPs.length - CHANGED_TOP}개도 검색에서 바뀐 판정으로 나와요.</p>
+                ? <p className="note" style={{ marginTop: 10 }}>인기 있는 순서로 {CHANGED_TOP}개만 보여 줘요. 나머지 {changedPs.length - CHANGED_TOP}개도 검색에서 바뀐 결과로 나와요.</p>
                 : null}
             </div>
           )

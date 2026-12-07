@@ -344,3 +344,10 @@ Deno.test("제품을 가리키는 질문은 3층이 other 를 내도 안내로 �
   assertEquals((await classify([{ role: "user", text: "이거 왜 걸렸어? 궁금하네 정말로" }], llm)).route, "product");
   assertEquals((await classify([{ role: "user", text: "점심 뭐 먹을지 모르겠다 진짜로" }], llm)).route, "other");
 });
+
+Deno.test("되묻기 답: 가운뎃점 앞뒤 띄어쓰기가 달라도(옛 선택지 글 「하얀 좁쌀 · 블랙헤드」) 같은 상태로 읽는다", () => {
+  const white = ASK_OPTIONS.find((o) => o.state === "white")!.label;
+  assertEquals(white, "하얀 좁쌀·블랙헤드");
+  assertEquals(readAskAnswer([{ role: "user", text: "하얀 좁쌀 · 블랙헤드" }]), readAskAnswer([{ role: "user", text: white }]));
+  assert(readAskAnswer([{ role: "user", text: "하얀 좁쌀 · 블랙헤드" }]) !== null);
+});

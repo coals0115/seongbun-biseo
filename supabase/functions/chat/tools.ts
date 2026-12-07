@@ -62,7 +62,7 @@ export interface Row {
   price: number;
   ml: number | null;
   perMl: number | null;
-  /** 주 성분 함량 글(「20%」, 「기능성(…)」, 「함량 모름」). 비교할 활성 성분이 없는 제품은 null */
+  /** 주 성분 함량 글(「20%」, 「기능성 화장품 기준 …」, 「함량 모름」). 비교할 활성 성분이 없는 제품은 null */
   amount: string | null;
   outOfRange: boolean;
   level: "pass" | "cut" | "out";
@@ -756,7 +756,7 @@ export async function careFor(
 const CARE_STATES = Object.keys(CARE) as [CareState, ...CareState[]];
 
 /** 도구가 실패했을 때 모델·화면에 주는 글 */
-export const TOOL_ERROR = "데이터를 불러오지 못했어요";
+export const TOOL_ERROR = "제품 정보를 불러오지 못했어요";
 
 export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
   // 저장소·임베딩 오류 글(테이블 이름·HTTP 상태 등)은 모델·화면에 보내지 않는다. 서버 로그에만 남긴다

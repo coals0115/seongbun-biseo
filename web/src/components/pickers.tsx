@@ -1,11 +1,11 @@
-// 고민 고르기·피하고 싶은 것 (프로토타입 concernSeg·concernPicker·avoidPicker)
+// 고민 고르기·피할 성분 묶음 (프로토타입 concernSeg·concernPicker·avoidPicker)
 import { useState, type CSSProperties } from "react";
 import { activeRules, AVOID, CONCERN, concernsFromText, RULES, type ConcernId } from "@core/mod.ts";
 import { openAsk } from "../ask/open";
 import { useAppData, type AppData } from "../state";
 
 export const CONCERN_IDS = Object.keys(CONCERN) as ConcernId[];
-export const SAVE_FAIL = "저장하지 못했어요. 다시 눌러 주세요";
+export const SAVE_FAIL = "저장하지 못했어요. 다시 눌러 주세요.";
 
 export function concernName(c: ConcernId, refs: AppData["refs"]): string {
   return CONCERN[c].t + (refs[c] ? ` · ${refs[c]}` : "");
@@ -35,7 +35,7 @@ const head = (t: string) => (t.length > 20 ? t.slice(0, 20) + "…" : t);
  */
 export function useConcernToggle() {
   const { concerns, rules, setConcerns, setRule, setRef } = useAppData();
-  /** 돌려주는 값: 이번에 같이 켠 판정 기준의 이름(없으면 null). 고민 칩이 내 기준을 말없이 바꾸지 않게 화면이 알린다 */
+  /** 돌려주는 값: 이번에 같이 켠 기준의 이름(없으면 null). 고민 칩이 내 기준을 말없이 바꾸지 않게 화면이 알린다 */
   return async (c: ConcernId, on: boolean, base: ConcernId[] = concerns): Promise<string | null> => {
     const next = on ? [...new Set([...base, c])] : base.filter((x) => x !== c);
     const jobs: Promise<void>[] = [setConcerns(CONCERN_IDS.filter((x) => next.includes(x)))];
@@ -48,10 +48,10 @@ export function useConcernToggle() {
 }
 
 const COME_LABEL = RULES.find((r) => r.id === "come")?.label ?? "모공 막는 성분 감점";
-/** 고민을 골라서 판정 기준이 같이 켜졌을 때 알리는 말 */
-export const ruleAddedText = (label: string) => `판정 기준에도 반영했어요(${label}). 내 기준 탭에서 끌 수 있어요.`;
+/** 고민을 골라서 기준이 같이 켜졌을 때 알리는 말 */
+export const ruleAddedText = (label: string) => `「${label}」도 같이 켰어요. 내 기준 탭에서 끌 수 있어요.`;
 
-export function ConcernSeg({ onError, onRule }: { onError?: () => void; /** 고민과 함께 판정 기준이 켜졌을 때 */ onRule?: (label: string) => void }) {
+export function ConcernSeg({ onError, onRule }: { onError?: () => void; /** 고민과 함께 기준이 켜졌을 때 */ onRule?: (label: string) => void }) {
   const { concerns } = useAppData();
   const toggle = useConcernToggle();
   return (
@@ -139,7 +139,7 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
           value={v}
           onChange={(e) => setV(e.target.value)}
         />
-        <button type="submit">추가</button>
+        <button type="submit">고민 넣기</button>
       </form>
       {msg.text
         ? (
@@ -148,7 +148,7 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
             {msg.ask
               ? (
                 <button type="button" className="linkbtn askit" onClick={() => openAsk(msg.ask)}>
-                  물어보기에 그대로 적어 보세요
+                  이대로 물어보기
                 </button>
               )
               : null}
@@ -159,14 +159,14 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
   );
 }
 
-/** 피하고 싶은 것: 성분 이름 대신 사용자 말로 고르고, 고르면 실제 규칙으로 바뀐 걸 보여 준다 */
+/** 피할 성분 묶음: 성분 이름 대신 사용자 말로 고르고, 고르면 실제 규칙으로 바뀐 걸 보여 준다 */
 export function AvoidPicker() {
   const { rules, setRule } = useAppData();
   const [err, setErr] = useState(false);
   const on = activeRules(rules).filter((r) => !r.locked);
   return (
     <div className="cpick">
-      <div className="seg" role="group" aria-label="피하고 싶은 것">
+      <div className="seg" role="group" aria-label="피할 성분 묶음">
         {AVOID.map(({ rule, text }) => {
           const has = rules.has(rule);
           return (
@@ -187,7 +187,7 @@ export function AvoidPicker() {
       <p className="note" style={{ margin: 0 }}>
         {on.length
           ? `내 기준: ${on.map((r) => (r.id.startsWith("x:") ? r.sub : r.label)).join(" · ")}. 성분 목록은 내 기준 탭에서 볼 수 있어요.`
-          : "성분 이름을 몰라도 괜찮아요. 고르면 피할 성분 목록으로 저장해요. 없으면 건너뛰세요."}
+          : "성분 이름을 몰라도 괜찮아요. 고르면 피할 성분 묶음을 켜 둘게요. 없으면 건너뛰세요."}
       </p>
       {err ? <p className="live" aria-live="polite">{SAVE_FAIL}</p> : null}
     </div>
