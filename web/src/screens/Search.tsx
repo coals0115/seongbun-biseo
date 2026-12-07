@@ -296,22 +296,27 @@ export default function Search() {
           )
           : null}
         {special && !f.hits.length
-          ? null
+          ? <PendingResults query={raw} />
+          : f.hits.length
+          ? (
+            <>
+              <ProductResults hits={f.hits} cat={cat} onCat={setCat} empty={null} />
+              <PendingResults query={raw} />
+            </>
+          )
+          // 판정된 제품이 없으면 준비 중 제품을 맨 위에 보여 주고, 그것도 없을 때만 「결과 없음」을 말한다
           : (
-            <ProductResults
-              hits={f.hits}
-              cat={cat}
-              onCat={setCat}
-              empty={
+            <PendingResults
+              query={raw}
+              fallback={
                 <NotFound
-                  text="전성분을 받아 둔 제품 중에는 검색 결과가 없어요. 제품의 전성분을 붙여 넣어 확인하거나, 물어보기에 고민을 그대로 적어 보세요."
+                  text="검색 결과가 없어요. 제품의 전성분을 붙여 넣어 확인하거나, 물어보기에 고민을 그대로 적어 보세요."
                   onAsk={() => openAsk(raw)}
                   onCheck={() => navigate("/check")}
                 />
               }
             />
           )}
-        <PendingResults query={raw} />
       </>
     );
   };

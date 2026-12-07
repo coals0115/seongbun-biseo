@@ -1,5 +1,5 @@
 // 검색 결과 아래의 「전성분 준비 중」 제품. 올리브영 목록에는 있지만 전성분을 아직 못 받아 판정하지 못한 제품이다
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Product } from "@core/mod.ts";
 import { type PendingProduct, searchPending, usePending } from "../data/pending";
@@ -14,14 +14,15 @@ export function PendingArt({ p }: { p: PendingProduct }) {
   return <Art p={{ id: p.id, cat: p.cat, img: p.img ?? undefined } as unknown as Product} />;
 }
 
-export function PendingResults({ query }: { query: string }) {
+/** `fallback`: 준비 중 제품도 없을 때 대신 보여 줄 것(판정된 제품이 0개일 때의 「결과 없음」 안내) */
+export function PendingResults({ query, fallback }: { query: string; fallback?: ReactNode }) {
   const { products } = useAppData();
   const navigate = useNavigate();
   const list = usePending(!!query.trim());
   const [shown, setShown] = useState(STEP);
   const have = useMemo(() => new Set(products.map((p) => p.id)), [products]);
   const found = useMemo(() => searchPending(list, query, have, 200), [list, query, have]);
-  if (!found.total) return null;
+  if (!found.total) return fallback ?? null;
   return (
     <div>
       <Sec label={`전성분 준비 중 ${found.total}`} />

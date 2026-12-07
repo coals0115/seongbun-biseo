@@ -52,7 +52,7 @@ describe("내 기준 /criteria", () => {
     const frag = TEST_PRODUCTS.find((p) => p.inci.includes("리모넨"))!;
     const on = fakeData({ recent: [frag.id], rules: new Set<RuleId>(["frag"]) });
     const { container, rerenderWith } = renderAt("/criteria", "/criteria", <Criteria />, on);
-    const stamp = () => container.querySelector('[aria-label="최근 제품"] .stamp')!.textContent;
+    const stamp = () => container.querySelector('[aria-label="최근 제품"] .stamp')?.textContent;
     expect(stamp()).toBe("제외");
     rerenderWith({ ...on, rules: new Set<RuleId>() });
     expect(stamp()).not.toBe("제외");

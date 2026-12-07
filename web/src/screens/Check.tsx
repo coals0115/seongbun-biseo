@@ -1,10 +1,11 @@
 // 전성분 붙여 넣어 확인하기: 성분 비서에 없는 제품도 전성분 글만 있으면 내 기준으로 판정한다
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { activeRules, ING, judgeInci, parseInciText } from "@core/mod.ts";
 import { goodsNoOf } from "../data/products";
 import { loadByEnglish } from "../data/ingInfo";
 import { ingIndex, ingKey } from "../data/ingIndex";
+import { usePending } from "../data/pending";
 import { readLabel } from "../data/readLabel";
 import { useAppData } from "../state";
 import { IngredientSheet } from "../components/IngredientSheet";
@@ -55,6 +56,9 @@ function readSaved(): string {
 export default function Check() {
   const navigate = useNavigate();
   const { rules, products } = useAppData();
+  // 「전성분 준비 중」 제품에서 넘어왔으면 어느 제품을 확인하는지 보여 준다
+  const forId = useSearchParams()[0].get("for") ?? "";
+  const pend = usePending(!!forId).find((x) => x.id === forId) ?? null;
   const [text, setText] = useState(readSaved);
   const [done, setDone] = useState(() => readSaved());
   const [ing, setIng] = useState<string | null>(null);
@@ -148,6 +152,14 @@ export default function Check() {
       <TopBar title="전성분 확인" />
       <main className="screen">
         <div>
+          {pend
+            ? (
+              <p className="live" style={{ margin: "0 0 10px" }}>
+                <b>{pend.name}</b>의 전성분을 넣어 주세요.{" "}
+                <a href={pend.url} target="_blank" rel="noreferrer">올리브영 상세페이지</a>의 「상품정보 제공고시」에서 전성분을 복사할 수 있어요.
+              </p>
+            )
+            : null}
           <Sec label="전성분 넣기" />
           <p className="note" style={{ marginBottom: 10 }}>
             제품 상자의 전성분을 사진으로 찍거나, 쇼핑몰 상세페이지의 전성분을 복사해 붙여 넣으세요. 성분 비서에 없는 제품도 내 기준으로 바로 판정해요.
@@ -178,6 +190,7 @@ export default function Check() {
               run(text);
             }}
           >
+            <p className="note" style={{ margin: "0 0 6px" }}>또는 전성분 글을 붙여 넣으세요</p>
             <textarea
               className="paste"
               aria-label="전성분"

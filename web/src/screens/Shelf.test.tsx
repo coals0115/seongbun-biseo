@@ -89,7 +89,7 @@ describe("내 화장대 /shelf", () => {
     // 착향제가 든 제품을 하나 고른다
     const frag = TEST_PRODUCTS.find((p) => p.inci.includes("리모넨"))!;
     const { container, rerenderWith } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelf: [frag.id] }));
-    const stamp = () => container.querySelector('[aria-label="담은 제품"] .stamp')!.textContent;
+    const stamp = () => container.querySelector('[aria-label="담은 제품"] .stamp')?.textContent;
     expect(stamp()).not.toBe("제외");
     rerenderWith(fakeData({ shelf: [frag.id], rules: new Set(["frag"]) }));
     expect(stamp()).toBe("제외");

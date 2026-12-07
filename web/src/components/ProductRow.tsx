@@ -16,7 +16,8 @@ export function ProductRow({ p, why, dim, care }: { p: Product } & RowOpts) {
   const { rules, markRecent } = useAppData();
   const navigate = useNavigate();
   const j = judge(p, rules);
-  const text = why ?? (j.found.length ? j.found.map((f) => f.items.join("·")).join(" / ") : "걸리는 성분 없음");
+  const noRules = rules.size === 0 && j.level === "pass";
+  const text = why ?? (noRules ? "내 기준을 정하면 판정해요" : (j.found.length ? j.found.map((f) => f.items.join("·")).join(" / ") : "걸리는 성분 없음"));
   return (
     <button
       type="button"
@@ -30,7 +31,7 @@ export function ProductRow({ p, why, dim, care }: { p: Product } & RowOpts) {
       <span className="tx">
         <span className="nm">{p.displayName}</span>
         <span className="meta">
-          {care && j.level === "pass" ? null : <Stamp level={j.level} />}
+          {(care && j.level === "pass") || noRules ? null : <Stamp level={j.level} />}
           {/화장품$/.test(p.kind) ? null : <span className="ktag">{p.kind}</span>}
           <span>{text}</span>
         </span>

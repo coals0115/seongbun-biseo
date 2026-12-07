@@ -7,7 +7,7 @@ import { ALL_RULES, fakeData, renderAt, TEST_PRODUCTS } from "./testkit";
 const ID = "A000000246297";
 
 describe("제품 화면", () => {
-  it("향료 규칙을 켜면 「제외」 칩과 「리날룰」, 끄면 「통과」", () => {
+  it("향료 규칙을 켜면 「제외」 칩과 「리날룰」, 기준이 없으면 통과라고 하지 않는다", () => {
     const on = fakeData({ rules: new Set<RuleId>(["frag"]) });
     const { container, rerenderWith } = renderAt(`/product/${ID}`, "/product/:id", <Product />, on);
     const verdict = () => container.querySelector(".verdict")!;
@@ -16,8 +16,14 @@ describe("제품 화면", () => {
     expect(who).toContain("리날룰");
 
     rerenderWith(fakeData({ rules: new Set<RuleId>() }));
-    expect(verdict().querySelector(".stamp")!.textContent).toBe("통과");
+    // 기준이 하나도 없으면 「통과」라고 하지 않고 기준을 정하라고 안내한다
+    expect(verdict().querySelector(".stamp")).toBeNull();
+    expect(verdict().textContent).toContain("아직 내 기준이 없어요");
     expect(verdict().querySelector(".reason")).toBeNull();
+
+    // 다른 기준만 켰으면 「통과」
+    rerenderWith(fakeData({ rules: new Set<RuleId>(["talc"]) }));
+    expect(verdict().querySelector(".stamp")!.textContent).toBe("통과");
   });
 
   it("제품이 내세우는 말과 담기 버튼이 있다", () => {

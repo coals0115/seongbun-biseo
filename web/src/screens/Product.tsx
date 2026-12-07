@@ -73,7 +73,7 @@ export default function Product() {
             이 제품은 전성분을 아직 받지 못해서 내 기준으로 판정하지 못했어요. 제품 상자의 전성분을 사진으로 찍거나, 올리브영 상세페이지의 전성분을 복사해 붙여 넣으면 바로 판정해 드려요.
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="btn-line" style={{ background: "var(--accent)", color: "var(--on-accent)" }} onClick={() => navigate("/check")}>
+            <button type="button" className="btn-line" style={{ background: "var(--accent)", color: "var(--on-accent)" }} onClick={() => navigate(`/check?for=${encodeURIComponent(pend.id)}`)}>
               전성분으로 바로 확인하기
             </button>
             <a className="btn-line" href={pend.url} target="_blank" rel="noreferrer">올리브영에서 전성분 보기</a>
@@ -96,6 +96,8 @@ export default function Product() {
   }
 
   const j = judge(p, rules);
+  // 기준을 하나도 안 정했고 안전 규칙에도 안 걸렸으면 「통과」라고 하지 않는다(향료가 든 제품도 통과로 보인다)
+  const noRules = rules.size === 0 && j.level === "pass";
   const n = j.found.reduce((a, f) => a + f.items.length, 0);
   const cl = claimsOf(p);
   const inShelf = shelf.includes(p.id);
@@ -221,13 +223,26 @@ export default function Product() {
 
         <div className="verdict">
           <div className="vtop">
-            <span className={`vbig ${j.level}`}>{LV[j.level][1]}</span>
-            <Stamp level={j.level} />
+            {noRules
+              ? <span className="vbig">아직 내 기준이 없어요</span>
+              : (
+                <>
+                  <span className={`vbig ${j.level}`}>{LV[j.level][1]}</span>
+                  <Stamp level={j.level} />
+                </>
+              )}
           </div>
-          {j.found.length ? null : <p className="note" style={{ margin: 0 }}>내 기준에 걸리는 성분이 없어요.</p>}
+          {noRules
+            ? (
+              <p className="note" style={{ margin: 0 }}>
+                피하고 싶은 성분을 정하면 이 제품이 나한테 맞는지 바로 판정해 드려요. 지금은 안전 규칙만 봤고, 걸리는 것은 없어요.{" "}
+                <button type="button" className="linkbtn" onClick={() => navigate("/criteria")}>내 기준 정하기</button>
+              </p>
+            )
+            : j.found.length ? null : <p className="note" style={{ margin: 0 }}>내 기준에 걸리는 성분이 없어요.</p>}
           {j.found.flatMap((f) =>
             f.items.map((i) => {
-              const d = ING[i] ?? { text: "아직 설명이 없어요", source: "-" };
+              const d = ING[i] ?? { text: f.rule.sub, source: "" };
               return (
                 <div className="reason" key={`${f.rule.id}-${i}`}>
                   <span className="who" style={{ color: `var(--${f.rule.kind})` }}>{i}</span>
