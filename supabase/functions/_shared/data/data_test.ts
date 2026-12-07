@@ -100,5 +100,6 @@ Deno.test("prototype.json 의 화면 글은 덮어쓰는 표로 바꾼다: 낱�
   ]);
   assertEquals(TOPIC.nia.rows[0][2], "2-5%에서 임상시험으로 확인됐어요");
   assertEquals(TOPIC.vc.rows[2][3], "임상시험 31건 묶음 분석");
-  assertEquals(TOPIC.bha.caution, "바른 자리가 조금 따가운 사람도 있어요.");
+  assertEquals(TOPIC.bha.caution, "바른 자리가 조금 따가운 사람도 있어요. 국내 화장품에는 0.5%까지만 넣을 수 있고(식약처 화장품 안전기준), 어린이용 제품에는 못 써요.");
+  assertEquals(TOPIC.bha.range?.max, 2);
 });
