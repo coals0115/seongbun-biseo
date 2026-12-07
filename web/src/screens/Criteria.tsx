@@ -14,7 +14,7 @@ import {
   type Rule,
   type RuleId,
 } from "@core/mod.ts";
-import { ingIndex, suggestIngredients } from "../data/ingIndex";
+import { ingIndex, ingKey, suggestIngredients } from "../data/ingIndex";
 import { useAppData, useProductMap } from "../state";
 import { Sec, Toast, TopBar } from "../components/layout";
 import { SaveAccount } from "../components/SaveAccount";
@@ -32,11 +32,18 @@ export default function Criteria() {
   const [toast, setToast] = useState<string | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
 
-  /** 프로토타입 withDiff: 바꾼 뒤 판정이 달라진 제품 수를 알린다 */
+  /**
+   * 프로토타입 withDiff: 바꾼 뒤 판정이 달라진 제품 수를 알린다.
+   * 제품 전체를 두 번 판정하는 일이라, 스위치가 먼저 움직이게 저장을 먼저 부르고 세는 일은 다음 틱으로 미룬다
+   */
   const withDiff = (next: ReadonlySet<RuleId>, run: () => Promise<unknown>) => {
-    const n = products.filter((p) => judge(p, rules).level !== judge(p, next).level).length;
+    const before = rules;
     run().then(
-      () => setToast(n ? `판정이 바뀐 제품이 ${n}개 있어요` : "판정이 바뀐 제품은 없어요"),
+      () =>
+        setTimeout(() => {
+          const n = products.filter((p) => judge(p, before).level !== judge(p, next).level).length;
+          setToast(n ? `판정이 바뀐 제품이 ${n}개 있어요` : "판정이 바뀐 제품은 없어요");
+        }, 0),
       () => setToast(SAVE_FAIL),
     );
   };
@@ -82,10 +89,24 @@ export default function Criteria() {
   const mine = [...rules].filter(isCustomRuleId).map((id) => customRule(id)!).filter(Boolean);
   const sugg = suggestIngredients(ingIndex(products), ingQ).filter((e) => !mine.some((m) => m.hits.includes(e.name)));
   const addMine = (name: string, kind: "out" | "cut") => {
-    const id = customRuleId(name, kind);
     setIngQ("");
+    // 표기만 다른 같은 성분(디메치콘·다이메티콘)도 이미 넣은 것으로 본다
+    const names = customRule(customRuleId(name, kind))?.hits ?? [name];
+    if (mine.some((m) => names.some((x) => m.hits.includes(x)))) {
+      setToast("이미 넣어 둔 성분이에요");
+      return;
+    }
+    const id = customRuleId(name, kind);
     withDiff(toggled(id, true), () => setRule(id, true));
   };
+  /** 「추가」: 입력한 글과 같은 이름(띄어쓰기만 다른 것 포함)이 제품 전성분에 있으면 그 이름을, 없으면 입력한 글 그대로 넣는다 */
+  const addTyped = () => {
+    const t = ingQ.trim();
+    if (!t) return;
+    const k = ingKey(t);
+    addMine(ingIndex(products).find((e) => e.key === k)?.name ?? t, "out");
+  };
+  const typedIsExact = sugg.some((e) => e.key === ingKey(ingQ));
   const removeMine = (id: RuleId) => withDiff(toggled(id, false), () => setRule(id, false));
   const flipMine = (r: Rule) => {
     const next = customRuleId(r.sub, r.kind === "out" ? "cut" : "out");
@@ -177,8 +198,7 @@ export default function Criteria() {
             className="freeform"
             onSubmit={(e) => {
               e.preventDefault();
-              const t = ingQ.trim();
-              if (t) addMine(sugg[0]?.name ?? t, "out");
+              addTyped();
             }}
           >
             <input
@@ -199,6 +219,9 @@ export default function Criteria() {
                   </button>
                 ))}
                 {!sugg.length ? <p className="note">제품 전성분에서 못 찾은 이름이에요. 그래도 「추가」를 누르면 넣어 둘게요.</p> : null}
+                {sugg.length && !typedIsExact
+                  ? <p className="note">「추가」를 누르면 입력한 이름 그대로 넣어요. 위에서 고르면 그 성분을 넣어요.</p>
+                  : null}
               </div>
             )
             : null}

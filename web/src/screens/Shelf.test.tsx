@@ -101,4 +101,80 @@ describe("내 화장대 /shelf", () => {
     fireEvent.click(getByRole("button", { name: "저녁", exact: true } as never));
     expect(container.textContent).not.toMatch(/\(예시 (기준|문구)\)/);
   });
+  it("저녁 요일표 아래 글은 담긴 것에 맞춘다: 레티놀만 있으면 「레티놀은 이틀에 한 번」", () => {
+    const { container, getByRole } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelf: [RET, VC] }));
+    fireEvent.click(getByRole("button", { name: "저녁" }));
+    expect(container.textContent).toContain("레티놀은 이틀에 한 번으로 시작해요");
+    expect(container.textContent).not.toContain("레티놀과 AHA는 다른 날");
+  });
+
+  it("레티놀 제품이 2개면 하나만 쓰라고 알린다", () => {
+    const { getByText } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelf: [RET, "A000000149970"] }));
+    getByText("레티놀 제품이 2개예요.");
+    getByText(/같은 날 겹쳐 바르지 말고 하나만 쓰세요/);
+  });
+
+  it("바디·메이크업 제품은 루틴에 넣지 않고 몇 개인지 한 줄로 알린다", () => {
+    const body = TEST_PRODUCTS.find((p) => p.cat === "바디·미스트")!;
+    const { container, getByText, getByRole } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelf: [RET, body.id] }));
+    getByText("루틴에 넣지 않은 제품 1개(바디·헤어·메이크업)");
+    const steps = () => [...container.querySelectorAll(".rt li b")].map((b) => b.textContent);
+    expect(steps()).not.toContain(body.displayName);
+    fireEvent.click(getByRole("button", { name: "저녁" }));
+    expect(steps()).not.toContain(body.displayName);
+  });
+
+  it("여드름 고민을 끌 때는 「모공 막는 성분 감점」을 건드리지 않는다", () => {
+    const setRule = vi.fn(async () => {});
+    const setConcerns = vi.fn(async () => {});
+    const { getByRole } = renderAt(
+      "/shelf",
+      "/shelf",
+      <Shelf />,
+      fakeData({ concerns: ["acne"], rules: new Set(["come"]), setRule, setConcerns }),
+    );
+    fireEvent.click(within(getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
+    expect(setConcerns).toHaveBeenCalledWith([]);
+    expect(setRule).not.toHaveBeenCalled();
+  });
+
+  it("여드름 고민을 켤 때 감점 규칙이 이미 켜져 있으면 다시 켜지 않고, 꺼져 있으면 켠다", () => {
+    const setRule = vi.fn(async () => {});
+    const a = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ rules: new Set(["come"]), setRule }));
+    fireEvent.click(within(a.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
+    expect(setRule).not.toHaveBeenCalled();
+    a.unmount();
+    const b = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ setRule }));
+    fireEvent.click(within(b.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
+    expect(setRule).toHaveBeenCalledWith("come", true);
+  });
+
+  it("못 알아들은 고민은 앞 20자만 되읽고, 물어보기로 그대로 넘기는 버튼을 붙인다", () => {
+    const asked: unknown[] = [];
+    const on = (e: Event) => asked.push((e as CustomEvent).detail?.text);
+    window.addEventListener("seongbun:ask", on);
+    const long = "다크서클이 너무 심해서 컨실러로도 안 가려져요 어떡하죠";
+    const { getByLabelText, getByRole, container } = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
+    fireEvent.change(getByLabelText("다른 고민 적기"), { target: { value: long } });
+    fireEvent.click(getByRole("button", { name: "추가" }));
+    const live = container.querySelector(".live")!.textContent!;
+    expect(live).toContain("아직 이해하지 못했어요");
+    expect(live).toContain(long.slice(0, 20) + "…");
+    expect(live).not.toContain(long);
+    fireEvent.click(getByRole("button", { name: "물어보기에 그대로 적어 보세요" }));
+    window.removeEventListener("seongbun:ask", on);
+    expect(asked).toEqual([long]);
+  });
+
+  it("알아들은 고민은 이번 문장에서 읽은 갈래만 말한다(저장돼 있던 갈래를 붙이지 않는다)", () => {
+    const { getByLabelText, getByRole, container } = renderAt(
+      "/shelf",
+      "/shelf",
+      <Shelf />,
+      fakeData({ concerns: ["dry"], refs: { dry: "겉은 번들, 속은 당김" } }),
+    );
+    fireEvent.change(getByLabelText("다른 고민 적기"), { target: { value: "각질이 일어나요" } });
+    fireEvent.click(getByRole("button", { name: "추가" }));
+    expect(container.querySelector(".live")!.textContent).toBe("건조로 이해했어요. 다른 고민이 더 있으면 따로 적어 주세요.");
+  });
 });

@@ -99,7 +99,8 @@ export function serviceFrom(d: ServiceData): SourceDoc[] {
       kind: "service",
       // 제목에 주장(「같이 쓰면 안 된다」)을 그대로 쓰면 출처 줄이 답과 반대 말처럼 읽혀서 성분 이름만 둔다
       title: `같이 쓰기 근거: ${d.ACTN[c.a] ?? c.a} + ${d.ACTN[c.b] ?? c.b} (성분 비서)`,
-      url: SITE,
+      // 같이 쓰기 근거는 화장대 화면의 같이 쓰기 카드가 보여 준다. 첫 화면 주소는 출처 링크로 쓸모가 없었다
+      url: `${SITE}/shelf`,
       pmid: null,
       text: `주장: ${c.claim}\n\n판정: ${d.EV[c.ev] ?? c.ev}. 걱정하는 것: ${c.type}. 권하는 사용법: ${c.act}.\n\n${c.say} (출처: ${c.src})`,
     });

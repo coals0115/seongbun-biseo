@@ -23,6 +23,8 @@ import { IngredientSheet } from "../components/IngredientSheet";
 import { PurposeSummary } from "../components/PurposeSummary";
 import { Sec, Toast, TopBar } from "../components/layout";
 import { Art } from "../components/Art";
+import { PendingArt } from "../components/PendingResults";
+import { usePending } from "../data/pending";
 import { ComboCard, SAFE } from "../components/ComboCard";
 import { ProductList } from "../components/ProductRow";
 import { GR, Grade, ingKind, LV, perMlText, Stamp, won } from "../components/verdict";
@@ -49,6 +51,37 @@ export default function Product() {
   const clearToast = useCallback(() => setToast(null), []);
 
   const p = byId.get(id);
+  // 전성분을 아직 못 받은 제품(목록에만 있는 제품)인지 본다
+  const pendingList = usePending(!p && !loading);
+  const pend = p ? null : pendingList.find((x) => x.id === id) ?? null;
+  if (pend) {
+    return (
+      <>
+        <TopBar title="제품" />
+        <main className="screen">
+          <div className="list">
+            <div className="row" style={{ cursor: "default" }}>
+              <PendingArt p={pend} />
+              <span className="tx">
+                <span className="nm">{pend.name}</span>
+                <span className="meta"><span>{pend.brand ? `${pend.brand} · ` : ""}{pend.cat}</span></span>
+              </span>
+              <span className="pr">{won(pend.price)}</span>
+            </div>
+          </div>
+          <p className="note">
+            이 제품은 전성분을 아직 받지 못해서 내 기준으로 판정하지 못했어요. 제품 상자의 전성분을 사진으로 찍거나, 올리브영 상세페이지의 전성분을 복사해 붙여 넣으면 바로 판정해 드려요.
+          </p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" className="btn-line" style={{ background: "var(--accent)", color: "var(--on-accent)" }} onClick={() => navigate("/check")}>
+              전성분으로 바로 확인하기
+            </button>
+            <a className="btn-line" href={pend.url} target="_blank" rel="noreferrer">올리브영에서 전성분 보기</a>
+          </div>
+        </main>
+      </>
+    );
+  }
   if (!p) {
     return (
       <>
@@ -165,6 +198,24 @@ export default function Product() {
                 : null}
             </div>
             {p.asOf ? <p className="asof">가격·전성분은 올리브영 {p.asOf} 기준이에요</p> : null}
+            <button
+              type="button"
+              aria-pressed={inShelf}
+              onClick={add}
+              style={{
+                marginTop: 10,
+                border: 0,
+                borderRadius: 999,
+                minHeight: 44,
+                padding: "0 16px",
+                fontSize: 14,
+                fontWeight: 600,
+                background: inShelf ? "var(--fill)" : "var(--accent)",
+                color: inShelf ? "var(--t1)" : "var(--on-accent)",
+              }}
+            >
+              {inShelf ? "화장대에 담김 · 보기" : "+ 내 화장대에 담기"}
+            </button>
           </div>
         </div>
 

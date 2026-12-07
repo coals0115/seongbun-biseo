@@ -1,6 +1,7 @@
 // 고민 고르기·피하고 싶은 것 (프로토타입 concernSeg·concernPicker·avoidPicker)
 import { useState, type CSSProperties } from "react";
 import { activeRules, AVOID, CONCERN, concernsFromText, type ConcernId } from "@core/mod.ts";
+import { openAsk } from "../ask/open";
 import { useAppData, type AppData } from "../state";
 
 export const CONCERN_IDS = Object.keys(CONCERN) as ConcernId[];
@@ -10,14 +11,35 @@ export function concernName(c: ConcernId, refs: AppData["refs"]): string {
   return CONCERN[c].t + (refs[c] ? ` · ${refs[c]}` : "");
 }
 
-/** 고민 켜고 끄기. 여드름은 면포 유발 감점 규칙과 묶여 있다(프로토타입 setConcern) */
+/** 받침에 맞춰 「로/으로」를 붙인다(ㄹ 받침과 받침 없는 말은 「로」) */
+export function withRo(word: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  if (code < 0 || code > 11171) return word + "(으)로";
+  const jong = code % 28;
+  return word + (jong === 0 || jong === 8 ? "로" : "으로");
+}
+
+/** 받침에 맞춰 「은/는」을 고른다 */
+function eunNeun(word: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  if (code < 0 || code > 11171) return "은(는)";
+  return code % 28 === 0 ? "는" : "은";
+}
+
+/** 긴 입력은 앞 20자만 되읽는다 */
+const head = (t: string) => (t.length > 20 ? t.slice(0, 20) + "…" : t);
+
+/**
+ * 고민 켜고 끄기. 여드름을 켤 때만 면포 유발 감점 규칙을 같이 켠다(이미 켜져 있으면 그대로).
+ * 끌 때는 규칙을 건드리지 않는다: 「트러블이 덜 나게 고르고 싶어요」를 직접 켠 사람의 선택까지 꺼지면 안 된다
+ */
 export function useConcernToggle() {
-  const { concerns, setConcerns, setRule, setRef } = useAppData();
+  const { concerns, rules, setConcerns, setRule, setRef } = useAppData();
   return async (c: ConcernId, on: boolean, base: ConcernId[] = concerns) => {
     const next = on ? [...new Set([...base, c])] : base.filter((x) => x !== c);
     const jobs: Promise<void>[] = [setConcerns(CONCERN_IDS.filter((x) => next.includes(x)))];
     if (!on) jobs.push(setRef(c, null));
-    if (c === "acne") jobs.push(setRule("come", on));
+    if (c === "acne" && on && !rules.has("come")) jobs.push(setRule("come", true));
     await Promise.all(jobs);
   };
 }
@@ -46,8 +68,10 @@ export function ConcernSeg({ onError }: { onError?: () => void }) {
 
 /** 칩 + 되묻기: 칩을 고르면 그 고민만 한 번 더 좁히고, 칩에 없는 고민은 직접 적는다 */
 export function ConcernPicker({ style }: { style?: CSSProperties }) {
-  const { concerns, refs, setRef, setConcerns, setRule } = useAppData();
-  const [msg, setMsg] = useState("");
+  const { concerns, refs, rules, setRef, setConcerns, setRule } = useAppData();
+  // ask: 못 알아들은 말. 있으면 물어보기로 그대로 넘기는 버튼을 붙인다
+  const [msg, setMsgState] = useState<{ text: string; ask?: string }>({ text: "" });
+  const setMsg = (text: string, ask?: string) => setMsgState({ text, ask });
   const [v, setV] = useState("");
   const fail = () => setMsg(SAVE_FAIL);
   return (
@@ -81,21 +105,21 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
           if (!t) return;
           const got = concernsFromText(t);
           if (!got.length) {
-            setMsg(`‘${t}’는 아직 이해하지 못했어요. 어디가 어떤지 적어 주세요. 예: 볼이 자주 빨개져요`);
+            // 잘라 읽은 글은 끝 글자가 낱말 중간이라 조사를 맞출 수 없어 「…」 뒤에는 「는」으로 둔다
+            setMsg(`‘${head(t)}’${t.length > 20 ? "는" : eunNeun(t)} 아직 이해하지 못했어요. 어디가 어떤지 적어 주세요. 예: 볼이 자주 빨개져요`, t);
             return;
           }
           const ids = got.map((g) => g.id);
-          const nextRefs = { ...refs };
           const next = CONCERN_IDS.filter((x) => concerns.includes(x) || ids.includes(x));
           const jobs = [setConcerns(next)];
           for (const g of got) {
-            if (g.ref) {
-              nextRefs[g.id] = g.ref;
-              jobs.push(setRef(g.id, g.ref));
-            }
+            if (g.ref) jobs.push(setRef(g.id, g.ref));
           }
-          if (ids.includes("acne")) jobs.push(setRule("come", true));
-          setMsg(`‘${t}’를 ${ids.map((c) => concernName(c, nextRefs)).join(", ")}(으)로 이해했어요.`);
+          if (ids.includes("acne") && !rules.has("come")) jobs.push(setRule("come", true));
+          // 이번 문장에서 읽은 갈래만 말한다(앞서 저장된 갈래를 지금 읽은 것처럼 보이지 않게).
+          // 문장의 일부만 알아들었어도 무엇을 놓쳤는지는 알 수 없어, 더 있으면 따로 적어 달라고 한다
+          const names = got.map((g) => CONCERN[g.id].t + (g.ref ? ` · ${g.ref}` : "")).join(", ");
+          setMsg(`${withRo(names)} 이해했어요. 다른 고민이 더 있으면 따로 적어 주세요.`);
           setV("");
           Promise.all(jobs).catch(fail);
         }}
@@ -109,7 +133,20 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
         />
         <button type="submit">추가</button>
       </form>
-      {msg ? <p className="live" aria-live="polite">{msg}</p> : null}
+      {msg.text
+        ? (
+          <p className="live" aria-live="polite">
+            {msg.text}
+            {msg.ask
+              ? (
+                <button type="button" className="linkbtn askit" onClick={() => openAsk(msg.ask)}>
+                  물어보기에 그대로 적어 보세요
+                </button>
+              )
+              : null}
+          </p>
+        )
+        : null}
     </div>
   );
 }

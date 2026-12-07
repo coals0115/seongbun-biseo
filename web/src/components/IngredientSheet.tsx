@@ -9,7 +9,7 @@ import { GR, Grade } from "./verdict";
 export function IngredientSheet({ name, onClose }: { name: string; onClose: () => void }) {
   const { rules } = useAppData();
   const navigate = useNavigate();
-  const { info, loading } = useIngInfo(name);
+  const { info, loading, failed } = useIngInfo(name);
   const d = ING[name];
   const hit = activeRules(rules).find((r) => ruleMatches(r, name));
   return (
@@ -36,8 +36,17 @@ export function IngredientSheet({ name, onClose }: { name: string; onClose: () =
       {info?.definition ? <p style={{ margin: 0, fontSize: 14, color: "var(--t2)" }}>{info.definition}</p> : null}
       {info?.source ? <span className="cite">{info.source}</span> : null}
       {!d && !info
-        ? <p style={{ margin: 0, fontSize: 15 }}>{loading ? "성분 사전에서 찾는 중이에요." : "성분 사전에 아직 설명이 없는 성분이에요."}</p>
+        ? (
+          <p style={{ margin: 0, fontSize: 15 }}>
+            {loading
+              ? "성분 사전에서 찾는 중이에요."
+              : failed
+              ? "성분 사전을 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요."
+              : "성분 사전에 아직 설명이 없는 성분이에요."}
+          </p>
+        )
         : null}
+      {d && failed ? <p className="note" style={{ margin: 0 }}>성분 사전을 불러오지 못해서 하는 일은 보여 드리지 못했어요.</p> : null}
       {hit
         ? (
           <div className="callout" style={{ background: "var(--fill)" }}>

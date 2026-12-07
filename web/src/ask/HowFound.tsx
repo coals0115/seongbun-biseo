@@ -21,6 +21,7 @@ const ROUTE: Record<string, string> = {
   trouble: "트러블 처치",
   mark: "자국·색소",
   derm: "피부과 안내",
+  other: "화장품 밖 질문·인사 → 안내",
 };
 const LAYER: Record<number, string> = { 0: "분류 실패", 1: "키워드 규칙", 2: "예시 문장과 비교(임베딩)", 3: "LLM 분류" };
 
@@ -75,7 +76,13 @@ export function howSteps(progress: Progress[], message: UIMessage | undefined): 
     if (!g || g.preamble || g.empty || g.fixed || fixed.has(g.draftId)) continue;
     if (g.error) steps.push(["근거 검사", "chk", "오류가 나서 답을 숨김"]);
     else if (g.pass && Array.isArray(g.scrubbed)) {
-      steps.push(["근거 검사", "chk", g.fallback ? "다시 쓴 답도 출처와 맞지 않아 기본 안내로 바꿈" : `출처와 맞지 않는 문장 ${g.scrubbed.length}개를 지움`]);
+      // scrubbed 가 빈 목록이면 지운 문장 없이 글만 바뀐 것이다(다시 쓴 답에서 답 문장이 빠져 「근거를 못 찾았어요」를 붙임)
+      const how = g.fallback
+        ? "다시 쓴 답도 출처와 맞지 않아 기본 안내로 바꿈"
+        : g.scrubbed.length
+        ? `출처와 맞지 않는 문장 ${g.scrubbed.length}개를 지움`
+        : "출처로 확인되지 않은 답 문장을 빼고 근거를 못 찾았다고 밝힘";
+      steps.push(["근거 검사", "chk", how]);
     } else if (g.pass) steps.push(["근거 검사", "chk", g.replaces ? "다시 쓴 답을 출처와 대조 → 통과" : "문장마다 출처와 대조 → 통과"]);
     else steps.push(["근거 검사", "chk", `출처와 맞지 않는 문장 ${g.unsupported?.length ?? 0}개 → 다시 씀`]);
   }

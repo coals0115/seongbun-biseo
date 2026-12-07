@@ -175,10 +175,10 @@ export function useProfile(deps: ProfileDeps = defaultDeps): {
     try {
       await run;
     } catch (e) {
-      // 뒤에 저장이 더 남아 있으면 그 저장이 최신 상태를 다시 쓴다. 마지막 저장이 실패했을 때만 이 칸을 되돌린다.
-      if (pending.current === 1) {
-        commit({ ...latest.current, [field]: confirmed.current[field] });
-      }
+      // 뒤에 저장이 더 남아 있으면 그 저장이 최신 상태를 다시 쓴다. 마지막 저장이 실패했을 때만 되돌린다.
+      // 저장은 늘 전체 상태를 쓰므로, 되돌릴 때도 이 칸만이 아니라 서버가 받은 마지막 전체 상태로 돌린다.
+      // (고민 칩은 고민·갈래·규칙을 한꺼번에 저장한다. 이 칸만 되돌리면 앞서 실패한 고민 칩이 켜진 채 남는다)
+      if (pending.current === 1) commit(confirmed.current);
       throw e;
     } finally {
       pending.current -= 1;

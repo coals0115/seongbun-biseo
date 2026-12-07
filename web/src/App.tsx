@@ -25,9 +25,36 @@ const stroke = {
   "aria-hidden": true,
 } as const;
 
+/** 같은 탭을 다시 누르면 화면 맨 위로 올린다 */
+function toTopIfCurrent(e: { currentTarget: HTMLElement }) {
+  if (e.currentTarget.getAttribute("aria-current") !== "page") return;
+  document.querySelector(".phone main")?.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/** 탭 제목. 화면마다 달라야 방문 기록·탭 목록에서 구분된다(제품·성분 이름까지는 넣지 않는다) */
+const TITLES: [RegExp, string][] = [
+  [/^\/$/, ""],
+  [/^\/search/, "검색"],
+  [/^\/topic\//, "성분 근거"],
+  [/^\/product\//, "제품"],
+  [/^\/shelf/, "내 화장대"],
+  [/^\/criteria/, "내 기준"],
+  [/^\/care\//, "트러블 처치"],
+  [/^\/privacy/, "개인정보 처리 안내"],
+  [/^\/ing\//, "성분"],
+  [/^\/check/, "전성분 확인"],
+];
+const APP_NAME = "성분 비서";
+function titleOf(pathname: string): string {
+  const hit = TITLES.find(([re]) => re.test(pathname));
+  if (!hit) return `없는 화면 · ${APP_NAME}`;
+  // 홈은 index.html 의 제목 그대로
+  return hit[1] ? `${hit[1]} · ${APP_NAME}` : `${APP_NAME} — 사기 전에, 이 성분 나한테 괜찮은지부터`;
+}
+
 function Tab({ to, icon, children }: { to: string; icon: ReactNode; children: string }) {
   return (
-    <NavLink to={to} end={to === "/"} className="tabbtn">
+    <NavLink to={to} end={to === "/"} className="tabbtn" onClick={toTopIfCurrent}>
       {icon}
       {children}
     </NavLink>
@@ -57,6 +84,9 @@ function NotFound() {
 function Shell() {
   const { sessionReady } = useAppData();
   const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = titleOf(pathname);
+  }, [pathname]);
   // 열 때마다 새 대화(key). text 가 있으면 열자마자 그 질문을 보낸다
   const [ask, setAsk] = useState<AskRequest | null>(null);
   useEffect(() => {

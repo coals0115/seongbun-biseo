@@ -11,11 +11,13 @@ function DrugList({ state }: { state: CareState }) {
   const { drugs, loading, error } = useDrugs();
   const list = drugsForCare(state, drugs);
   const note = CARE_DRUG_NOTE[state];
-  if (loading || (!list.length && !note)) return null;
+  if (loading) return null;
+  // 약 목록만 못 읽었을 때 구역이 말없이 사라지지 않게 한 줄로 알린다(나머지 처치 안내는 그대로 쓸 수 있다)
+  if (error) return <p className="note" role="status">약 목록을 불러오지 못했어요. 새로고침하면 다시 읽어요.</p>;
+  if (!list.length) return note ? <p className="note">{note}</p> : null;
   return (
     <div>
       <Sec label="약국에서 살 수 있는 약 (식약처 허가)" />
-      {error ? <p className="note">약 목록을 불러오지 못했어요. 새로고침해 주세요.</p> : null}
       {list.length
         ? (
           <div className="ask-ph drugs">
@@ -53,7 +55,8 @@ export default function Care() {
   }
   return (
     <>
-      <TopBar title={c.t} />
+      {/* 상태 이름은 본문 제목에 한 번만 쓴다 */}
+      <TopBar title="트러블 처치" />
       <main className="screen">
         <div className="ihead">
           <h2 style={{ fontSize: 24 }}>{c.t}</h2>

@@ -14,7 +14,54 @@ const HA = topicInci("ha");
 const CICA = topicInci("cica");
 const CERAMIDE = topicInci("ceramide");
 
+// 묶음 별칭. 값은 제품 전성분에 실제로 적힌 표기다(2026-12-07 products.inci 를 세어 많은 순으로 골랐다)
+const MINERAL_UV = ["징크옥사이드", "티타늄디옥사이드"];
+const ORGANIC_UV = [
+  "에칠헥실메톡시신나메이트",
+  "에칠헥실살리실레이트",
+  "에칠헥실트리아존",
+  "디에칠아미노하이드록시벤조일헥실벤조에이트",
+  "호모살레이트",
+  "옥토크릴렌",
+];
+const COLLAGEN = ["하이드롤라이즈드콜라겐", "콜라겐", "콜라겐추출물", "수용성콜라겐"];
+const PEPTIDE = [
+  "아세틸헥사펩타이드-8",
+  "카퍼트라이펩타이드-1",
+  "팔미토일펜타펩타이드-4",
+  "팔미토일트라이펩타이드-1",
+  "헥사펩타이드-9",
+  "트라이펩타이드-1",
+  "팔미토일테트라펩타이드-7",
+];
+const HOUTTUYNIA = ["약모밀추출물", "약모밀꽃/잎/줄기수"];
+const TEA_TREE = ["티트리잎추출물", "티트리잎오일", "티트리추출물", "티트리잎수"];
+const SQUALANE = ["스쿠알란", "식물성스쿠알란"];
+
 export const ALIASES: Record<string, string[]> = {
+  // 자외선 차단 성분
+  "무기자차": MINERAL_UV,
+  "무기자외선차단제": MINERAL_UV,
+  "유기자차": ORGANIC_UV,
+  "유기자외선차단제": ORGANIC_UV,
+  "산화아연": ["징크옥사이드"],
+  "zincoxide": ["징크옥사이드"],
+  "이산화티탄": ["티타늄디옥사이드"],
+  "이산화티타늄": ["티타늄디옥사이드"],
+  // 콜라겐·펩타이드
+  "콜라겐": COLLAGEN,
+  "collagen": COLLAGEN,
+  "펩타이드": PEPTIDE,
+  "peptide": PEPTIDE,
+  // 어성초(약모밀)·티트리·스쿠알란·글루타티온
+  "어성초": HOUTTUYNIA,
+  "약모밀": HOUTTUYNIA,
+  "티트리": TEA_TREE,
+  "teatree": TEA_TREE,
+  "스쿠알란": SQUALANE,
+  "squalane": SQUALANE,
+  "글루타치온": ["글루타티온"],
+  "glutathione": ["글루타티온"],
   // 나이아신아마이드
   "니아신아마이드": ["나이아신아마이드"],
   "나이아신": ["나이아신아마이드"],
@@ -88,4 +135,5 @@ export const ALIAS_EXTRA: string[] = [
   "소듐디엔에이",
   "살리실릭애씨드", "트라넥사믹애씨드", "아젤라익애씨드", "알부틴", "알파-알부틴", "판테놀", "덱스판테놀", "바쿠치올", "만델릭애씨드",
   ...HA, ...CICA, ...CERAMIDE,
+  ...MINERAL_UV, ...ORGANIC_UV, ...COLLAGEN, ...PEPTIDE, ...HOUTTUYNIA, ...TEA_TREE, ...SQUALANE, "글루타티온",
 ];

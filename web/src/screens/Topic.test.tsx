@@ -32,7 +32,7 @@ describe("성분 화면 /topic/nia", () => {
   });
 
   it("「내 기준 통과만」·「근거 범위 안만」 토글이 있다", () => {
-    const { getByRole } = renderAt("/topic/nia", "/topic/:id", <Topic />, fakeData());
+    const { getByRole } = renderAt("/topic/nia", "/topic/:id", <Topic />, fakeData({ rules: new Set(["frag"]) as never }));
     expect(getByRole("button", { name: "내 기준 통과만" })).toHaveAttribute("aria-pressed", "true");
     expect(getByRole("button", { name: "근거 범위 안만" })).toHaveAttribute("aria-pressed", "false");
   });

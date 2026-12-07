@@ -24,6 +24,39 @@ export function addSearch(q: string): string[] {
   return next;
 }
 
+// ── 목록 화면에서 고른 것(정렬·펼친 개수·스크롤). 제품을 보고 뒤로 왔을 때 그대로 돌려놓는 데 쓴다.
+// 탭을 닫으면 사라지게 sessionStorage 에 둔다
+const VKEY = "seongbun.views";
+const VMAX = 30;
+
+export type ViewState = Record<string, string | number | boolean>;
+
+function readViews(): [string, ViewState][] {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(VKEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => Array.isArray(x) && typeof x[0] === "string" && x[1] && typeof x[1] === "object") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** key: 방문 기록 한 칸(location.key + 주소)과 목록 이름 */
+export function readView(key: string): ViewState {
+  return readViews().find(([k]) => k === key)?.[1] ?? {};
+}
+
+/** 바뀐 값만 넘기면 합쳐서 둔다. 오래된 화면 것부터 버린다 */
+export function writeView(key: string, patch: ViewState): void {
+  const all = readViews();
+  const old = all.find(([k]) => k === key)?.[1] ?? {};
+  const next = [[key, { ...old, ...patch }] as [string, ViewState], ...all.filter(([k]) => k !== key)].slice(0, VMAX);
+  try {
+    sessionStorage.setItem(VKEY, JSON.stringify(next));
+  } catch {
+    // 저장이 막혀도 화면은 그대로 쓴다
+  }
+}
+
 export function clearSearches(): void {
   try {
     localStorage.removeItem(KEY);

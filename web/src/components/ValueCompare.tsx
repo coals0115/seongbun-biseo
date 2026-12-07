@@ -1,6 +1,8 @@
 // 가성비 비교 (프로토타입 cmpView): 종류 → 형태 → 함량 확인됨(ml당 가격순) / 함량 모름
 import { useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { compareValue, formOf, GOSI, primaryAct, RANGE, TOPIC, type Product } from "@core/mod.ts";
+import { readView, writeView } from "../data/recentSearch";
 import { useAppData } from "../state";
 import { ProductList } from "./ProductRow";
 import { Sec } from "./layout";
@@ -21,6 +23,26 @@ export function catsOf(products: Product[], a: Act): string[] {
   return [...new Set(products.filter((p) => primaryAct(p) === a && formOf(p, a)).map((p) => p.cat))];
 }
 
+interface Picked {
+  key: string;
+  cat?: string;
+  form?: string;
+  pass: boolean;
+  inRange: boolean;
+}
+
+/** 이 방문 기록 칸에서 골라 둔 것. 없으면 주소로 받은 처음 값 */
+function loadPick(key: string, cat?: string, form?: string): Picked {
+  const v = readView(key);
+  return {
+    key,
+    cat: typeof v.cat === "string" && v.cat ? v.cat : cat,
+    form: typeof v.form === "string" && v.form ? v.form : form,
+    pass: typeof v.pass === "boolean" ? v.pass : true,
+    inRange: typeof v.inRange === "boolean" ? v.inRange : false,
+  };
+}
+
 export function ValueCompare(
   { topicId, initialCat, initialForm }: { topicId: string; initialCat?: string; initialForm?: string },
 ) {
@@ -28,10 +50,27 @@ export function ValueCompare(
   const a = T.act as Act;
   const { products, rules } = useAppData();
   const cats = useMemo(() => catsOf(products, a), [products, a]);
-  const [catPick, setCat] = useState(initialCat);
-  const [formPick, setForm] = useState(initialForm);
-  const [pass, setPass] = useState(true);
-  const [inRange, setInRange] = useState(false);
+  // 제품을 보고 뒤로 오면 같은 방문 기록 칸(location.key)으로 돌아온다. 고른 종류·형태·조건을 그 칸에 둔다
+  const loc = useLocation();
+  const vkey = `${loc.key}|${loc.pathname}${loc.search}|value:${topicId}`;
+  const [state, setState] = useState(() => loadPick(vkey, initialCat, initialForm));
+  let pick = state;
+  if (pick.key !== vkey) {
+    pick = loadPick(vkey, initialCat, initialForm);
+    setState(pick);
+  }
+  const update = (patch: Partial<Omit<Picked, "key">>) => {
+    const next = { ...pick, ...patch };
+    setState(next);
+    writeView(vkey, { cat: next.cat ?? "", form: next.form ?? "", pass: next.pass, inRange: next.inRange });
+  };
+  const { cat: catPick, form: formPick, pass, inRange } = pick;
+  const setCat = (c: string) => update({ cat: c });
+  const setForm = (f: string) => update({ form: f });
+  const setPass = (v: boolean) => update({ pass: v });
+  const setInRange = (v: boolean) => update({ inRange: v });
+  // 켜 둔 기준이 하나도 없으면 「통과」는 안전 규칙만 본 결과다
+  const passLabel = rules.size ? "내 기준 통과만" : "안전 규칙 통과만";
 
   const cat = catPick && cats.includes(catPick) ? catPick : cats.includes("세럼") ? "세럼" : cats[0];
   const r = compareValue(products, a, { cat, form: formPick, on: rules, passOnly: pass, inRangeOnly: inRange });
@@ -65,7 +104,7 @@ export function ValueCompare(
         )
         : null}
       <div className="seg" style={{ marginBottom: 10 }}>
-        <button type="button" aria-pressed={pass} onClick={() => setPass(!pass)}>내 기준 통과만</button>
+        <button type="button" aria-pressed={pass} onClick={() => setPass(!pass)}>{passLabel}</button>
         <button type="button" aria-pressed={inRange} onClick={() => setInRange(!inRange)}>근거 범위 안만</button>
       </div>
       <p className="fitline">
@@ -91,7 +130,7 @@ export function ValueCompare(
           <div style={{ marginTop: 18 }}>
             <Sec label={`함량 모름 ${r.unknown.length}`} />
             <p className="note" style={{ margin: "-4px 0 8px" }}>
-              함량 표시도 기능성 고시도 없어서 가성비를 계산할 수 없어요. 이 {r.form} {cat} {r.known.length + r.hidden + r.unknown.length}개 중 {r.unknown.length}개예요.
+              함량 표시도 기능성 고시도 없어서 가성비를 계산할 수 없어요. 이 {r.form} {cat} {r.known.length + r.hidden + r.unknown.length + r.unknownHidden}개 중 {r.unknown.length}개예요.
             </p>
             <ProductList products={r.unknown.map((x) => x.product)} why={whyUnknown} dim label="함량 모름" />
           </div>

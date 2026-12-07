@@ -16,6 +16,8 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
   const byId = useProductMap();
   const shelfPs = () => shelf.map((id) => byId.get(id)).filter((p) => !!p);
   const [before] = useState(() => new Set(combosFor(shelfPs()).map((c) => c.id)));
+  // 시트를 연 시점에 담겨 있던 제품. 목록 순서를 이것으로 고정해, 담거나 빼도 그 줄이 자리를 지킨다
+  const [first] = useState(() => new Set(shelf));
   const [q, setQ] = useState("");
   const [live, setLive] = useState<ReactNode>("지금 쓰는 제품을 찾아 담아 주세요. 여러 개를 이어서 담을 수 있어요.");
 
@@ -33,14 +35,18 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
   const no = isLink ? goodsNoOf(q) : null;
   const linked = no ? products.find((p) => p.id.toUpperCase() === no.toUpperCase()) : undefined;
   let body: ReactNode;
-  if (isLink && !linked) {
+  if (isLink && !no) {
+    // 쿠팡 같은 다른 쇼핑몰 주소, 올리브영 단축 주소(상품 번호가 없는 주소)
+    body = <p className="note">올리브영 상품 주소(goodsNo 가 든 주소)만 찾을 수 있어요. 제품 이름으로 찾아보세요.</p>;
+  } else if (isLink && !linked) {
     body = <p className="note">아직 성분 비서에 없는 제품이에요.</p>;
   } else {
     // 검색 화면과 같은 방식으로 찾는다(여러 낱말·성분·종류). 담아 둔 제품을 먼저, 그다음 인기순
     const rank = (p: { rank?: number | null }) => p.rank ?? 1e9;
     const pool = ql ? searchProducts(products, q).hits.map((h) => h.p) : products;
-    const ks = linked ? [linked] : pool.filter((p) => p.cat !== "패치")
-      .sort((a, b) => Number(shelf.includes(b.id)) - Number(shelf.includes(a.id)) || rank(a) - rank(b)).slice(0, MAX);
+    // 링크로 담을 수 있는 제품은 이름으로도 담을 수 있어야 해서 종류로 거르지 않는다(전에는 패치만 빠져 있었다)
+    const ks = linked ? [linked] : [...pool]
+      .sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id)) || rank(a) - rank(b)).slice(0, MAX);
     body = (
       <div>
         {linked ? <p className="note" style={{ margin: "4px 0 0" }}>링크에서 찾은 제품</p> : null}
@@ -88,7 +94,7 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
                   }
                 }}
               >
-                {inS ? "담김" : "담기"}
+                {inS ? "빼기" : "담기"}
               </button>
             </div>
           );

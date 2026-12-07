@@ -2,7 +2,7 @@
 // (LLM 글 속 제품 이름은 카드로 만들지 않는다)
 import { Component, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { customRule, judge, PRESET_RULES, SAFETY, type Combo } from "@core/mod.ts";
+import { customRule, isRuleId, judge, PRESET_RULES, SAFETY, type Combo, type RuleId } from "@core/mod.ts";
 import { useAppData, useProductMap } from "../state";
 import { Art } from "../components/Art";
 import { ComboCard } from "../components/ComboCard";
@@ -168,12 +168,13 @@ function rowOf(x: unknown): ToolRow | null {
 }
 const rowsOf = (x: unknown): ToolRow[] => arr(x).map(rowOf).filter((r): r is ToolRow => r !== null);
 
-function ToolRowCard({ r, onOpen }: { r: ToolRow; onOpen: () => void }) {
+function ToolRowCard({ r, onOpen, avoid }: { r: ToolRow; onOpen: () => void; avoid: RuleId[] }) {
   const navigate = useNavigate();
   const { markRecent, rules } = useAppData();
   const p = useProductMap().get(r.id);
-  // 화면이 가진 제품이면 지금 켠 내 기준으로 다시 판정한다(답을 받은 뒤 기준을 바꿨을 수 있다)
-  const j = p ? judge(p, rules) : null;
+  // 화면이 가진 제품이면 지금 켠 내 기준으로 다시 판정한다(답을 받은 뒤 기준을 바꿨을 수 있다).
+  // 그 질문에서만 뺀 조건(avoid: 「향료 없는 토너」)은 답의 글과 카드가 어긋나지 않게 같이 얹는다
+  const j = p ? judge(p, avoid.length ? new Set<RuleId>([...rules, ...avoid]) : rules) : null;
   const level: Level = j ? j.level : r.level;
   const found = j ? j.found.map((f) => f.rule.label) : r.found.map(ruleLabel);
   // 근거 범위 밖 함량은 순위를 내리지 않고 * 만 붙인다
@@ -205,13 +206,17 @@ function ToolRowCard({ r, onOpen }: { r: ToolRow; onOpen: () => void }) {
   );
 }
 
-function Rows({ label, rows, onOpen }: { label: string; rows: ToolRow[]; onOpen: () => void }) {
+/** 도구 결과의 avoid(이번 질문에서만 뺀 조건의 기준 id). 아는 기준만 */
+const avoidOf = (x: unknown): RuleId[] => arr(x).filter((id): id is RuleId => typeof id === "string" && isRuleId(id));
+const NO_AVOID: RuleId[] = [];
+
+function Rows({ label, rows, onOpen, avoid = NO_AVOID }: { label: string; rows: ToolRow[]; onOpen: () => void; avoid?: RuleId[] }) {
   if (!rows.length) return null;
   return (
     <div className="tool-block">
       <div className="tool-h">{label}</div>
       <div className="list" aria-label={label}>
-        {rows.map((r) => <ToolRowCard key={r.id} r={r} onOpen={onOpen} />)}
+        {rows.map((r) => <ToolRowCard key={r.id} r={r} onOpen={onOpen} avoid={avoid} />)}
       </div>
     </div>
   );
@@ -286,15 +291,16 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
       return <p className="note">이 성분이 든 제품을 찾지 못했어요.</p>;
     }
     const shown = [...groups.flatMap((g) => [...cap(g.known), ...cap(g.unknown)]), ...cap(others)];
+    const avoid = avoidOf(o.avoid);
     return (
       <div className="tool-card">
         {groups.map((g, i) => (
           <div key={`${g.cat}-${g.form}-${i}`}>
-            <Rows label={`${g.cat}${g.form ? ` · ${g.form}` : ""}${more(g.known)}`} rows={cap(g.known)} onOpen={onOpen} />
-            <Rows label={`${g.cat} · 함량 모름${more(g.unknown)}`} rows={cap(g.unknown)} onOpen={onOpen} />
+            <Rows label={`${g.cat}${g.form ? ` · ${g.form}` : ""}${more(g.known)}`} rows={cap(g.known)} onOpen={onOpen} avoid={avoid} />
+            <Rows label={`${g.cat} · 함량 모름${more(g.unknown)}`} rows={cap(g.unknown)} onOpen={onOpen} avoid={avoid} />
           </div>
         ))}
-        <Rows label={`이 성분이 든 제품${more(others)}`} rows={cap(others)} onOpen={onOpen} />
+        <Rows label={`이 성분이 든 제품${more(others)}`} rows={cap(others)} onOpen={onOpen} avoid={avoid} />
         {rangeNote(shown)}
       </div>
     );
@@ -303,11 +309,15 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
     const cat = str(o.cat) ?? "";
     const [pass, cut, out] = (["pass", "cut", "out"] as const).map((k) => rowsOf(o[k]));
     if (!pass.length && !cut.length && !out.length) return <p className="note">이 종류의 제품을 찾지 못했어요.</p>;
+    const avoid = avoidOf(o.avoid);
+    // 이번 질문에서 뺀 조건이 있으면 머리에 적는다(「토너 · 향료·착향제·에센셜오일 없음 · 통과」)
+    const cond = arr(o.applied).filter((x): x is string => typeof x === "string" && x.length > 0);
+    const head = cond.length ? `${cat} · ${cond.join("·")} 없음` : cat;
     return (
       <div className="tool-card">
-        <Rows label={`${cat} · 통과${more(pass)}`} rows={cap(pass)} onOpen={onOpen} />
-        <Rows label={`${cat} · 감점${more(cut)}`} rows={cap(cut)} onOpen={onOpen} />
-        <Rows label={`${cat} · 제외${more(out)}`} rows={cap(out)} onOpen={onOpen} />
+        <Rows label={`${head} · 통과${more(pass)}`} rows={cap(pass)} onOpen={onOpen} avoid={avoid} />
+        <Rows label={`${cat} · 감점${more(cut)}`} rows={cap(cut)} onOpen={onOpen} avoid={avoid} />
+        <Rows label={`${cat} · 제외${more(out)}`} rows={cap(out)} onOpen={onOpen} avoid={avoid} />
         {rangeNote([...cap(pass), ...cap(cut), ...cap(out)])}
       </div>
     );

@@ -6,8 +6,16 @@ import { Sec } from "./layout";
 const TOP = 8;
 
 export function PurposeSummary({ inci, onPick }: { inci: string[]; onPick?: (name: string) => void }) {
-  const { purposes, known, loading } = usePurposes(inci);
+  const { purposes, known, loading, failed } = usePurposes(inci);
   const [open, setOpen] = useState<string | null>(null);
+  if (failed) {
+    return (
+      <div>
+        <Sec label="성분 구성" />
+        <p className="note">성분 사전을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</p>
+      </div>
+    );
+  }
   if (loading || !purposes.length) return null;
   const shown = purposes.slice(0, TOP);
   const picked = purposes.find(([p]) => p === open);

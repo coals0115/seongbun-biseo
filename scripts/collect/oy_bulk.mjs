@@ -113,12 +113,41 @@ async function list(p, dir, specs) {
   }
 }
 
+// 봇 확인(Cloudflare challenge)이 뜨면 스크립트가 풀지 않는다. 안내 탭을 띄우고 알림을 보낸 뒤,
+// 사람이 그 탭의 링크를 눌러 확인을 마치면(cf_clearance 쿠키가 바뀌면) 이어 간다. 아무도 안 누르면 35분 뒤에 이어 간다.
+async function waitHuman(p) {
+  const ctx = p.context();
+  const clearance = async () => (await ctx.cookies('https://www.oliveyoung.co.kr')).find((c) => c.name === 'cf_clearance')?.value ?? '';
+  const before = await clearance();
+  let tab = null;
+  try {
+    tab = await ctx.newPage();
+    await tab.setContent(`<meta charset="utf-8"><body style="font:18px/1.6 -apple-system;padding:40px;max-width:560px">
+      <h2>올리브영 수집이 봇 확인에 걸렸어요</h2>
+      <p>아래 링크를 눌러 확인 화면이 뜨면 직접 눌러 주세요. 끝나면 이 탭은 닫아도 됩니다. 수집이 바로 이어져요.</p>
+      <p><a href="https://www.oliveyoung.co.kr/goods/api/v1/article" target="_blank">확인 화면 열기</a></p></body>`);
+    await tab.bringToFront();
+    const { execFileSync } = await import('node:child_process');
+    execFileSync('osascript', ['-e', 'display notification "Chrome 창에서 확인 화면을 눌러 주면 바로 이어져요" with title "올리브영 수집이 멈췄어요" sound name "Glass"']);
+  } catch { /* 안내를 못 띄워도 35분 뒤에 이어 간다 */ }
+  const until = Date.now() + 35 * 60 * 1000;
+  while (Date.now() < until) {
+    await sleep(5000);
+    if ((await clearance().catch(() => before)) !== before) {
+      console.log(`[${elapsed()}] 사람이 확인을 마침 — 이어감`);
+      break;
+    }
+  }
+  await tab?.close().catch(() => {});
+}
+
 async function detail(p, dir, gapMs, from = 0, to = Infinity) {
   // from·to: 목록의 일부 구간만 받는다(두 번째 프로세스가 뒤쪽 절반을 맡을 때)
   const items = readJsonl(`${dir}/list.jsonl`).slice(from, to);
   const f = `${dir}/detail.jsonl`;
   const done = new Set(readJsonl(f).map((x) => x.no));
-  const todo = items.filter((x) => !done.has(x.no));
+  // 종류마다 인기 순위가 높은 것부터 받는다(1위들 → 2위들 → …). 중간에 멈춰도 모든 종류의 윗부분이 먼저 채워진다
+  const todo = items.filter((x) => !done.has(x.no)).sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999));
   console.log(`목록 ${items.length} · 받은 것 ${done.size} · 남은 것 ${todo.length} · 간격 ${gapMs}ms`);
   await goto(p, 'https://www.oliveyoung.co.kr/store/main/main.do');
   let ok = 0, err = 0, n429 = 0;
@@ -150,8 +179,8 @@ async function detail(p, dir, gapMs, from = 0, to = Infinity) {
     }
     if (r.status === 429 || r.status === 403) {
       n429++;
-      console.log(`[${elapsed()}] HTTP ${r.status} (${n429}번째) — 받은 것 ${ok}. 35분 쉼`);
-      await sleep(35 * 60 * 1000);
+      console.log(`[${elapsed()}] HTTP ${r.status} (${n429}번째) — 받은 것 ${ok}. 사람이 확인 화면을 누르거나 35분이 지나면 이어감`);
+      await waitHuman(p);
       await goto(p, 'https://www.oliveyoung.co.kr/store/main/main.do').catch(() => {});
       i--;
       continue;

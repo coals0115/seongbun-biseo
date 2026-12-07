@@ -6,6 +6,7 @@ export type LinkResult = { ok: true } | { ok: false; message: string };
 
 export const ALREADY_LINKED = "이 구글 계정은 이미 다른 기록에 연결돼 있어요";
 export const LINK_FAIL = "구글 계정을 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요";
+export const SIGNIN_FAIL = "구글로 로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요";
 
 /** 테스트에서 가짜로 바꿔 끼우는 부분만 적은 클라이언트 모양 */
 export interface LinkClient {
@@ -14,6 +15,9 @@ export interface LinkClient {
       c: { provider: "google"; options?: { redirectTo?: string } },
     ): Promise<{ error: { code?: string; message?: string } | null }>;
     getUser(): Promise<{ data: { user: { is_anonymous?: boolean } | null } }>;
+    signInWithOAuth?(
+      c: { provider: "google"; options?: { redirectTo?: string } },
+    ): Promise<{ error: { code?: string; message?: string } | null }>;
   };
 }
 
@@ -34,6 +38,29 @@ export async function linkGoogle(
     return { ok: false, message: isAlreadyLinked(error) ? ALREADY_LINKED : LINK_FAIL };
   } catch {
     return { ok: false, message: LINK_FAIL };
+  }
+}
+
+/**
+ * 이미 구글 계정에 저장해 둔 사람이 다른 기기·새 브라우저에서 이어 쓰는 길(signInWithOAuth).
+ * linkIdentity 와 달리 지금의 익명 사용자를 그 구글 계정의 사용자로 바꾼다. 그래서 이 브라우저의 익명 기록은
+ * 화면에서 안 보이게 된다(지워지지는 않지만 다시 들어갈 길이 없다). 부르기 전에 화면이 그 점을 알린다.
+ * 성공하면 브라우저가 구글로 이동하고, 돌아오면 Supabase 클라이언트가 주소의 토큰으로 세션을 바꾼다.
+ * 그 뒤는 연결 때와 같다(state.tsx 가 isOAuthReturn 을 보고 내 기준·화장대를 다시 읽는다)
+ */
+export async function signInGoogle(
+  client: LinkClient = supabase as unknown as LinkClient,
+  loc: { origin: string; pathname: string } = location,
+): Promise<LinkResult> {
+  try {
+    if (!client.auth.signInWithOAuth) return { ok: false, message: SIGNIN_FAIL };
+    const { error } = await client.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: loc.origin + loc.pathname },
+    });
+    return error ? { ok: false, message: SIGNIN_FAIL } : { ok: true };
+  } catch {
+    return { ok: false, message: SIGNIN_FAIL };
   }
 }
 
@@ -95,6 +122,8 @@ export function useAccountLink(): {
   message: string | null;
   busy: boolean;
   link(): Promise<void>;
+  /** 이미 저장해 둔 구글 계정으로 로그인한다(이 브라우저의 익명 기록 대신 그 계정의 기록을 본다) */
+  signIn(): Promise<void>;
 } {
   const [state, setState] = useState<"anonymous" | "linked" | null>(null);
   const [message, setMessage] = useState<string | null>(() => takeReturnError());
@@ -117,5 +146,14 @@ export function useAccountLink(): {
       setBusy(false);
     }
   }, []);
-  return { state, message, busy, link };
+  const signIn = useCallback(async () => {
+    setBusy(true);
+    setMessage(null);
+    const r = await signInGoogle();
+    if (!r.ok) {
+      setMessage(r.message);
+      setBusy(false);
+    }
+  }, []);
+  return { state, message, busy, link, signIn };
 }

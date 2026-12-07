@@ -24,6 +24,22 @@ Deno.test("레티날은 실데이터 표기 「레틴알」까지 돌려준다",
   assertEquals(normalizeIngredient("retinal").includes("레틴알"), true);
   assertEquals(normalizeIngredient("레티노이드").includes("레틴알"), true);
 });
+Deno.test("묶음 별칭: 무기자차·유기자차·콜라겐·펩타이드·어성초·티트리·글루타치온", () => {
+  assertEquals(normalizeIngredient("무기자차"), ["징크옥사이드", "티타늄디옥사이드"]);
+  assertEquals(normalizeIngredient("유기자차").includes("에칠헥실메톡시신나메이트"), true);
+  assertEquals(normalizeIngredient("징크옥사이드"), ["징크옥사이드"]);
+  assertEquals(normalizeIngredient("콜라겐")[0], "하이드롤라이즈드콜라겐");
+  assertEquals(normalizeIngredient("펩타이드").includes("아세틸헥사펩타이드-8"), true);
+  assertEquals(normalizeIngredient("어성초")[0], "약모밀추출물");
+  assertEquals(normalizeIngredient("티트리").includes("티트리잎오일"), true);
+  assertEquals(normalizeIngredient("글루타치온"), ["글루타티온"]);
+  assertEquals(normalizeIngredient("스쿠알란")[0], "스쿠알란");
+});
+Deno.test("뒤에 붙은 「성분」·「추출물」은 떼고 찾는다", () => {
+  assertEquals(normalizeIngredient("징크옥사이드 성분"), ["징크옥사이드"]);
+  assertEquals(normalizeIngredient("어성초 추출물")[0], "약모밀추출물");
+  assertEquals(normalizeIngredient("병풀추출물"), ["병풀추출물"]);
+});
 Deno.test("「비타민씨」도 비타민C로", () => assertEquals(normalizeIngredient("비타민씨")[0], "아스코빅애씨드"));
 Deno.test("자모가 풀린(NFD) 입력도 알아듣는다", () => {
   assertEquals(normalizeIngredient("니아신아마이드".normalize("NFD")), ["나이아신아마이드"]);

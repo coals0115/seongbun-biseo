@@ -227,4 +227,20 @@ describe("useProfile", () => {
     const [arg] = upsert.mock.calls[0] as unknown as [Record<string, unknown>];
     expect(arg.rules).toEqual(["frag", "alc"]);
   });
+  it("고민·규칙을 한꺼번에 저장하다 모두 실패하면 고민도 되돌아온다", async () => {
+    const { client, upsert } = fakeClient(null);
+    upsert.mockResolvedValue({ error: { message: "boom" } } as never);
+    const { result } = renderHook(() => useProfile(deps(client)));
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    await act(async () => {
+      // 고민 칩이 하는 것과 같다: 고민과 규칙을 같이 저장한다
+      await Promise.all([
+        result.current.setConcerns(["acne"]),
+        result.current.setRule("come", true),
+      ]).catch(() => {});
+      await result.current.flush();
+    });
+    expect(result.current.concerns).toEqual([]);
+    expect(result.current.rules.has("come")).toBe(false);
+  });
 });

@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { TOPIC } from "@core/mod.ts";
 import { ingIndex, suggestIngredients } from "../data/ingIndex";
-import { searchProducts } from "../data/search";
+import { searchProducts, storeOf } from "../data/search";
 import { useAppData } from "../state";
 
 const squash = (s: string) => s.normalize("NFC").replace(/\s+/g, "").toLowerCase();
@@ -16,12 +16,17 @@ export function SearchSuggest({ text, onPick }: { text: string; onPick?: () => v
     const k = squash(q);
     if (!k || /^https?:/i.test(q)) return null;
     const brands = new Map<string, number>();
-    for (const p of products) if (squash(p.brand).includes(k)) brands.set(p.brand, (brands.get(p.brand) ?? 0) + 1);
+    for (const p of products) {
+      // 다이소 제품은 브랜드 칸이 비어 있어서 파는 곳 이름으로 묶는다
+      const b = p.brand || (storeOf(p) === "다이소" ? "다이소" : "");
+      if (b && squash(b).includes(k)) brands.set(b, (brands.get(b) ?? 0) + 1);
+    }
     const topics = Object.entries(TOPIC).filter(([id, t]) => squash(t.name).includes(k) || id === k || squash(t.alias).includes(k)).slice(0, 2);
     const ings = suggestIngredients(ingIndex(products), q, 3);
     const rank = (r?: number | null) => r ?? 1e9;
-    const prods = searchProducts(products, q).hits.filter((h) => h.byName).map((h) => h.p)
-      .sort((a, b) => rank(a.rank) - rank(b.rank)).slice(0, 4);
+    // 치는 동안에는 오타 고치기를 하지 않는다(글자마다 낱말 전체를 견주면 느리다)
+    const prods = searchProducts(products, q, { noFix: true }).hits.filter((h) => h.byName)
+      .sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || rank(a.p.rank) - rank(b.p.rank)).map((h) => h.p).slice(0, 4);
     return { brands: [...brands].sort((a, b) => b[1] - a[1]).slice(0, 2), topics, ings, prods };
   }, [products, q]);
   if (!found || !(found.brands.length + found.topics.length + found.ings.length + found.prods.length)) return null;

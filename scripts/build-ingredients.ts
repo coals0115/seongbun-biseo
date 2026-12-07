@@ -89,7 +89,51 @@ export const FUNCTION_KO: Record<string, string> = {
   "viscosity-controlling": "점도조절제",
 };
 
-const key = (en: string): string => en.toUpperCase().replace(/\s+/g, " ").trim();
+/** 영문 이름을 견주는 열쇠. 쉼표 뒤 공백 차이(「N, N-BIS」와 「N,N-Bis」)는 같은 이름으로 본다 */
+const key = (en: string): string => en.toUpperCase().replace(/\s*,\s*/g, ",").replace(/\s+/g, " ").trim();
+
+/**
+ * 쉼표로 이어 적은 이름들(식약처 영문명·이명)을 나눈다. 원자료는 「Riboflavin,Lactoflavin」처럼 공백 없이 잇는다.
+ * 이름 안의 쉼표는 자르지 않는다: 숫자 사이 자리 번호(「1,2-Hexanediol」, 「4,4'-…」, 「2,4-디아미노…」)와
+ * 한 글자 자리 표시(「N,N-Bis…」, 「황산N,N-비스…」). 무조건 자르면 「1,2-Hexanediol」의 영문명이 「1」이 된다
+ */
+export function splitNames(s: string): string[] {
+  const out: string[] = [];
+  let buf = "";
+  for (let i = 0; i < s.length; i++) {
+    // 이명 칸에는 「^」로 이은 행도 있다
+    if (s[i] === "," || s[i] === "^") {
+      const next = s.slice(i + 1);
+      const locant = /\d'?$/.test(buf) && /^\d/.test(next);
+      const letter = /(?:^|[^A-Za-z])[A-Za-z]$/.test(buf) && /^(?:[A-Za-z]['-]|\d)/.test(next);
+      if (s[i] === "^" || (!locant && !letter)) {
+        out.push(buf.trim());
+        buf = "";
+        continue;
+      }
+    }
+    buf += s[i];
+  }
+  out.push(buf.trim());
+  return out.filter(Boolean);
+}
+
+/**
+ * Open Beauty Facts 분류 파일의 「en:」 줄을 이름들로 나눈다. 이 파일은 같은 성분의 다른 이름을 「, 」(쉼표+공백)로 잇고
+ * (「AQUA, water, H2O」), 이름 안의 쉼표는 공백 없이 쓰거나(「1,2-HEXANEDIOL」) 「\,」로 적는다(「2\,3\,6-TRIMETHYL…」).
+ * CosIng 이름은 대문자 한 덩어리라서, 대문자뿐인 조각이 잇따르면 한 이름으로 다시 붙인다(「N, N-BIS(…)」, 「TRANS, TRANS-…」)
+ */
+export function obfNames(line: string): string[] {
+  const out: string[] = [];
+  const upper = (x: string) => !/[a-z]/.test(x);
+  for (const part of line.replace(/\\,/g, "\u0000").split(/,\s+/)) {
+    const p = part.replace(/\u0000/g, ",").trim();
+    if (!p) continue;
+    if (out.length && upper(p) && upper(out[out.length - 1])) out[out.length - 1] += "," + p;
+    else out.push(p);
+  }
+  return out.map(key);
+}
 
 /** Open Beauty Facts 분류 파일 → 영문 이름(대문자) → 기능 목록 */
 export function parseObf(text: string): Map<string, string[]> {
@@ -98,7 +142,7 @@ export function parseObf(text: string): Map<string, string[]> {
     let names: string[] = [];
     let fns: string[] = [];
     for (const line of block.split("\n")) {
-      if (line.startsWith("en:")) names = line.slice(3).split(",").map(key).filter(Boolean);
+      if (line.startsWith("en:")) names = obfNames(line.slice(3));
       else if (line.startsWith("inci_functions:en:")) {
         fns = line.slice("inci_functions:en:".length).split(",").map((x) => x.trim().replace(/^en:/, "")).filter(Boolean);
       }
@@ -122,16 +166,56 @@ const SOURCE_BOTH = "식품의약품안전처 화장품 원료성분정보 · �
 
 const clean = (s: unknown): string => String(s ?? "").replace(/[\r\t]+/g, " ").replace(/\s+/g, " ").trim();
 
-export function buildRows(mfds: (string | null)[][], obf: Map<string, string[]>): { rows: IngRow[]; unknownFns: Record<string, number> } {
+// 「다음의 구조를 갖는」과 그 변형(「구조식을」, 「다음과 같은 구조를」, 오타 「구조르」·「다음의구조를」)
+const STRUCT = "다음[^.]{0,6}?구조[^\\s.]{0,2}\\s*(?:갖는|가진|가지는)";
+// 문장을 맺는 꼴: 「…갖는다」, 띄어 쓴 「…갖는 다.」
+const STRUCT_END = `${STRUCT}\\s?다(?![가-힣])`;
+
+/**
+ * 「기원 및 정의」 글을 정리한다. 원문은 구조식 그림을 가리키는 말(「다음의 구조를 갖는」)을 쓰는데 그림은 싣지 않으므로 그 말을 뺀다.
+ * - 태그(<BR/>)는 지운다
+ * - 꾸미는 말로 쓴 것은 그냥 뺀다: 「다음의 구조식을 갖는 유기화합물이다」 → 「유기화합물이다」
+ * - 문장 끝에 쓴 것은 앞말로 문장을 맺는다: 「…에스터이며 다음의 구조를 갖는다」 → 「…에스터이다」,
+ *   「…다이에스터로서 주로 다음의 구조를 갖는다」 → 「…다이에스터이다」, 「…평균 3인 다음의 구조를 갖는다」 → 「…평균 3이다」
+ * - 그 문장뿐이면(「…에스터이다. 다음의 구조를 갖는다.」) 문장을 지운다
+ */
+export function cleanDefinition(raw: unknown): string | null {
+  const lead = "(?:주로\\s*|일반적으로\\s*)?";
+  const d = clean(String(raw ?? "").replace(/<\/?[A-Za-z][^>]*>/g, " "))
+    .replace(new RegExp(`${STRUCT}(?!\\s?다(?![가-힣]))\\s*`, "g"), "")
+    .replace(new RegExp(`(?:이는\\s*)?${lead}다음[^.]{0,6}?구조[^\\s.]{0,2}\\s*갖으며,?\\s*`, "g"), "") // 「주로 다음의 구조를 갖으며 RCO-는 …」
+    .replace(new RegExp(`(^|[.]\\s*)(?:이 원료는\\s*)?${lead}${STRUCT_END}\\s*[.:]?\\s*`, "g"), "$1 ")
+    .replace(new RegExp(`이?며,?\\s*${lead}${STRUCT_END}`, "g"), "이다")
+    .replace(new RegExp(`(?:으로|로)서?,?\\s*${lead}${STRUCT_END}`, "g"), "이다")
+    .replace(new RegExp(`인\\s*${STRUCT_END}`, "g"), "이다")
+    .replace(/(?:으로|로)\s*(?:분자)?구조식?[은는]\s*다음과 같다/g, "이다")
+    .replace(/(^|[.]\s*)(?:분자)?구조식?[은는]\s*다음과 같다\s*\.?\s*/g, "$1 ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return /[가-힣]/.test(d) ? d : null;
+}
+
+export function buildRows(
+  mfds: (string | null)[][],
+  obf: Map<string, string[]>,
+): { rows: IngRow[]; unknownFns: Record<string, number>; dropped: string[]; squashed: number } {
   const rows = new Map<string, IngRow>();
   const unknownFns: Record<string, number> = {};
   const alias: [string, IngRow][] = [];
+  const dropped: string[] = [];
+  // 잘못 잘려 생긴 이름: 숫자뿐이거나 영문 한 글자(「1」, 「2」, 「N」). 표준명 「금」·「꿀」 같은 한글 1글자는 진짜 이름이다
+  const junk = (n: string) => /^\d{1,3}$/.test(n) || /^[A-Za-z]$/.test(n);
   for (const [nameRaw, enRaw, casRaw, defRaw, synRaw] of mfds) {
-    const name = clean(nameRaw);
+    // 표준명 가운데의 줄바꿈은 원자료가 칸 너비에서 꺾은 것이라 그냥 잇는다
+    const name = clean(String(nameRaw ?? "").replace(/\s*[\r\n]+\s*/g, ""));
     if (!name || rows.has(name)) continue;
     const enAll = clean(enRaw);
     // 영문명이 여럿이면(「A,B」) 첫 이름을 보여 주고, 기능은 어느 이름으로든 찾는다
-    const ens = enAll.split(/,(?! )/).map((x) => x.trim()).filter(Boolean);
+    const ens = splitNames(enAll);
+    if (junk(name) || (ens[0] !== undefined && junk(ens[0]))) {
+      dropped.push(`${name} / ${ens[0] ?? ""}`);
+      continue;
+    }
     let fns: string[] | undefined;
     for (const e of [enAll, ...ens]) {
       fns = obf.get(key(e));
@@ -147,19 +231,31 @@ export function buildRows(mfds: (string | null)[][], obf: Map<string, string[]>)
     const cas = clean(casRaw).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 3).join(", ");
     const row: IngRow = {
       name,
-      en: ens[0] ?? null,
+      // 원자료 영문명 칸에 「-」·「0.0」이 든 행이 있다. 글자가 없으면 영문명 없음으로 둔다
+      en: ens[0] && /[A-Za-z]/.test(ens[0]) ? ens[0] : null,
       purpose: ko.length ? ko.join(", ") : null,
-      // 원문의 「다음의 구조를 갖는」은 구조식 그림을 가리키는 말인데 그림은 싣지 않으므로 뺀다
-      definition: clean(defRaw).replace(/다음의 구조를 갖는\s*/g, "").replace(/다음과 같은 구조를 갖는\s*/g, "") || null,
+      definition: cleanDefinition(defRaw),
       cas: cas || null,
       source: ko.length ? SOURCE_BOTH : SOURCE_MFDS,
     };
     rows.set(name, row);
     // 이명(옛 이름): 제품 전성분에 옛 이름이 적힌 경우에도 찾게 같은 설명을 그 이름으로도 넣는다
-    for (const syn of clean(synRaw).split(",").map((x) => x.trim()).filter(Boolean)) alias.push([syn, row]);
+    for (const syn of splitNames(clean(synRaw))) alias.push([syn, row]);
   }
-  for (const [syn, row] of alias) if (!rows.has(syn)) rows.set(syn, { ...row, name: syn });
-  return { rows: [...rows.values()], unknownFns };
+  for (const [syn, row] of alias) {
+    if (junk(syn)) dropped.push(`${syn} (${row.name} 의 이명)`);
+    else if (!rows.has(syn)) rows.set(syn, { ...row, name: syn });
+  }
+  // 제품 전성분은 붙여 쓰는데(「클로렐라불가리스추출물」) 표준명·이명에는 띄어 쓴 이름이 있다. 붙여 쓴 이름으로도 찾게 한 행을 더 넣는다
+  let squashed = 0;
+  for (const row of [...rows.values()]) {
+    const tight = row.name.replace(/\s+/g, "");
+    if (tight !== row.name && !rows.has(tight)) {
+      rows.set(tight, { ...row, name: tight });
+      squashed++;
+    }
+  }
+  return { rows: [...rows.values()], unknownFns, dropped, squashed };
 }
 
 if (import.meta.main) {
@@ -172,7 +268,9 @@ if (import.meta.main) {
   const mfds = Deno.readTextFileSync(`${dir}/mfds_getCsmtcsIngdCpntInfoService.jsonl`).split("\n").filter(Boolean)
     .map((l) => JSON.parse(l) as (string | null)[]);
   const obf = parseObf(Deno.readTextFileSync(`${dir}/obf_ingredients_taxonomy.txt`));
-  let { rows, unknownFns } = buildRows(mfds, obf);
+  const built = buildRows(mfds, obf);
+  let rows = built.rows;
+  const { unknownFns, dropped, squashed } = built;
   const i = args.indexOf("--only");
   if (i >= 0) {
     const want = new Set(JSON.parse(Deno.readTextFileSync(args[i + 1])) as string[]);
@@ -180,6 +278,7 @@ if (import.meta.main) {
   }
   console.log(`식약처 ${mfds.length}행 · CosIng 기능 ${obf.size}개 이름 · 만든 행 ${rows.length}`);
   console.log(`영문명 ${rows.filter((r) => r.en).length} · 하는 일 ${rows.filter((r) => r.purpose).length} · 정의 ${rows.filter((r) => r.definition).length}`);
+  console.log(`띄어 쓴 이름을 붙여 쓴 이름으로 더 넣은 행 ${squashed} · 잘린 이름이라 뺀 행 ${dropped.length}${dropped.length ? " " + JSON.stringify(dropped.slice(0, 10)) : ""}`);
   const unk = Object.entries(unknownFns).sort((a, b) => b[1] - a[1]).slice(0, 15);
   if (unk.length) console.log("한국어 이름이 없는 기능(싣지 않음):", JSON.stringify(unk));
   if (args.includes("--ingest")) {

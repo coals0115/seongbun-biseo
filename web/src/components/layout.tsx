@@ -93,6 +93,16 @@ export function SearchBox(
   );
 }
 
+let sheetSeq = 0;
+
+/** 초점을 돌려줄 자리가 사라졌을 때 화면 본문으로 보낸다(초점이 body 로 떨어지면 키보드·화면 낭독기가 맨 위부터 다시 간다) */
+export function focusScreen() {
+  const main = phoneEl().querySelector<HTMLElement>("main");
+  if (!main) return;
+  if (!main.hasAttribute("tabindex")) main.setAttribute("tabindex", "-1");
+  main.focus({ preventScroll: true });
+}
+
 const FOCUSABLE = 'a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])';
 const phoneEl = () => document.querySelector(".phone") ?? document.body;
 
@@ -106,17 +116,45 @@ export function Sheet(
 ) {
   const close = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     // 연 자리로 초점을 돌려준다
     const opener = document.activeElement as HTMLElement | null;
     close.current?.focus();
-    return () => opener?.focus?.();
+    return () => {
+      if (opener?.isConnected && opener !== document.body) return opener.focus();
+      // 시트를 연 버튼이 사라졌으면(빈 화장대 → 담은 화장대처럼 화면이 바뀜) 화면 본문으로 보낸다
+      focusScreen();
+    };
   }, []);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
+  // 브라우저 뒤로 가기: 시트를 열 때 방문 기록에 한 칸을 넣어, 뒤로를 누르면 화면을 떠나지 않고 시트만 닫힌다.
+  // 닫기 버튼·Esc·바깥 누르기로 닫으면 넣어 둔 칸을 되돌린다
+  const mark = useRef(`sheet-${++sheetSeq}`);
+  const backTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    const id = mark.current;
+    const mine = () => (window.history.state as { sheet?: string } | null)?.sheet === id;
+    // 개발 모드(StrictMode)는 효과를 한 번 더 돌린다. 그때 예약된 되돌리기를 취소하고 칸을 다시 넣지 않는다
+    clearTimeout(backTimer.current);
+    if (!mine()) window.history.pushState({ ...(window.history.state as object | null), sheet: id }, "");
+    const pop = () => {
+      if (!mine()) onCloseRef.current();
+    };
+    window.addEventListener("popstate", pop);
+    return () => {
+      window.removeEventListener("popstate", pop);
+      // 시트 안에서 다른 화면으로 넘어갔으면 맨 위 칸이 내 칸이 아니므로 되돌리지 않는다
+      backTimer.current = setTimeout(() => {
+        if (mine()) window.history.back();
+      }, 0);
+    };
+  }, []);
   /** Tab 이 시트 밖으로 나가지 않게 처음과 끝을 잇는다 */
   const trap = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "Tab" || !box.current) return;
@@ -153,14 +191,25 @@ export function Sheet(
   );
 }
 
-/** 잠깐 뜨는 알림. undo 가 있으면 6초, 없으면 2.6초 */
+/** 잠깐 뜨는 알림. undo 가 있으면 8초, 없으면 2.6초. 초점이 안에 있거나 마우스가 올라가 있으면 사라지지 않는다 */
 export function Toast({ msg, undo, onDone }: { msg: string; undo?: () => void; onDone: () => void }) {
+  const [hold, setHold] = useState(false);
+  // 붙일 자리는 처음 한 번만 정한다. 다시 그릴 때 자리가 바뀌면 알림이 새로 만들어져 초점을 잃는다
+  const [host] = useState(phoneEl);
   useEffect(() => {
-    const t = setTimeout(onDone, undo ? 6000 : 2600);
+    if (hold) return;
+    const t = setTimeout(onDone, undo ? 8000 : 2600);
     return () => clearTimeout(t);
-  }, [msg, undo, onDone]);
+  }, [msg, undo, onDone, hold]);
   return createPortal(
-    <div className="toast" role="status">
+    <div
+      className="toast"
+      role="status"
+      onMouseEnter={() => setHold(true)}
+      onMouseLeave={() => setHold(false)}
+      onFocus={() => setHold(true)}
+      onBlur={() => setHold(false)}
+    >
       <span>{msg}</span>
       {undo
         ? (
@@ -176,6 +225,6 @@ export function Toast({ msg, undo, onDone }: { msg: string; undo?: () => void; o
         )
         : null}
     </div>,
-    phoneEl(),
+    host,
   );
 }

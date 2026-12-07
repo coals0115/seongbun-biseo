@@ -77,7 +77,7 @@ export interface AskSheetProps {
 
 export function AskSheet({ context, initialText, onClose, transport, saver }: AskSheetProps) {
   const map = useProductMap();
-  const { flush } = useAppData();
+  const { flush, rules } = useAppData();
   const t = useMemo(() => transport ?? defaultTransport(), [transport]);
   // 「새 대화」를 누르면 저장소도 새로 만든다(대화 행이 새로 생긴다)
   const [chatNo, setChatNo] = useState(0);
@@ -204,7 +204,8 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
         </form>
       }
     >
-      <span className="ctx">{ctxLabel} · 내 기준 적용</span>
+      {/* 기준을 하나도 안 켰으면 서버는 안전 규칙만 본다. 「내 기준 적용」이라고 하면 통과가 내 기준 통과처럼 읽힌다 */}
+      <span className="ctx">{ctxLabel} · {rules.size > 0 ? "내 기준 적용" : "기준 없음 · 안전 규칙만"}</span>
       <div className="msg bot">
         <p>성분, 제품, 트러블 무엇이든 물어보세요. 답마다 출처를 달아 드려요.</p>
       </div>

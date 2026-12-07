@@ -28,8 +28,13 @@ for (const [k, v] of Object.entries(ALIASES)) ALIAS_MAP.set(norm(k), dedupe(v));
 export function normalizeIngredient(input: string): string[] {
   const k = norm(input);
   if (!k) return [];
-  const alias = ALIAS_MAP.get(k);
-  if (alias) return [...alias];
-  const known = KNOWN.get(k);
-  return known !== undefined ? [known] : [];
+  // 「징크옥사이드 성분」, 「어성초 추출물」처럼 뒤에 붙는 말은 떼고 한 번 더 본다
+  for (const key of new Set([k, k.replace(/(성분|추출물)$/, "")])) {
+    if (!key) continue;
+    const alias = ALIAS_MAP.get(key);
+    if (alias) return [...alias];
+    const known = KNOWN.get(key);
+    if (known !== undefined) return [known];
+  }
+  return [];
 }

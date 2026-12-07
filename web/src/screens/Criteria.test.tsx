@@ -66,4 +66,56 @@ describe("내 기준 /criteria", () => {
     expect(setConcerns).toHaveBeenCalledWith(["acne"]);
     expect(setRule).toHaveBeenCalledWith("come", true);
   });
+
+  it("「추가」는 첫 추천이 아니라 입력한 글 그대로 넣는다", () => {
+    const setRule = vi.fn(async () => {});
+    const { getByLabelText, getByRole } = renderAt("/criteria", "/criteria", <Criteria />, fakeData({ setRule }));
+    // 「글라이콜」이 든 성분은 많지만(부틸렌글라이콜 등) 그 가운데 하나를 대신 넣지 않는다
+    fireEvent.change(getByLabelText("피할 성분 이름"), { target: { value: "글라이콜" } });
+    fireEvent.click(getByRole("button", { name: "추가" }));
+    expect(setRule).toHaveBeenCalledTimes(1);
+    expect(setRule).toHaveBeenCalledWith("x:out:글라이콜", true);
+  });
+
+  it("「추가」: 띄어쓰기만 다른 같은 이름이 제품 전성분에 있으면 그 이름으로 넣고, 추천을 누르면 그 추천을 넣는다", () => {
+    const setRule = vi.fn(async () => {});
+    const name = TEST_PRODUCTS.flatMap((p) => p.inci).find((i) => i === "부틸렌글라이콜")!;
+    const { getByLabelText, getByRole, getAllByRole } = renderAt("/criteria", "/criteria", <Criteria />, fakeData({ setRule }));
+    fireEvent.change(getByLabelText("피할 성분 이름"), { target: { value: "부틸렌 글라이콜" } });
+    fireEvent.click(getByRole("button", { name: "추가" }));
+    expect(setRule).toHaveBeenLastCalledWith(`x:out:${name}`, true);
+
+    fireEvent.change(getByLabelText("피할 성분 이름"), { target: { value: "나이아신" } });
+    fireEvent.click(getAllByRole("button", { name: /^나이아신아마이드 · 제품/ })[0]);
+    expect(setRule).toHaveBeenLastCalledWith("x:out:나이아신아마이드", true);
+  });
+
+  it("이미 넣어 둔 성분은 다시 넣지 않는다(표기만 다른 것도)", async () => {
+    const setRule = vi.fn(async () => {});
+    const { getByLabelText, getByRole, findByText } = renderAt(
+      "/criteria",
+      "/criteria",
+      <Criteria />,
+      fakeData({ setRule, rules: new Set<RuleId>(["x:out:다이메티콘"]) }),
+    );
+    fireEvent.change(getByLabelText("피할 성분 이름"), { target: { value: "디메치콘" } });
+    fireEvent.click(getByRole("button", { name: "추가" }));
+    await findByText("이미 넣어 둔 성분이에요");
+    expect(setRule).not.toHaveBeenCalled();
+  });
+
+  it("스위치를 누르면 저장을 먼저 부르고, 판정이 바뀐 제품 수는 그 뒤에 세어 알린다", async () => {
+    const order: string[] = [];
+    const setRule = vi.fn(async () => {
+      order.push("setRule");
+    });
+    const n = TEST_PRODUCTS.filter((p) => p.inci.some((i) => i === "향료" || i === "리모넨")).length;
+    expect(n).toBeGreaterThan(0);
+    const { getByRole, findByText, queryByText } = renderAt("/criteria", "/criteria", <Criteria />, fakeData({ setRule }));
+    fireEvent.click(getByRole("switch", { name: /향이 들어간 건 피하고 싶어요/ }));
+    // 누른 그 자리에서는 저장만 불렀고, 아직 세지 않았다
+    expect(order).toEqual(["setRule"]);
+    expect(queryByText(/판정이 바뀐 제품/)).toBeNull();
+    await findByText(/판정이 바뀐 제품이 \d+개 있어요/);
+  });
 });

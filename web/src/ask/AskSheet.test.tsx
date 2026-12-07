@@ -264,6 +264,35 @@ describe("AskSheet", () => {
     expect(card.textContent).toContain("향료·착향제");
   });
 
+  it("이번 질문에서만 뺀 조건(avoid)은 내 기준이 없어도 카드 판정에 얹고, 머리에 조건을 적는다", async () => {
+    const frag = new Set(["frag"] as const);
+    const p = TEST_PRODUCTS.find((x) => judge(x, frag).level === "out")!;
+    const row = {
+      id: p.id, name: p.displayName, brand: p.brand, price: p.price, ml: null, perMl: null, amount: null,
+      outOfRange: false, level: "out", found: ["frag"], url: "",
+    };
+    const output = JSON.stringify({ cat: p.cat, rulesOn: 0, applied: ["향료·착향제·에센셜오일"], avoid: ["frag", "모르는기준"], pass: [], cut: [], out: [row] });
+    const { t } = fakeTransport([toolReply("findCategory", output)]);
+    // 내 기준은 하나도 안 켰다
+    renderSheet(t, undefined, fakeData());
+    ask("향료 없는 세럼");
+    const card = await screen.findByRole("button", { name: new RegExp(p.displayName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) });
+    expect(card.textContent).toContain("제외");
+    expect(card.textContent).toContain("향료·착향제");
+  });
+
+  it("머리 문구: 기준이 없으면 「기준 없음 · 안전 규칙만」, 있으면 「내 기준 적용」", () => {
+    const { t } = fakeTransport([[]]);
+    renderSheet(t, undefined, fakeData());
+    expect(screen.getByText(/기준 없음 · 안전 규칙만/)).toBeInTheDocument();
+    expect(screen.queryByText(/내 기준 적용/)).toBeNull();
+  });
+  it("머리 문구: 기준을 켰으면 「내 기준 적용」", () => {
+    const { t } = fakeTransport([[]]);
+    renderSheet(t, undefined, fakeData({ rules: new Set(["frag"] as const) }));
+    expect(screen.getByText(/내 기준 적용/)).toBeInTheDocument();
+  });
+
   it("기준 저장을 기다리는 동안 보내기는 바쁨, 그 사이 닫으면 보내지 않는다", async () => {
     let release!: () => void;
     const flush = vi.fn(() => new Promise<void>((r) => (release = r)));

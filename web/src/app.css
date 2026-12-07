@@ -4,9 +4,9 @@
 :root{
   color-scheme:light;
   --bg:#F2F4F6; --card:#FFFFFF; --fill:#F2F4F6; --fill2:#E5E8EB; --line:#EEF0F2;
-  --t1:#191F28; --t2:#4E5968; --t3:#6B7684; --t4:#8B95A1;
+  --t1:#191F28; --t2:#4E5968; --t3:#606B79; --t4:#8B95A1;
   --accent:#191F28; --accent-text:#191F28; --accent-soft:#E5E8EB; --on-accent:#FFFFFF;
-  --pass:#008A52; --pass-soft:#E3F6EC; --cut:#B25E00; --cut-soft:#FFF1DC; --out:#D22030; --out-soft:#FFEBED;
+  --pass:#007A48; --pass-soft:#E3F6EC; --cut:#A35600; --cut-soft:#FFF1DC; --out:#D22030; --out-soft:#FFEBED;
   --dim:rgba(0,0,0,.5); --shadow:0 8px 28px rgba(0,27,55,.16);
   --font:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Segoe UI",sans-serif;
 }
@@ -32,7 +32,13 @@ button{cursor:pointer}
 ::selection{background:var(--accent-soft)}
 input{caret-color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
-input:focus-visible{outline:none}
+/* 입력 칸은 바깥 테두리 대신 안쪽 테두리로 초점을 보인다. 검색 칸처럼 감싸는 상자가 있으면 그 상자에 그린다 */
+input:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.search input:focus-visible{box-shadow:none}
+.search:has(input:focus-visible){box-shadow:inset 0 0 0 2px var(--accent)}
+.photo-btn input:focus-visible{box-shadow:none}
+.photo-btn:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+main:focus,main:focus-visible{outline:none}
 
 /* 앱 틀: 폰에서는 화면 전체, 넓은 화면에서는 가운데 480px 열 */
 .phone{max-width:480px;margin:0 auto;height:100dvh;background:var(--bg);display:flex;flex-direction:column;position:relative;overflow:hidden}
@@ -63,7 +69,7 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .screen>div,.screen>section{background:var(--card);border-radius:20px;padding:20px}
 .eyebrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 12px;font-size:17px;font-weight:700;letter-spacing:-.02em;color:var(--t1)}
 .eyebrow>span{min-width:0}
-.eyebrow em{font-style:normal;color:var(--t4);margin-left:2px}
+.eyebrow em{font-style:normal;color:var(--t3);margin-left:2px}
 .eyebrow button{flex:none;white-space:nowrap;border:0;background:none;color:var(--t3);font-size:14px;font-weight:500;min-height:44px;margin:-12px 0;padding:0 0 0 12px;display:inline-flex;align-items:center;gap:2px}
 .eyebrow button::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin-left:2px}
 
@@ -73,15 +79,17 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .search svg{width:20px;height:20px;color:var(--t4);flex:none}
 .search input{flex:1;min-width:0;border:0;background:none;padding:12px 0;font-size:16px}
 .search input::placeholder{color:var(--t3)}
-.search button{border:0;background:var(--accent);color:var(--on-accent);border-radius:10px;padding:0 14px;height:38px;font-size:14px;font-weight:600}
+.search button{border:solid transparent;border-width:3px 0;background-clip:padding-box;background-color:var(--accent);color:var(--on-accent);border-radius:13px;padding:0 14px;height:44px;font-size:14px;font-weight:600}
 
 /* 고르는 칩 */
-.seg,.pick,.pickrefs{display:flex;flex-wrap:wrap;gap:6px}
-.seg button,.pick button,.pickrefs button,.chiprow button{border:0;background:var(--fill);color:var(--t2);border-radius:999px;padding:0 13px;min-height:38px;font-size:14px;font-weight:500}
-.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);font-weight:600}
-.pick{margin-top:8px}
+/* 누르는 영역은 44px, 보이는 칩은 38px: 위아래 3px 은 투명 테두리다(배경은 테두리 안쪽까지만 칠한다).
+   그래서 줄 사이 틈은 0 으로 두고(3+3=6px 로 전과 같다) 묶음 위아래를 3px 씩 당긴다 */
+.seg,.pick,.pickrefs{display:flex;flex-wrap:wrap;gap:0 6px;margin-block:-3px}
+.seg button,.pick button,.pickrefs button,.chiprow button{border:solid transparent;border-width:3px 0;background-clip:padding-box;background-color:var(--fill);color:var(--t2);border-radius:999px;padding:0 13px;min-height:44px;font-size:14px;font-weight:500}
+.seg button[aria-pressed="true"]{background-color:var(--accent);color:var(--on-accent);font-weight:600}
+.pick{margin-top:5px}
 .chiprow{display:flex;gap:8px;padding:0!important;background:none!important;border-radius:0!important}
-.chiprow button{background:var(--card);min-height:44px;padding:0 16px;font-weight:600;color:var(--t1)}
+.chiprow button{border:0;background:var(--card);min-height:44px;padding:0 16px;font-weight:600;color:var(--t1)}
 
 /* 내 기준 한 줄 */
 .crit{display:flex;flex-wrap:wrap;gap:6px;font-size:13px;color:var(--t2)}
@@ -226,18 +234,19 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 
 /* 화장대: 루틴 */
 .rt{list-style:none;margin:-6px 0;padding:0}
-.rt li{display:grid;grid-template-columns:18px 48px minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:8px 0}
+/* 줄 전체가 그 제품 화면으로 가는 버튼. 번호 칸은 두 자리(10 이상)가 한 줄에 들어가게 24px */
+.rt li>button{display:grid;grid-template-columns:24px 48px minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:8px 0;width:100%;border:0;background:none;text-align:left}
 .rt .n{font-size:15px;font-weight:700;color:var(--accent-text);font-variant-numeric:tabular-nums;text-align:center}
 .rt .art{width:48px;height:48px;border-radius:12px}
 .rt .tx{min-width:0}
-.rt b{font-weight:500;font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt b{font-weight:500;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rt small{font-size:13px;color:var(--t3);display:block}
 .fq{font-size:12px;font-weight:600;color:var(--t2);background:var(--fill);border-radius:6px;padding:3px 8px;white-space:nowrap}
 .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:16px}
 .wk div{background:var(--accent-soft);border-radius:10px;padding:8px 0;text-align:center;display:flex;flex-direction:column;gap:2px}
-.wk span{font-size:12px;color:var(--t3)}
+.wk span{font-size:12px;color:var(--t2)}
 .wk b{font-size:12px;font-weight:600;color:var(--accent-text)}
-.wk .rest{background:var(--fill)}.wk .rest b{color:var(--t4);font-weight:500}
+.wk .rest{background:var(--fill)}.wk .rest span,.wk .rest b{color:var(--t3)}.wk .rest b{font-weight:500}
 .wk+.note{margin:10px 0 0}
 .combos{display:flex;flex-direction:column}
 .cb{padding:16px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
@@ -258,14 +267,14 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .cov>div:first-child{border-top:0}.cov>div:last-child{padding-bottom:0}
 .cov b{font-size:15px;font-weight:600}
 .cov .miss{font-size:14px;color:var(--t3);margin:0}
-.fill{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--t3)}
+.fill{display:flex;flex-wrap:wrap;gap:0 6px;align-items:center;font-size:13px;color:var(--t3)}
 .cov .fill>span:first-child{flex-basis:100%}
-.fill button{border:0;background:var(--accent-soft);color:var(--accent-text);border-radius:999px;padding:0 12px 0 8px;min-height:34px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:2px}
+.fill button{border:solid transparent;border-width:5px 0;background-clip:padding-box;background-color:var(--accent-soft);color:var(--accent-text);border-radius:999px;padding:0 12px 0 8px;min-height:44px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:2px}
 .fill button svg{width:14px;height:14px}
 .newtag{font-size:12px;font-weight:600;color:var(--t1);margin-left:6px}
 .newtag::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--out);margin-right:4px;transform:translateY(-1px)}
 .erow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
-.rm{border:0;background:var(--out-soft);color:var(--out);font-size:13px;font-weight:600;padding:0 12px;min-height:36px;border-radius:8px;margin-left:8px}
+.rm{border:solid transparent;border-width:4px 0;background-clip:padding-box;background-color:var(--out-soft);color:var(--out);font-size:13px;font-weight:600;padding:0 12px;min-height:44px;border-radius:11px;margin-left:8px}
 
 /* 처음 쓰는 사람: 3단계 */
 .empty{display:flex;flex-direction:column;gap:14px}
@@ -291,7 +300,7 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .sheet .grab{width:40px;height:4px;border-radius:9px;background:var(--fill2);margin:10px auto 0;flex:none}
 .sheet .sh{display:flex;align-items:center;gap:8px;padding:14px 20px 8px}
 .sheet .sh b{flex:1;font-size:19px;font-weight:700;letter-spacing:-.02em}
-.sheet .close{border:0;background:var(--fill);color:var(--t3);width:36px;height:36px;border-radius:50%;display:grid;place-items:center}
+.sheet .close{border:4px solid transparent;background-clip:padding-box;background-color:var(--fill);color:var(--t3);width:44px;height:44px;margin:-4px;border-radius:50%;display:grid;place-items:center;flex:none}
 .sheet .sb{overflow-y:auto;padding:8px 20px 20px;display:flex;flex-direction:column;gap:12px}
 .sfoot{padding:10px 20px calc(14px + env(safe-area-inset-bottom,0px))}
 .ctx{font-size:12.5px;font-weight:500;color:var(--t3);background:var(--fill);border-radius:8px;padding:4px 10px;align-self:flex-start}
@@ -319,8 +328,8 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .pickrow b{font-weight:500;font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pickrow small{font-size:13px;color:var(--t3);display:flex;gap:6px;align-items:center;min-width:0;margin-top:2px}
 .pickrow small span:last-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.addone{border:0;background:var(--accent-soft);color:var(--accent-text);border-radius:8px;padding:0 14px;font-size:13px;font-weight:600;min-height:36px;min-width:56px}
-.addone[aria-pressed="true"]{background:var(--fill);color:var(--t3)}
+.addone{border:solid transparent;border-width:4px 0;background-clip:padding-box;background-color:var(--accent-soft);color:var(--accent-text);border-radius:11px;padding:0 14px;font-size:13px;font-weight:600;min-height:44px;min-width:56px}
+.addone[aria-pressed="true"]{background-color:var(--fill);color:var(--t2)}
 .live{font-size:13.5px;color:var(--t2);background:var(--fill);border-radius:12px;padding:12px 14px;margin:0;line-height:1.55}
 .live b{color:var(--t1)}
 .toast{position:absolute;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));background:#333D4B;color:#fff;border-radius:14px;padding:0 16px;min-height:52px;font-size:14.5px;font-weight:500;display:flex;align-items:center;gap:12px;z-index:7;box-shadow:var(--shadow);animation:up .28s cubic-bezier(.2,.9,.25,1)}
@@ -347,7 +356,7 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .answer{display:flex;flex-direction:column;gap:10px}
 .msg.bot.checking{opacity:.55}
 .chk-tag{display:inline-block;margin-top:6px;font-size:12px;font-weight:600;color:var(--t3)}
-.msg.bot .pick button{background:var(--card);color:var(--t1);box-shadow:inset 0 0 0 1px var(--fill2)}
+.msg.bot .pick button{background-color:var(--card);color:var(--t1);box-shadow:inset 0 0 0 1px var(--fill2)}
 .msg .pick button:disabled{opacity:.5}
 .tool-card{display:flex;flex-direction:column;gap:10px;background:var(--card);box-shadow:inset 0 0 0 1px var(--fill2);border-radius:16px;padding:12px 14px}
 .tool-block+.tool-block{margin-top:6px}
@@ -361,7 +370,7 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .howfound .steps{margin-top:6px}
 .loadbanner{display:flex;align-items:center;gap:12px;margin:8px 16px 0;padding:10px 14px;border-radius:14px;background:var(--out-soft);color:var(--t1);font-size:14px}
 .loadbanner p{flex:1;margin:0;line-height:1.45}.loadbanner small{display:block;color:var(--t3);font-size:12px;margin-top:2px}
-.loadbanner button{border:0;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:0 14px;min-height:38px;font-size:14px;font-weight:600}
+.loadbanner button{border:solid transparent;border-width:3px 0;background-clip:padding-box;background-color:var(--accent);color:var(--on-accent);border-radius:999px;padding:0 14px;min-height:44px;font-size:14px;font-weight:600;flex:none}
 .askfail{position:absolute;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:7;box-shadow:var(--shadow)}
 .privacy{padding:8px 20px 120px;color:var(--t1);font-size:15px;line-height:1.6}
 .privacy h2{font-size:17px;margin:22px 0 6px}
@@ -369,7 +378,7 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .privacy .muted{color:var(--t3);font-size:13px;margin-top:24px}
 
 /* 2026-12: 검색 결과 거르기·정렬, 전성분 붙여 넣기, 내가 고른 성분 */
-.seg.scroll{flex-wrap:nowrap;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none}
+.seg.scroll{flex-wrap:nowrap;overflow-x:auto;margin:-3px -20px;padding:0 20px;scrollbar-width:none}
 .seg.scroll::-webkit-scrollbar{display:none}
 .seg.scroll button{flex:none;white-space:nowrap}
 .filterbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
@@ -395,3 +404,16 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .photo-btn svg{width:22px;height:22px}
 .photo-btn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .photo-btn.busy{opacity:.6}
+
+/* 2026-12 점검: 처치 화면의 출처·분류 글은 눌리지 않으므로 밑줄을 뺀다 */
+.ask-ph .cite{text-decoration:none}
+/* 못 알아들은 고민을 물어보기로 넘기는 버튼, 개인정보 처리 안내 링크, 구글로 로그인 */
+.live .askit{display:flex;align-items:center;min-height:44px;margin-top:2px}
+.privacy-link{text-align:center}
+.privacy-link a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--t3);font-size:12.5px;text-decoration:underline;text-underline-offset:3px}
+.callout .signin-line{margin:6px 0 0}
+.callout .signin-line .linkbtn{min-height:44px;display:inline-flex;align-items:center;padding:0 4px}
+.signin-ask{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.signin-ask .note{margin:0;color:var(--t2)}
+.signin-ask .mine-btns button{min-height:44px;padding:0 16px;font-size:14px;font-weight:600}
+.signin-ask .mine-btns button:first-child{background:var(--accent);color:var(--on-accent)}

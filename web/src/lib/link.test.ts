@@ -6,6 +6,8 @@ import {
   LINK_FAIL,
   linkGoogle,
   linkReturnError,
+  SIGNIN_FAIL,
+  signInGoogle,
   type LinkClient,
 } from "./link";
 
@@ -80,5 +82,30 @@ describe("구글 로그인에서 돌아온 주소", () => {
     expect(isOAuthReturn({ search: "?code=abc", hash: "" })).toBe(true);
     expect(linkReturnError({ search: "?code=abc", hash: "" })).toBeNull();
     expect(isOAuthReturn({ search: "", hash: "" })).toBe(false);
+  });
+});
+
+describe("signInGoogle", () => {
+  const client = (signInWithOAuth: LinkClient["auth"]["signInWithOAuth"]): LinkClient => ({
+    auth: { linkIdentity: vi.fn(), getUser: vi.fn(), signInWithOAuth },
+  });
+
+  it("signInWithOAuth 를 구글로 한 번 부르고(linkIdentity 는 부르지 않는다), 지금 화면으로 돌아오게 한다", async () => {
+    const signInWithOAuth = vi.fn().mockResolvedValue({ error: null });
+    const c = client(signInWithOAuth);
+    expect(await signInGoogle(c, loc)).toEqual({ ok: true });
+    expect(signInWithOAuth).toHaveBeenCalledTimes(1);
+    expect(signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: { redirectTo: "https://app.example/shelf" },
+    });
+    expect(c.auth.linkIdentity).not.toHaveBeenCalled();
+  });
+
+  it("오류를 돌려주거나 던지면 사용자 문장으로 바꾼다", async () => {
+    expect(await signInGoogle(client(vi.fn().mockResolvedValue({ error: { message: "x" } })), loc))
+      .toEqual({ ok: false, message: SIGNIN_FAIL });
+    expect(await signInGoogle(client(vi.fn().mockRejectedValue(new Error("net"))), loc))
+      .toEqual({ ok: false, message: SIGNIN_FAIL });
   });
 });

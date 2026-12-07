@@ -8,6 +8,24 @@ const P = loadProducts();
 Deno.test("턱 트러블은 여드름 고민, 갈래는 턱·입가 반복", () => {
   assertEquals(concernsFromText("턱에 트러블 계속 나요"), [{ id: "acne", ref: "턱·입가에 반복" }]);
 });
+Deno.test("「기미도 올라오는」은 여드름이 아니라 자국·톤", () => {
+  assertEquals(concernsFromText("요즘 기미도 올라오는 것 같아요").map((c) => c.id), ["tone"]);
+});
+Deno.test("무엇이 올라오는지 적은 말은 여드름", () => {
+  for (const t of ["턱에 뭐가 올라와요", "뾰루지가 올라와요", "볼에 빨갛게 올라와요"]) {
+    assertEquals(concernsFromText(t).map((c) => c.id), ["acne"], t);
+  }
+});
+Deno.test("「여드름 흉터가 남았어요」는 자국·톤(지금 나는 여드름이 아니다)", () => {
+  assertEquals(concernsFromText("여드름 흉터가 남았어요").map((c) => c.id), ["tone"]);
+});
+Deno.test("「가려워요」는 민감, 「안 가려져요」는 아니다", () => {
+  assertEquals(concernsFromText("볼이 가려워요").map((c) => c.id), ["sens"]);
+  assertEquals(concernsFromText("컨실러로도 안 가려져요"), []);
+});
+Deno.test("다크서클·아토피·임신은 아직 못 알아듣는다", () => {
+  for (const t of ["다크서클", "아토피", "임신"]) assertEquals(concernsFromText(t), [], t);
+});
 Deno.test("기능성이 아닌데 미백을 내세우면 화장품법 제13조①2호", () => {
   const p = { ...P["A000000225217"], fnAny: false, tags: ["흔적미백"] };
   const c = claimsOf(p)[0];

@@ -1,13 +1,13 @@
 // 내 화장대 (프로토타입 vShelf): 고민 → 맞는 성분, 아침·저녁 루틴, 요일표, 같이 쓸 때 지킬 것, 담아 둔 제품
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ACTN, CONCERN, combosFor, DAYS, isSun, routine, weekPlan, type Product } from "@core/mod.ts";
+import { actsOf, ACTN, CONCERN, combosFor, DAYS, isSun, routine, weekPlan, type Product } from "@core/mod.ts";
 import { useAppData, useProductMap } from "../state";
 import { AddSheet } from "../components/AddSheet";
 import { Art } from "../components/Art";
 import { ComboCard, SAFE } from "../components/ComboCard";
 import { HowLink, HowSheet } from "../components/HowSheet";
-import { Sec, Toast, TopBar } from "../components/layout";
+import { focusScreen, Sec, Toast, TopBar } from "../components/layout";
 import { SaveAccount } from "../components/SaveAccount";
 import { AvoidPicker, CONCERN_IDS, ConcernPicker, concernName } from "../components/pickers";
 import { ProductRow } from "../components/ProductRow";
@@ -17,6 +17,10 @@ export const PLUS = (
     <path d="M12 5v14M5 12h14" />
   </svg>
 );
+/** 안내에 제품 이름은 3개까지만 쓰고 나머지는 「외 N개」 */
+const someNames = (ps: Product[]) =>
+  ps.slice(0, 3).map((p) => p.displayName).join(", ") + (ps.length > 3 ? ` 외 ${ps.length - 3}개` : "");
+
 const CHECK = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="m5 12.5 4.5 4.5L19 7.5" />
@@ -34,6 +38,7 @@ export default function Shelf() {
   const [newc, setNewc] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const shelf: Product[] = ids.map((id) => byId.get(id)).filter((p): p is Product => !!p);
   const sheet = adding
@@ -105,14 +110,22 @@ export default function Shelf() {
   // 2. 루틴
   const steps = routine(shelf, rt);
   const w = weekPlan(shelf);
+  // 얼굴 루틴에 안 맞는 종류(바디·헤어·메이크업)는 아침·저녁 어느 쪽에도 없다
+  const inAny = new Set([...routine(shelf, "am"), ...routine(shelf, "pm")].map((x) => x.product.id));
+  const skipped = shelf.filter((p) => !inAny.has(p.id)).length;
+  const hasRet = !!w?.includes("ret");
+  const hasAha = !!w?.includes("aha");
   // 3. 지킬 것 / 걱정 안 해도 되는 것
   const cs = combosFor(shelf);
   const need = cs.filter((c) => c.act !== SAFE);
   const ok = cs.filter((c) => c.act === SAFE);
-  const nia = shelf.filter((p) => p.inci.includes("나이아신아마이드"));
+  // 전성분에 이름만 있는 제품이 아니라, 그 성분을 주로 쓰는 제품끼리만 겹침을 알린다
+  const nia = shelf.filter((p) => actsOf(p).includes("nia"));
+  const rets = shelf.filter((p) => actsOf(p).includes("ret"));
 
   const remove = async (p: Product) => {
     const left = ids.length - 1;
+    const at = shelf.findIndex((x) => x.id === p.id);
     setNewc(new Set());
     if (!left) setEdit(false);
     try {
@@ -121,6 +134,12 @@ export default function Shelf() {
       setToast({ msg: "빼지 못했어요. 다시 눌러 주세요" });
       return;
     }
+    // 누른 버튼이 줄과 함께 사라진다. 초점이 body 로 떨어지지 않게 다음 줄의 빼기 버튼(없으면 화면 본문)으로 옮긴다
+    setTimeout(() => {
+      const btns = listRef.current?.querySelectorAll<HTMLElement>(".rm");
+      if (btns?.length) btns[Math.min(at, btns.length - 1)].focus();
+      else focusScreen();
+    }, 0);
     setToast({ msg: `화장대에서 뺐어요 · ${p.displayName}`, undo: () => void addToShelf(p.id).catch(() => {}) });
   };
 
@@ -178,7 +197,7 @@ export default function Shelf() {
 
         <div>
           <Sec label="내 루틴" />
-          <div className="seg" style={{ marginBottom: 10 }}>
+          <div className="seg" style={{ marginBottom: 7 }}>
             {([["am", "아침"], ["pm", "저녁"]] as const).map(([v, t]) => (
               <button key={v} type="button" aria-pressed={rt === v} onClick={() => setRt(v)}>{t}</button>
             ))}
@@ -188,18 +207,23 @@ export default function Shelf() {
               <ol className="rt">
                 {steps.map((s, i) => (
                   <li key={s.product.id}>
-                    <span className="n">{i + 1}</span>
-                    <Art p={s.product} />
-                    <span className="tx">
-                      <b>{s.product.displayName}</b>
-                      <small>{s.why}</small>
-                    </span>
-                    {s.days ? <span className="fq">{s.days}</span> : <span></span>}
+                    <button type="button" onClick={() => navigate(`/product/${s.product.id}`)}>
+                      <span className="n">{i + 1}</span>
+                      <Art p={s.product} />
+                      <span className="tx">
+                        <b>{s.product.displayName}</b>
+                        <small>{s.why}</small>
+                      </span>
+                      {s.days ? <span className="fq">{s.days}</span> : <span></span>}
+                    </button>
                   </li>
                 ))}
               </ol>
             )
             : <p className="note">이 시간대에 쓸 제품이 없어요.</p>}
+          {skipped
+            ? <p className="note" style={{ marginTop: 8 }}>루틴에 넣지 않은 제품 {skipped}개(바디·헤어·메이크업)</p>
+            : null}
           {rt === "pm" && w
             ? (
               <>
@@ -212,7 +236,12 @@ export default function Shelf() {
                   ))}
                 </div>
                 <p className="note" style={{ marginTop: 8 }}>
-                  레티놀과 AHA는 다른 날 저녁에 나눠요. 처음 2주는 이틀에 한 번으로 시작해요.
+                  {hasRet && hasAha
+                    ? "레티놀과 AHA는 다른 날 저녁에 나눠요."
+                    : hasRet
+                    ? "레티놀은 이틀에 한 번으로 시작해요."
+                    : "AHA는 일주일에 두 번으로 시작해요."}
+                  {" "}예시 일정이라 피부 상태에 맞춰 조절해요.
                 </p>
               </>
             )
@@ -244,14 +273,22 @@ export default function Shelf() {
           ? (
             <div className="callout">
               <b>나이아신아마이드가 {nia.length}개 제품에 겹쳐요.</b>{" "}
-              {nia.map((p) => p.displayName).join(", ")}. 한 단계로 충분하면 하나는 빼도 돼요.
+              {someNames(nia)}. 한 단계로 충분하면 하나는 빼도 돼요.
+            </div>
+          )
+          : null}
+        {rets.length > 1
+          ? (
+            <div className="callout">
+              <b>레티놀 제품이 {rets.length}개예요.</b>{" "}
+              {someNames(rets)}. 같은 날 겹쳐 바르지 말고 하나만 쓰세요.
             </div>
           )
           : null}
 
         <div>
           <Sec label={`담은 제품 ${shelf.length}`} btn={[edit ? "완료" : "빼기", () => setEdit(!edit)]} />
-          <div className="list" aria-label="담은 제품">
+          <div className="list" aria-label="담은 제품" ref={listRef}>
             {shelf.map((p) =>
               edit
                 ? (

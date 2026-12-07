@@ -1,6 +1,6 @@
 // 홈 (프로토타입 vHome)
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { CONCERN, isCustomRuleId, judge, PRESET_RULES, TOPIC, type Product } from "@core/mod.ts";
 import { openAsk } from "../ask/open";
 import { useAppData, useProductMap } from "../state";
@@ -64,7 +64,7 @@ export default function Home() {
               <div className="seg">
                 {cats.map(([c, n]) => (
                   <button key={c} type="button" onClick={() => navigate(`/search?cat=${encodeURIComponent(c)}`)}>
-                    {c} <span style={{ color: "var(--t4)" }}>{n}</span>
+                    {c} <span style={{ color: "var(--t3)" }}>{n}</span>
                   </button>
                 ))}
               </div>
@@ -115,6 +115,9 @@ export default function Home() {
             </div>
           )
           : null}
+        <p className="note privacy-link">
+          <Link to="/privacy">개인정보 처리 안내</Link>
+        </p>
       </main>
     </>
   );
