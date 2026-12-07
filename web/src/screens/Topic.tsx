@@ -1,5 +1,5 @@
 // 성분 화면 (프로토타입 vTopic)
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { spellingVariants, TOPIC } from "@core/mod.ts";
 import { useAppData } from "../state";
@@ -15,6 +15,12 @@ export default function Topic() {
   const { products, loading, error } = useAppData();
   const [how, setHow] = useState(false);
   const t = TOPIC[id];
+  // 가성비 비교가 없는 주제: 이 전성분 표기(표기 변형 포함)가 든 제품
+  const hits = useMemo(() => {
+    const want = new Set((TOPIC[id]?.inci ?? []).flatMap(spellingVariants));
+    if (TOPIC[id]?.act || !want.size) return [];
+    return products.filter((p) => p.inci.some((i) => want.has(i))).map((p) => ({ p, byName: true }));
+  }, [products, id]);
   if (!t) {
     return (
       <>
@@ -25,9 +31,6 @@ export default function Topic() {
       </>
     );
   }
-  // 가성비 비교가 없는 주제: 이 전성분 표기(표기 변형 포함)가 든 제품
-  const want = new Set((t.inci ?? []).flatMap(spellingVariants));
-  const hits = !t.act && want.size ? products.filter((p) => p.inci.some((i) => want.has(i))).map((p) => ({ p, byName: true })) : [];
   return (
     <>
       <TopBar title="성분" />

@@ -37,4 +37,6 @@ export interface Product {
   img?: string | null;
   /** 올리브영 인기순 자리(작을수록 인기). 없으면 맨 뒤 */
   rank?: number | null;
+  /** 가격·전성분을 받은 날(YYYY-MM-DD) */
+  asOf?: string;
 }

@@ -1,7 +1,7 @@
 // 홈 (프로토타입 vHome)
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { CONCERN, isCustomRuleId, PRESET_RULES, TOPIC, type Product } from "@core/mod.ts";
+import { CONCERN, isCustomRuleId, judge, PRESET_RULES, TOPIC, type Product } from "@core/mod.ts";
 import { openAsk } from "../ask/open";
 import { useAppData, useProductMap } from "../state";
 import { SearchBox, Sec, TopBar } from "../components/layout";
@@ -17,6 +17,22 @@ export default function Home() {
     return [...m].sort((a, b) => b[1] - a[1]);
   }, [products]);
   const byId = useProductMap();
+  const rulesKey = [...rules].sort().join("|");
+  // 올리브영 인기순 앞에서부터, 내 기준을 통과한 제품 다섯 개(종류가 겹치지 않게 종류마다 하나씩)
+  const popular = useMemo(() => {
+    const ranked = products.filter((p) => p.rank != null).sort((a, b) => a.rank! - b.rank!);
+    const out: Product[] = [];
+    const seen = new Set<string>();
+    for (const p of ranked) {
+      if (seen.has(p.cat) || judge(p, rules).level !== "pass") continue;
+      seen.add(p.cat);
+      out.push(p);
+      if (out.length >= 5) break;
+    }
+    return out;
+    // rules 는 그릴 때마다 새 Set 이라 내용(글자)으로 비교한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products, rulesKey]);
   const recentPs = recent.map((id) => byId.get(id)).filter((p): p is Product => !!p).slice(0, 3);
   const head = concerns.map((c) => CONCERN[c].t).join(" · ");
   const on = PRESET_RULES.filter((r) => rules.has(r.id));
@@ -49,6 +65,14 @@ export default function Home() {
                   </button>
                 ))}
               </div>
+            </div>
+          )
+          : null}
+        {popular.length
+          ? (
+            <div>
+              <Sec label={rules.size ? "내 기준을 통과한 인기 제품" : "지금 인기 있는 제품"} btn={["더 보기", () => navigate("/search?cat=" + encodeURIComponent(popular[0].cat))]} />
+              <ProductList products={popular} label="인기 제품" />
             </div>
           )
           : null}

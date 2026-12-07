@@ -30,12 +30,15 @@ export function ProductResults(
   const [shown, setShown] = useState(PAGE);
   useEffect(() => setShown(PAGE), [hits, cat, passOnly, sort]);
 
+  const rulesKey = [...rules].sort().join("|");
   const { judged, cats } = useMemo(() => {
     const judged = hits.map((h) => ({ ...h, level: judge(h.p, rules).level }));
     const m = new Map<string, number>();
     for (const h of judged) m.set(h.p.cat, (m.get(h.p.cat) ?? 0) + 1);
     return { judged, cats: [...m].sort((a, b) => b[1] - a[1]) };
-  }, [hits, rules]);
+    // rules 는 그릴 때마다 새 Set 이라 내용(글자)으로 비교한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hits, rulesKey]);
 
   const inCat = judged.filter((h) => !cat || h.p.cat === cat);
   const pc = inCat.filter((h) => h.level === "pass").length;

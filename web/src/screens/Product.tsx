@@ -161,6 +161,7 @@ export default function Product() {
                 ? <a className="olink" href={p.url} target="_blank" rel="noreferrer noopener">올리브영에서 보기</a>
                 : null}
             </div>
+            {p.asOf ? <p className="asof">가격·전성분은 올리브영 {p.asOf} 기준이에요</p> : null}
           </div>
         </div>
 

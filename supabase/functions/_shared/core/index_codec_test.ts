@@ -14,6 +14,7 @@ Deno.test("제품 색인: 사진·인기순이 있는 제품도 그대로 돌아
     ...a,
     img: "https://image.oliveyoung.co.kr/cfimages/cf-goods/uploads/images/thumbnails/10/0000/0100/A00000100629301ko.png?l=ko&RS=160x160&QT=80&SF=webp",
     rank: 7,
+    asOf: "2026-12-07",
   };
   const ix = encodeIndex([p]);
   assertEquals(ix.p[0][13], "10/0000/0100/A00000100629301ko.png");

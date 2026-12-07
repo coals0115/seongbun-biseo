@@ -381,3 +381,4 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .sw.mine{cursor:default}
 .mine-btns{display:flex;gap:6px;flex:none}
 .mine-btns button{border:0;background:var(--fill);color:var(--t2);border-radius:999px;padding:0 12px;min-height:36px;font-size:13px;font-weight:500}
+.asof{margin:4px 0 0;font-size:12px;color:var(--t3)}
