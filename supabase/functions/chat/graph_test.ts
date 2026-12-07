@@ -25,6 +25,10 @@ import {
   withLead,
   withUseNote,
   wrongCounts,
+  orderNameOf,
+  withUnfilterable,
+  withUseGap,
+  wrongOrders,
 } from "./graph.ts";
 import type { GraphDeps } from "./graph.ts";
 import type { Route } from "./router.ts";
@@ -1087,4 +1091,106 @@ Deno.test("withAutoAvoid: 고민 규칙으로 향료를 걸렀는데 답이 까�
   const has = "판테놀이 든 제품이에요. 민감·자극 고민이라 향이 없는 것만 골랐어요.";
   assertEquals(withAutoAvoid(has, ev), has);
   assertEquals(withAutoAvoid("판테놀이 든 제품이에요.", "{}"), "판테놀이 든 제품이에요.");
+});
+
+const RET_USE = JSON.stringify({
+  ask: "time",
+  items: [{
+    name: "레티놀",
+    slot: "pm",
+    when: "레티놀은 저녁에 발라요",
+    why: "바른 피부가 햇빛에 더 탄다는 건 처방 레티노이드 임상시험 4건에서 확인되지 않았어요. 다만 성분은 빛에 분해돼서(시험관 실험), 효과를 지키려면 저녁에 바르는 게 좋아요.",
+  }],
+  pairs: [],
+});
+
+Deno.test("withUseGap: 성분 사용 질문이 선크림까지 물었는데 답이 빠지면 「근거가 없어요」와 규칙 결과의 관련 문장을 채운다", () => {
+  const q = "레티놀 바른 다음 날 선크림 꼭 발라야 돼?";
+  const text = "레티놀은 저녁에 발라요. 성분은 빛에 분해돼서 효과를 지키려면 저녁에 바르는 게 좋아요.";
+  assertEquals(
+    withUseGap(text, q, RET_USE),
+    "레티놀은 저녁에 발라요. 선크림에 대해 물어본 내용은 이 앱 자료에 근거가 없어요. 바른 피부가 햇빛에 더 탄다는 건 처방 레티노이드 임상시험 4건에서 확인되지 않았어요. 성분은 빛에 분해돼서 효과를 지키려면 저녁에 바르는 게 좋아요.",
+  );
+  // use 노드 모양({ ingredientUse })도 읽는다
+  assert(withUseGap(text, q, JSON.stringify({ ingredientUse: JSON.parse(RET_USE) })).includes("임상시험 4건"));
+  // 답이 이미 선크림은 근거가 없다고 말했으면 그 뒤에 관련 문장만 붙인다(2026-12-08 실측)
+  const said = "레티놀은 저녁에 발라요. 다음 날 선크림을 꼭 발라야 하는지에 대한 근거는 이 앱 자료에 없어요. 다시 물어봐 주세요.";
+  assertEquals(
+    withUseGap(said, q, RET_USE),
+    "레티놀은 저녁에 발라요. 다음 날 선크림을 꼭 발라야 하는지에 대한 근거는 이 앱 자료에 없어요. 바른 피부가 햇빛에 더 탄다는 건 처방 레티노이드 임상시험 4건에서 확인되지 않았어요. 다시 물어봐 주세요.",
+  );
+  const full = withUseGap(said, q, RET_USE);
+  assertEquals(withUseGap(full, q, RET_USE), full);
+  // 질문이 아침·저녁만 물으면 그대로
+  assertEquals(withUseGap(text, "레티놀 아침에 써도 돼?", RET_USE), text);
+  assertEquals(withUseGap(text, q, undefined), text);
+});
+
+Deno.test("성분 사용 도구를 부른 답도 내보내기 전에 빠진 선크림 답을 채운다", async () => {
+  const r = await run({
+    route: fixed("routine"),
+    text: "레티놀 바른 다음 날 선크림 꼭 발라야 돼?",
+    model: [
+      new AIMessage({
+        content: "",
+        tool_calls: [{ id: "u1", name: "ingredientUse", args: { ingredients: ["레티놀"], ask: "time" }, type: "tool_call" }],
+      }),
+      new AIMessage("레티놀은 저녁에 발라요."),
+    ],
+    checker: [json({ unsupported: [] })],
+  });
+  const g = r.grounds.at(-1)!.data;
+  assertEquals(g.pass, true);
+  assert(String(g.text).startsWith("레티놀은 저녁에 발라요. 선크림에 대해 물어본 내용은 이 앱 자료에 근거가 없어요."), String(g.text));
+  assertEquals(r.last.content, g.text);
+});
+
+const VC_FIND = JSON.stringify({
+  order: { groups: "판정(통과 → 감점 → 제외) 순, 같은 판정 안에서는 ml당 가격이 낮은 순", others: "판정 순, 같은 판정 안에서는 인기순" },
+  groups: [],
+});
+
+Deno.test("orderNameOf·wrongOrders: 실제 순서 이름을 읽고, 다른 순서를 말한 문장을 잡는다", () => {
+  assertEquals(orderNameOf(VC_FIND), "ml당 가격이 낮은 순");
+  assertEquals(orderNameOf(JSON.stringify({ order: "가격이 낮은 순" })), "가격이 낮은 순");
+  assertEquals(orderNameOf("{}"), null);
+  assertEquals(wrongOrders("가격 낮은 순으로 세 개 보여 드릴게요.", VC_FIND), ["가격 낮은 순으로 세 개 보여 드릴게요."]);
+  assertEquals(wrongOrders("ml당 가격이 낮은 순으로 보여 드려요.", VC_FIND), []);
+  // 「나머지」 목록의 순서(인기순)를 글 목록 순서로 말하면 잡는다(2026-12-08 실측). 판정 순은 묶음 순서라 맞다
+  assertEquals(wrongOrders("순서는 판정 순, 같은 판정 안에서는 인기순이에요.", VC_FIND), ["순서는 판정 순, 같은 판정 안에서는 인기순이에요."]);
+  assertEquals(wrongOrders("판정 순으로 보여 드려요.", VC_FIND), []);
+  assertEquals(wrongOrders("인기순이에요.", JSON.stringify({ order: "말한 고민의 성분이 많이 든 순, 같으면 인기순" })), []);
+  assertEquals(wrongOrders("가격이 낮은 순이에요.", JSON.stringify({ order: "가격이 낮은 순" })), []);
+  assertEquals(wrongOrders("ml당 가격이 낮은 순이에요.", JSON.stringify({ order: "가격이 낮은 순" })), ["ml당 가격이 낮은 순이에요."]);
+});
+
+Deno.test("withUnfilterable: 성분으로 거를 수 없는 조건이면 첫 문장으로 밝히고 실제 순서 이름을 쓴다", () => {
+  const list = "- 구달 세럼 30ml 22400원";
+  assertEquals(
+    withUnfilterable(list, "화끈거리지 않는 비타민C 세럼 추천해 줘", VC_FIND),
+    `화끈거리지 않는 제품인지는 성분으로 거를 수 없어서, ml당 가격이 낮은 순으로 보여 드려요.\n${list}`,
+  );
+  // 이미 밝혔거나, 거를 수 없는 조건이 없으면 그대로
+  const said = "그 조건으로는 거르지 못해요.\n- 가 1원";
+  assertEquals(withUnfilterable(said, "순한 토너", VC_FIND), said);
+  assertEquals(withUnfilterable(list, "비타민C 세럼 추천해 줘", VC_FIND), list);
+});
+
+Deno.test("제품 길: 틀린 순서 문장은 지우고, 거를 수 없는 조건과 실제 순서를 첫 문장으로 밝힌다", async () => {
+  const r = await run({
+    route: fixed("products"),
+    text: "화끈거리지 않는 비타민C 세럼 추천해 줘",
+    model: [
+      new AIMessage({
+        content: "",
+        tool_calls: [{ id: "f1", name: "findProducts", args: { ingredient: "비타민C", category: "세럼" }, type: "tool_call" }],
+      }),
+      new AIMessage("가격 낮은 순으로 보여 드릴게요.\n- 가 세럼 9900원"),
+    ],
+    checker: [json({ unsupported: [] })],
+  });
+  const g = r.grounds.at(-1)!.data;
+  assertEquals(g.scrubbed, ["가격 낮은 순으로 보여 드릴게요."]);
+  assert(String(g.text).startsWith("화끈거리지 않는 제품인지는 성분으로 거를 수 없어서, ml당 가격이 낮은 순으로 보여 드려요.\n"), String(g.text));
+  assert(String(g.text).includes("- 가 세럼 9900원"), String(g.text));
 });

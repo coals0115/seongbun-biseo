@@ -646,6 +646,97 @@ export function withAutoAvoid(text: string, evidence: string): string {
   return lines.join("\n");
 }
 
+/**
+ * 성분 사용 질문(ingredientUse)이 아침·저녁·같이 쓰기 밖의 것(선크림, 각질 제거 등)도 물었는데 답이 그 부분을 말하지 않으면
+ * 「○○에 대해 물어본 내용은 이 앱 자료에 근거가 없어요」와 규칙 결과(why)에서 그 주제와 이어진 문장을 첫 문장 뒤에 붙인다.
+ * 2026-12-08 실측: 「레티놀 바른 다음 날 선크림 꼭 발라야 돼?」에 「레티놀은 저녁에 발라요」만 남았다
+ */
+const SIDE_TOPICS: { re: RegExp; name: string; related: RegExp }[] = [
+  { re: /선크림|썬크림|선블록|자외선\s*차단/, name: "선크림", related: /햇빛|자외선|빛/ },
+  { re: /햇빛|햇볕|자외선|태닝/, name: "햇빛", related: /햇빛|자외선|빛/ },
+  { re: /각질\s*제거|필링|스크럽/, name: "각질 제거", related: /각질|필링|AHA|글라이콜릭/ },
+  { re: /레이저|시술/, name: "시술", related: /시술|레이저/ },
+  { re: /보습제|수분\s*크림|크림을?\s*(같이|먼저|나중)/, name: "보습제", related: /보습|수분|크림/ },
+];
+export function withUseGap(text: string, question: string, useResult: string | undefined): string {
+  if (!useResult) return text;
+  const topic = SIDE_TOPICS.find((t) => t.re.test(question.normalize("NFC")));
+  if (!topic) return text;
+  const sentences = text.normalize("NFC").split(/\r?\n/).flatMap(splitSentences);
+  // 규칙 결과의 관련 문장이 이미 있으면 그대로 둔다
+  if (sentences.some((x) => topic.related.test(x) && /않았|아니에요/.test(x))) return text;
+  let whys: string[] = [];
+  try {
+    const raw = JSON.parse(useResult);
+    // use 노드는 { ingredientUse: 결과 } 로, 모델이 부른 도구는 결과 그대로 넣는다
+    const j = raw?.ingredientUse ?? raw;
+    whys = [...(j?.items ?? []).map((i: { why?: string }) => i.why ?? ""), ...(j?.pairs ?? []).map((p: { say?: string }) => p.say ?? "")];
+  } catch {
+    return text;
+  }
+  const related = whys.flatMap((w) => splitSentences(String(w).replace(/\s+/g, " ")))
+    .map((x) => x.replace(/[.]?$/, "."))
+    .find((x) => topic.related.test(x) && !sentences.some((y) => sameClaim(y, x)));
+  const lines = text.split(/\r?\n/);
+  // 답이 이미 그 주제를 말했으면: 모른다는 문장이면 그 뒤에 관련 문장만 붙이고, 아니면(규칙 결과를 옮긴 말 등) 그대로
+  const at = lines.findIndex((l) => topic.re.test(l));
+  if (at >= 0) {
+    const ss = splitSentences(lines[at]);
+    const k = ss.findIndex((x) => topic.re.test(x));
+    if (!related || !SAYS_UNKNOWN.test(ss[k]) && !/근거가?\s*없/.test(ss[k])) return text;
+    lines[at] = [...ss.slice(0, k + 1), related, ...ss.slice(k + 1)].join(" ");
+    return lines.join("\n");
+  }
+  const add = [`${topic.name}에 대해 물어본 내용은 이 앱 자료에 근거가 없어요.`, ...(related ? [related] : [])].join(" ");
+  const i = lines.findIndex((l) => l.trim());
+  if (i < 0) return text;
+  const ss = splitSentences(lines[i]);
+  lines[i] = [ss[0], add, ...ss.slice(1)].join(" ");
+  return lines.join("\n");
+}
+
+// 성분으로 가를 수 없는 조건(「화끈거리지 않는」, 「순한」). 제품 목록 길에서 답이 이를 밝히지 않으면 첫 문장으로 밝힌다
+const UNFILTERABLE =
+  /([가-힣]*(화끈|따갑|따끔|자극|뒤집어|트러블)[가-힣]*\s*(않는|않은|없는|적은|덜한|덜\s*한|안\s*나는|안\s*생기는))|순한|저자극|무자극|아이용|아기용/;
+
+/** 도구 결과에 적힌 실제 순서 이름. findProducts 는 판정 묶음 안의 순서(「ml당 가격이 낮은 순」)를 쓴다 */
+export function orderNameOf(evidence: string): string | null {
+  const g = evidence.match(/"order":\{"groups":"(?:[^"\\]|\\.)*?같은 판정 안에서는 ([^"]+)"/);
+  if (g) return g[1];
+  const o = evidence.match(/"order":"((?:[^"\\]|\\.)*)"/);
+  return o ? o[1] : null;
+}
+
+/**
+ * 질문의 조건이 성분으로 거를 수 없는 것이면 첫 문장으로 「○○ 제품인지는 성분으로 거를 수 없어서, (실제 순서)으로 보여 드려요」를 붙인다.
+ * 답이 이미 거르지 못한다고 말했으면 그대로 둔다(2026-12-08 실측: 「화끈거리지 않는 비타민C 세럼」에 밝히지 않음)
+ */
+export function withUnfilterable(text: string, question: string, evidence: string): string {
+  const m = question.normalize("NFC").match(UNFILTERABLE);
+  const order = orderNameOf(evidence);
+  if (!m || !order || /거르지\s*못|거를\s*수\s*없|가를\s*수\s*없/.test(text)) return text;
+  const cond = m[0].replace(/\s+/g, " ").trim();
+  return `${cond} 제품인지는 성분으로 거를 수 없어서, ${order}으로 보여 드려요.\n${text}`;
+}
+
+/** 순서를 말하는 문장인데 그 순서가 도구 결과의 실제 순서와 다른 것(「가격 낮은 순」인데 실제는 ml당 가격 순) */
+export function wrongOrders(text: string, evidence: string): string[] {
+  // 목록(글에 쓰는 제품)이 따르는 순서. findProducts 는 판정 묶음 안의 순서다(「나머지」 목록의 인기순이 아니다)
+  const order = orderNameOf(evidence);
+  if (!order) return [];
+  const o = squash(order);
+  const full = squash(evidence.match(/"order":(\{"groups":"(?:[^"\\]|\\.)*"|"(?:[^"\\]|\\.)*")/)?.[1] ?? "");
+  return text.normalize("NFC").split(/\r?\n/).flatMap(splitSentences).filter((x) =>
+    [...x.matchAll(/(ml\s*당\s*)?가격\s*(이\s*)?(낮은|싼)\s*순|인기\s*순|판정\s*순/gi)].some((m) => {
+      if (/인기/.test(m[0])) return !o.includes("인기순");
+      if (/판정/.test(m[0])) return !full.includes("판정");
+      if (m[1]) return !o.includes("ml당가격이낮은순");
+      // ml당 없이 「가격이 낮은 순」: 실제 순서가 ml당 가격 순이면 다르다
+      return !/(?<!ml당\s?)가격이 낮은 순/.test(order);
+    })
+  );
+}
+
 /** 문장이 받쳐지지 않는 항목 u 와 맞나(scrubText 와 같은 기준) */
 function sameClaim(sentence: string, u: string): boolean {
   const [a, b] = [squash(sentence), squash(u)];
@@ -793,7 +884,8 @@ export function buildGraph(deps: GraphDeps) {
       new HumanMessage(`답:\n${wrapData("답", textOf(draft))}\n\n도구 결과:\n${evidence}`),
     ];
     const r = await groundModel.invoke(input, config) as { unsupported?: string[] };
-    const advice = baselessAdvice(textOf(draft), evidence);
+    // 코드 대조로 잡는 문장(비교·허락·권고, 틀린 순서 이름). 이것만 걸리면 다시 쓰기 없이 지운다
+    const advice = [...baselessAdvice(textOf(draft), evidence), ...wrongOrders(textOf(draft), evidence)];
     const found = [
       ...dropNonClaims(Array.isArray(r?.unsupported) ? r.unsupported.map(String) : [], evidence),
       ...baselessPassClaims(textOf(draft), evidence),
@@ -875,8 +967,19 @@ export function buildGraph(deps: GraphDeps) {
   function finalText(s: S, answer: BaseMessage): string | undefined {
     const text = textOf(answer);
     const led = s.replaces && s.lostLead && asksKnowledge(s.route) ? withLead(text) : text;
-    const fixed = dedupeSentences(withAutoAvoid(withUseNote(led, s.use), s.toolResults.join("\n")));
+    const fixed = finish(s, withUseNote(led, s.use));
     return fixed === text ? undefined : fixed;
+  }
+
+  /** 내보내기 직전 손질: 빠진 답 채우기(성분 사용·거를 수 없는 조건), 고민 규칙 까닭, 같은 문장 줄이기 */
+  function finish(s: S, text: string): string {
+    const ev = s.toolResults.join("\n");
+    const q = lastUserText(s.messages);
+    // 성분 사용 결과: use 노드가 넣었거나 모델이 ingredientUse 도구를 불렀다
+    const useRes = s.toolResults.find((r) => /^\s*\{"ingredientUse":|^\s*\{"ask":"(time|pair)"/.test(r));
+    let t = withUseGap(text, q, useRes);
+    if (s.route === "products" || s.route === "category") t = withUnfilterable(t, q, ev);
+    return dedupeSentences(withAutoAvoid(t, ev));
   }
 
   function scrub(s: S, config: Cfg) {
@@ -888,7 +991,7 @@ export function buildGraph(deps: GraphDeps) {
     const { dropped, fallback } = scrubbed;
     const text = fallback
       ? fallbackFor(lastUserText(s.messages), { knowledge: asksKnowledge(s.route), evidence: s.toolResults })
-      : dedupeSentences(withAutoAvoid(scrubbed.text, s.toolResults.join("\n")));
+      : finish(s, scrubbed.text);
     config.writer?.({
       type: "ground",
       id: `ground-${answer.id}`,
