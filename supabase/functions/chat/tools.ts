@@ -408,6 +408,10 @@ export interface FindProductsResult {
   groups: { cat: string; form: string | null; known: Row[]; unknown: Row[]; knownTotal: number; unknownTotal: number }[];
   others: Row[];
   othersTotal: number;
+  /** 화면 카드의 첫 목록 머리와 같은 「몇 개 중 몇 개」. 보여 준 것이 전부면 빈 글. 답 글은 이 값만 쓴다 */
+  listed: string;
+  /** 카드의 목록마다 단 「몇 개 중 몇 개」 전부(빈 것 제외). 다른 묶음을 말할 때 쓴다 */
+  listedAll: string[];
 }
 
 /** 도구 결과 한 목록에 싣는 제품 수. 제품이 수천 개라 다 실으면 모델 입력이 넘친다 */
@@ -434,7 +438,7 @@ export async function findProducts(
   let incis = normalizeIngredient(ingredient);
   // 별칭 표에 없는 이름은 성분 사전·제품 전성분에서 찾는다(징크옥사이드, 스쿠알란 등)
   if (!incis.length) incis = await ctx.store.ingredientNames(ingredient);
-  if (!incis.length) return { incis: [], ...base, ruleNames: {}, groups: [], others: [], othersTotal: 0 };
+  if (!incis.length) return { incis: [], ...base, ruleNames: {}, groups: [], others: [], othersTotal: 0, listed: "", listedAll: [] };
   const products = category?.trim()
     ? (await firstCat(category, (cat) => ctx.store.productsWithInci(incis, cat))).rows
     : await ctx.store.productsWithInci(incis);
@@ -489,6 +493,14 @@ export async function findProducts(
   groups.sort((x, y) => y.knownTotal - x.knownTotal || y.unknownTotal - x.unknownTotal);
   const shownGroups = groups.slice(0, 6);
   const shownOthers = others.slice(0, LIST_MAX);
+  // 화면 카드 머리(web ask/parts.tsx more)와 같은 셈: 카드는 종류·형태 묶음의 함량 확인·함량 모름, 나머지 목록마다 「○개 중 5개」를 단다
+  const lists = [
+    ...shownGroups.flatMap((g) => [
+      { shown: g.known.length, total: g.knownTotal },
+      { shown: g.unknown.length, total: g.unknownTotal },
+    ]),
+    { shown: shownOthers.length, total: others.length },
+  ];
   return {
     incis,
     ...base,
@@ -496,6 +508,8 @@ export async function findProducts(
     groups: shownGroups,
     others: shownOthers,
     othersTotal: others.length,
+    listed: listedOf(lists),
+    listedAll: lists.map((l) => listedOf([l])).filter(Boolean),
   };
 }
 

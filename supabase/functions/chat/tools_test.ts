@@ -612,3 +612,20 @@ Deno.test("josa: 받침에 맞는 조사", () => {
     "AHA를",
   ]);
 });
+
+Deno.test("findProducts: 카드 머리와 같은 셈의 「N개 중 5개」(listed·listedAll)를 준다", async () => {
+  const r = await findProducts({ ...ctx, rules: new Set<RuleId>() }, { ingredient: "나이아신아마이드" });
+  const heads = [
+    ...r.groups.flatMap((g) => [[g.known.length, g.knownTotal], [g.unknown.length, g.unknownTotal]]),
+    [r.others.length, r.othersTotal],
+  ].filter(([shown, total]) => shown > 0 && total > 5).map(([, total]) => `${total}개 중 5개`);
+  assertEquals(r.listedAll, heads);
+  // 첫 목록의 머리(5개 이하라 머리가 없으면 빈 글)
+  const first = [
+    ...r.groups.flatMap((g) => [[g.known.length, g.knownTotal], [g.unknown.length, g.unknownTotal]]),
+    [r.others.length, r.othersTotal],
+  ].find(([shown]) => shown > 0)!;
+  assertEquals(r.listed, first[1] > 5 ? `${first[1]}개 중 5개` : "");
+  const none = await findProducts(ctx, { ingredient: "없는성분이름xyz" });
+  assertEquals([none.listed, none.listedAll], ["", []]);
+});

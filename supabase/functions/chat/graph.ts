@@ -190,7 +190,7 @@ export function baselessFigures(text: string, pool: string): string[] {
 }
 
 // 비교(더·덜·~보다)·허락(써도 돼요)·권고(~하세요, ~는 게 좋아요) 문장. 근거 문서나 규칙 결과에 같은 주장이 있어야 한다
-const COMPARE = /(?:^|\s)(더|덜)\s+([가-힣]+)|[가-힣A-Za-z0-9]보다\s/;
+const COMPARE = /(?:^|\s)(더|덜)\s+([가-힣]+)|[가-힣A-Za-z0-9]보다\s|(?:^|\s)(덜한|더\s*순한|순한\s*편)/;
 const PERMIT = /(써도|발라도|해도|사용해도|섞어도)\s*(돼|괜찮)/;
 const ADVISE = /(세요|게\s*좋|면\s*좋|편이에요|하는\s*게\s*나|꼭\s|(발라|써)요[.!]?$)/;
 /** 때를 말하는 낱말. 규칙 결과가 am·pm 칸으로 주면(checkRoutine) 글에 「아침」이 없어도 받쳐진 것으로 본다 */
@@ -372,15 +372,19 @@ export function dedupeSentences(text: string): string {
  * 2026-12-08 재시찰: 카드는 「988개 중 5개」(통과 수), 글은 「1056개 중 5개」(판정 전 전체 total)
  */
 export function wrongCounts(text: string, evidence: string): string[] {
-  const listed = [...evidence.matchAll(/"listed":"(\d+)개 중/g)].map((m) => Number(m[1]));
   if (!/"listed":"/.test(evidence)) return [];
-  const ok = new Set([
-    ...listed,
-    ...[...evidence.matchAll(/"(?:knownTotal|unknownTotal|othersTotal)":(\d+)/g)].map((m) => Number(m[1])),
-  ]);
-  return text.normalize("NFC").split(/\r?\n/).flatMap(splitSentences).filter((x) =>
-    [...x.replace(/(\d),(?=\d{3})/g, "$1").matchAll(/(\d+)\s*개\s*중\s*\d+\s*개/g)].some((m) => !ok.has(Number(m[1])))
-  );
+  // 카드 머리에 실제로 달린 「N개 중 M개」 쌍(findCategory 의 listed, findProducts 의 listed·listedAll). 글은 이 쌍만 쓸 수 있다
+  // (2026-12-08 실측: 카드는 「○개 중 5개」인데 글은 「11개 중 3개를 보여 줬어요」)
+  const heads = [
+    ...[...evidence.matchAll(/"listed":"([^"]*)"/g)].map((m) => m[1]),
+    ...[...evidence.matchAll(/"listedAll":\[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/"([^"]*)"/g)].map((x) => x[1])),
+  ];
+  const ok = new Set(heads.flatMap((h) => [...h.matchAll(/(\d+)개 중 (\d+)개/g)].map((m) => `${m[1]}/${m[2]}`)));
+  return text.normalize("NFC").split(/\r?\n/).flatMap(splitSentences).filter((x) => {
+    const pairs = [...x.replace(/(\d),(?=\d{3})/g, "$1").matchAll(/(\d+)\s*개\s*중\s*(\d+)\s*개/g)];
+    // 카드 머리를 한 문장에 늘어놓은 것(「11개 중 5개, 38개 중 5개, …」)도 잡는다
+    return pairs.length > 1 || pairs.some((m) => !ok.has(`${m[1]}/${m[2]}`));
+  });
 }
 /**
  * 다시 쓴 답에서 질문에 대한 답 문장이 빠졌을 때 앞에 붙이는 문장. 뒤에 남은 글이 이어지므로 그 글이 무엇인지와
@@ -737,6 +741,53 @@ export function wrongOrders(text: string, evidence: string): string[] {
   );
 }
 
+// 말할 내용 없이 프롬프트 예시(「찾아보니」, 「성분 비서에 있는 제품 중」)만 옮긴 꼬리 문장
+const FILLER = /^(찾아보니|성분\s*비서에\s*있는\s*제품\s*중)(이에요|예요|에서요|에서\s*골랐어요|에서\s*찾았어요)?[.!]?$|^(모두|다|이)?\s*성분\s*비서에\s*있는\s*제품(이에요|들이에요|중이에요)[.!]?$/;
+
+/** 내용 없는 꼬리 문장(「성분 비서에 있는 제품 중이에요.」)을 지운다. 지울 것이 없으면 받은 글 그대로 */
+export function dropFiller(text: string, evidence = ""): string {
+  let dropped = false;
+  // 「성분 비서에 아직 없는 제품이라면 … 붙여 넣으면」은 제품을 못 찾았을 때(notFound)의 안내다. 목록을 찾은 답에 붙으면 꼬리일 뿐이다
+  // 카드를 보라는 말도 쓰지 않는다(프롬프트 규칙을 모델이 어긴다. 2026-12-08 실측: 「다른 제품은 화면 카드에서 확인할 수 있어요」)
+  const offTopic = (x: string) =>
+    (!/"notFound"/.test(evidence) &&
+      /성분\s*비서에\s*(아직\s*)?없는|없는\s*제품(이라면|이면|이거나|일\s*수|도\s*있)|전성분\s*(확인|을\s*확인)이?\s*필요한\s*제품|붙여\s*넣으면/.test(x)) ||
+    /카드(에서|를|로|에)\s*(확인|보|볼|더)/.test(x);
+  const lines = text.split(/\r?\n/).map((line) => {
+    if (/^\s*-\s/.test(line)) return line;
+    const ss = splitSentences(line);
+    const keep = ss.filter((x) => !FILLER.test(x.normalize("NFC").trim()) && !offTopic(x));
+    if (keep.length === ss.length) return line;
+    dropped = true;
+    return keep.join(" ");
+  });
+  if (!dropped) return text;
+  const out = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return out || text;
+}
+
+/**
+ * 「N개 중 M개」(카드 머리 숫자)를 말하는 문장인데 글의 목록 줄이 M개보다 적으면, 그 수가 화면 카드 기준임을 밝힌 문장으로 바꾼다.
+ * 글은 제품을 3개까지만 쓰고 카드는 5개를 보여 준다(2026-12-08 실측: 「11개 중 5개를 보여 줬어요」 위에 제품 3줄)
+ */
+export function withCardCount(text: string): string {
+  const listed = text.split(/\r?\n/).filter((l) => /^\s*-\s/.test(l)).length;
+  if (!listed) return text;
+  let changed = false;
+  const lines = text.split(/\r?\n/).map((line) => {
+    if (/^\s*-\s/.test(line)) return line;
+    const ss = splitSentences(line);
+    const out = ss.map((x) => {
+      const m = [...x.replace(/(\d),(?=\d{3})/g, "$1").matchAll(/(\d+)\s*개\s*중\s*(\d+)\s*개/g)];
+      if (m.length !== 1 || Number(m[0][2]) <= listed || /화면/.test(x)) return x;
+      changed = true;
+      return `${m[0][1]}개 중 ${m[0][2]}개를 화면에 보여 드려요.`;
+    });
+    return out.join(" ");
+  });
+  return changed ? lines.join("\n") : text;
+}
+
 /** 문장이 받쳐지지 않는 항목 u 와 맞나(scrubText 와 같은 기준) */
 function sameClaim(sentence: string, u: string): boolean {
   const [a, b] = [squash(sentence), squash(u)];
@@ -885,13 +936,16 @@ export function buildGraph(deps: GraphDeps) {
     ];
     const r = await groundModel.invoke(input, config) as { unsupported?: string[] };
     // 코드 대조로 잡는 문장(비교·허락·권고, 틀린 순서 이름). 이것만 걸리면 다시 쓰기 없이 지운다
-    const advice = [...baselessAdvice(textOf(draft), evidence), ...wrongOrders(textOf(draft), evidence)];
+    const advice = [
+      ...baselessAdvice(textOf(draft), evidence),
+      ...wrongOrders(textOf(draft), evidence),
+      ...wrongCounts(textOf(draft), evidence),
+    ];
     const found = [
       ...dropNonClaims(Array.isArray(r?.unsupported) ? r.unsupported.map(String) : [], evidence),
       ...baselessPassClaims(textOf(draft), evidence),
       ...baselessFigures(textOf(draft), `${evidence}\n${lastUserText(s.messages)}`),
       ...internalLeaks(textOf(draft)),
-      ...wrongCounts(textOf(draft), evidence),
       ...advice,
     ];
     // 첫 검사에서 잡힌 문장이 다시 쓴 답에 그대로 남아 있으면 두 번째 검사가 놓쳐도 받쳐지지 않은 것으로 둔다
@@ -979,7 +1033,7 @@ export function buildGraph(deps: GraphDeps) {
     const useRes = s.toolResults.find((r) => /^\s*\{"ingredientUse":|^\s*\{"ask":"(time|pair)"/.test(r));
     let t = withUseGap(text, q, useRes);
     if (s.route === "products" || s.route === "category") t = withUnfilterable(t, q, ev);
-    return dedupeSentences(withAutoAvoid(t, ev));
+    return dedupeSentences(withAutoAvoid(withCardCount(dropFiller(t, ev)), ev));
   }
 
   function scrub(s: S, config: Cfg) {

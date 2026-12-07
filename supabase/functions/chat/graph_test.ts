@@ -25,7 +25,9 @@ import {
   withLead,
   withUseNote,
   wrongCounts,
+  dropFiller,
   orderNameOf,
+  withCardCount,
   withUnfilterable,
   withUseGap,
   wrongOrders,
@@ -1193,4 +1195,61 @@ Deno.test("제품 길: 틀린 순서 문장은 지우고, 거를 수 없는 조�
   assertEquals(g.scrubbed, ["가격 낮은 순으로 보여 드릴게요."]);
   assert(String(g.text).startsWith("화끈거리지 않는 제품인지는 성분으로 거를 수 없어서, ml당 가격이 낮은 순으로 보여 드려요.\n"), String(g.text));
   assert(String(g.text).includes("- 가 세럼 9900원"), String(g.text));
+});
+
+Deno.test("wrongCounts: findProducts 도 카드 머리의 「N개 중 M개」 쌍만 통과(M 이 달라도 잡는다)", () => {
+  const ev = JSON.stringify({ othersTotal: 0, listed: "11개 중 5개", listedAll: ["11개 중 5개", "8개 중 5개"] });
+  assertEquals(wrongCounts("11개 중 3개를 보여 줬어요.", ev), ["11개 중 3개를 보여 줬어요."]);
+  assertEquals(wrongCounts("11개 중 5개예요. 함량 모름은 8개 중 5개예요.", ev), []);
+  assertEquals(wrongCounts("20개 중 5개예요.", ev), ["20개 중 5개예요."]);
+  // 카드 머리를 한 문장에 늘어놓으면 잡는다(2026-12-08 실측)
+  assertEquals(wrongCounts("11개 중 5개, 8개 중 5개예요.", ev), ["11개 중 5개, 8개 중 5개예요."]);
+  // 다시 쓰기가 만든 「자극이 덜한」 비교도 결과에 없으면 잡는다(2026-12-08 실측)
+  assertEquals(baselessAdvice("자극이 덜한 유도체 비타민C 제품 3개를 보여 드릴게요.", "{}").length, 1);
+});
+
+Deno.test("dropFiller: 내용 없는 꼬리 문장만 지운다", () => {
+  assertEquals(dropFiller("- 가 1원\n11개 중 5개예요. 성분 비서에 있는 제품 중이에요."), "- 가 1원\n11개 중 5개예요.");
+  const ok = "성분 비서에 있는 제품 중 향료 없는 토너예요.";
+  assertEquals(dropFiller(ok), ok);
+  assertEquals(dropFiller("찾아보니."), "찾아보니.");
+  // 못 찾은 제품 안내는 제품을 못 찾았을 때(notFound)만 남긴다(2026-12-08 실측: 목록 답 끝에 붙음)
+  const tail = "- 가 1원\n11개 중 5개예요. 성분 비서에 아직 없는 제품이라면 전성분을 붙여 넣으면 바로 확인할 수 있어요.";
+  assertEquals(dropFiller(tail, "{}"), "- 가 1원\n11개 중 5개예요.");
+  assertEquals(dropFiller("- 가 1원\n11개 중 5개예요. 다른 제품은 화면 카드에서 확인할 수 있어요."), "- 가 1원\n11개 중 5개예요.");
+  // 변형(2026-12-08 실측): 「없는 제품이거나 전성분 확인이 필요한 제품도 있어요」
+  assertEquals(
+    dropFiller("- 가 1원\n11개 중 5개예요. 성분 비서에 아직 없는 제품이거나 전성분 확인이 필요한 제품도 있어요.", "{}"),
+    "- 가 1원\n11개 중 5개예요.",
+  );
+  const nf = "성분 비서에 아직 없는 제품이에요. 아직 없는 제품이면 전성분을 붙여 넣어 주세요.";
+  assertEquals(dropFiller(nf, JSON.stringify({ notFound: true })), nf);
+});
+
+Deno.test("제품 길: 카드와 다른 개수 문장과 꼬리 문장은 다시 쓰기 없이 지운다", async () => {
+  const r = await run({
+    route: fixed("products"),
+    text: "나이아신아마이드 세럼 추천해 줘",
+    model: [
+      new AIMessage({
+        content: "",
+        tool_calls: [{ id: "f1", name: "findProducts", args: { ingredient: "나이아신아마이드" }, type: "tool_call" }],
+      }),
+      new AIMessage("나이아신아마이드가 든 제품이에요.\n- 가 세럼 9900원\n999개 중 3개를 보여 줬어요. 성분 비서에 있는 제품 중이에요."),
+    ],
+    checker: [json({ unsupported: [] })],
+  });
+  assertEquals(r.model.calls, 2);
+  const g = r.grounds.at(-1)!.data;
+  assertEquals(g.scrubbed, ["999개 중 3개를 보여 줬어요."]);
+  assertEquals(g.text, "나이아신아마이드가 든 제품이에요.\n- 가 세럼 9900원");
+});
+
+Deno.test("withCardCount: 글의 목록이 카드 수보다 적으면 「N개 중 M개를 화면에 보여 드려요」로 밝힌다", () => {
+  const text = "비타민C 세럼이에요.\n- 가 1원\n- 나 2원\n- 다 3원\n11개 중 5개를 보여 줬어요.";
+  assertEquals(withCardCount(text), "비타민C 세럼이에요.\n- 가 1원\n- 나 2원\n- 다 3원\n11개 중 5개를 화면에 보여 드려요.");
+  // 목록이 5줄이거나 목록이 없으면 그대로
+  const five = "- 가\n- 나\n- 다\n- 라\n- 마\n82개 중 5개예요.";
+  assertEquals(withCardCount(five), five);
+  assertEquals(withCardCount("82개 중 5개예요."), "82개 중 5개예요.");
 });
