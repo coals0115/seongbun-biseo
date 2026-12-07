@@ -60,5 +60,6 @@ python3 scripts/withkeys.py deno run -A scripts/ingest-docs.ts --no-embed
 ```bash
 python3 scripts/withkeys.py supabase db push --workdir . --remote --yes
 python3 scripts/withkeys.py supabase functions deploy chat --workdir . --no-verify-jwt --use-api --yes
+python3 scripts/withkeys.py supabase functions deploy read-label --workdir . --no-verify-jwt --use-api --yes
 vercel deploy --prod --yes --cwd .
 ```
