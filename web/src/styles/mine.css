@@ -42,3 +42,10 @@
 .rt-table th:first-child,.rt-table td:first-child{white-space:nowrap;width:1%;padding-right:12px;font-weight:600;color:var(--t2)}
 .rt-table td:nth-child(2){font-weight:500}
 .rt-table td:last-child{color:var(--t2)}
+
+/* 내 기록 모두 지우기: 평소에는 글자 버튼 하나, 누르면 한 번 더 묻는다 */
+.erase{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0}
+.erase .note{text-align:center;margin:0}
+.erase-btns{display:flex;gap:8px;width:100%}
+.erase-btns .btn-line{flex:1}
+.erase-btns .btn-line.danger{color:var(--out)}

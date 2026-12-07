@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { accountInfo, signOut, startGoogle, type AccountInfo } from "../lib/link";
+import { eraseMine } from "../lib/erase";
 import { forgetWelcomed } from "../lib/welcome";
 import { useAppData } from "../state";
 
@@ -81,6 +82,45 @@ export function SaveAccount() {
         {busy ? "이동하는 중" : hasRecord ? "구글로 저장" : "로그인하기"}
       </button>
       {msg ? <p className="note acct-msg" role="alert">{msg}</p> : null}
+    </section>
+  );
+}
+
+/**
+ * 내 기록 모두 지우기. 한 번 더 묻고(브라우저 확인 창은 쓰지 않는다) 지운 뒤 로그아웃해 시작 화면으로 간다.
+ * 구글 계정 자체는 지우지 않는다(구글 쪽 연결은 남고, 다시 로그인하면 빈 기록으로 시작한다)
+ */
+export function EraseMine() {
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const run = async () => {
+    setBusy(true);
+    setMsg(null);
+    const r = await eraseMine();
+    if (!r.ok) {
+      setMsg(r.message);
+      setBusy(false);
+      return;
+    }
+    await logoutToWelcome();
+  };
+  return (
+    <section className="erase" aria-label="내 기록 지우기">
+      {ask
+        ? (
+          <>
+            <p className="note">내 피부, 담은 제품, 물어보기 대화를 모두 지워요. 지우면 되돌릴 수 없어요.</p>
+            <div className="erase-btns">
+              <button type="button" className="btn-line" disabled={busy} onClick={() => setAsk(false)}>그대로 두기</button>
+              <button type="button" className="btn-line danger" disabled={busy} onClick={() => void run()}>
+                {busy ? "지우는 중" : "모두 지우기"}
+              </button>
+            </div>
+          </>
+        )
+        : <button type="button" className="textbtn" onClick={() => setAsk(true)}>내 기록 모두 지우기</button>}
+      {msg ? <p className="note" role="alert">{msg}</p> : null}
     </section>
   );
 }

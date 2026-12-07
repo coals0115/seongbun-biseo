@@ -18,7 +18,7 @@ import {
 import { ingIndex, ingKey, suggestIngredients } from "../data/ingIndex";
 import { useAppData, useProductMap } from "../state";
 import { Fold, Sec, Toast, TopBar } from "../components/layout";
-import { PrivacyLink, SaveAccount } from "../components/SaveAccount";
+import { EraseMine, PrivacyLink, SaveAccount } from "../components/SaveAccount";
 import { CONCERN_IDS, ConcernPicker, SAVE_FAIL } from "../components/pickers";
 import { ProductList } from "../components/ProductRow";
 import { Grade, Stamp } from "../components/verdict";
@@ -366,6 +366,7 @@ export default function Me() {
           </dl>
         </div>
 
+        <EraseMine />
         <PrivacyLink />
 
         {changedPs.length
