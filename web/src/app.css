@@ -97,7 +97,9 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .crit i{font-style:normal;background:var(--fill);border-radius:6px;padding:3px 8px}
 
 /* 가로로 넘기는 성분 카드 */
-.rail{display:flex;gap:10px;overflow-x:auto;margin:0 -20px;padding:0 20px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.rail{display:flex;gap:10px;overflow-x:auto;margin:0 -20px;padding:0 20px;scroll-snap-type:x mandatory;scroll-padding-inline:20px;scrollbar-width:none}
+/* 끝 카드 뒤에도 앞과 같은 여백을 둔다(가로 줄의 오른쪽 padding 은 브라우저가 무시한다) */
+.rail::after{content:"";flex:0 0 10px}
 .rail::-webkit-scrollbar{display:none}
 .tcard{flex:0 0 164px;scroll-snap-align:start;border:0;background:var(--fill);border-radius:16px;padding:16px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:132px}
 .rail .tcard:only-child{flex:1;min-height:0}
