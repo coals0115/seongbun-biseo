@@ -48,7 +48,7 @@ export function PendingProduct({ pend }: { pend: Pending }) {
     <>
       <TopBar title="제품" />
       <main className="screen">
-        <ProductHead art={<PendingArt p={pend} />} name={pend.name} brand={pend.brand} meta={[pend.cat]} price={pend.price} />
+        <ProductHead art={<PendingArt p={pend} />} name={pend.name.replace(/^(\s*\[[^\]]*\]\s*)+/, "").trim() || pend.name} brand={pend.brand} meta={[pend.cat]} price={pend.price} />
 
         {done && fit
           ? (

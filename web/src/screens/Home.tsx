@@ -6,7 +6,7 @@ import { ACTN, CONCERN, routine, TOPIC, weekPlan, judge, type ConcernId, type Pr
 import { goodsNoOf } from "../data/products";
 import { sortHits } from "../data/search";
 import { inciOfTopic } from "../lib/concernEvidence";
-import { rowFit } from "../lib/fit";
+import { concernProducts, rowFit } from "../lib/fit";
 import { useAppData, useProductMap } from "../state";
 import { SearchBox, Sec, TopBar } from "../components/layout";
 import { CONCERN_IDS, ConcernChips, concernName, ruleAddedText, SAVE_FAIL } from "../components/pickers";
@@ -65,9 +65,8 @@ export default function Home() {
   const bundles = useMemo<Bundle[]>(() => {
     if (asking) return [];
     return shown.map((id) => {
-      const rows = products
-        .map((p) => ({ p, byName: false, ...rowFit(p, rules, [id]) }))
-        .filter((r) => r.concernIngs.length > 0);
+      // 고민 화면·검색과 같은 함수로 센다(화면마다 제품 수가 달라지지 않게)
+      const rows = concernProducts(products, [id]).map((p) => ({ p, byName: false, ...rowFit(p, rules, [id]) }));
       const top = sortHits(rows, "best").filter((r) => r.level !== "out").slice(0, 3).map((r) => r.p);
       return { id, n: rows.length, top };
     });
@@ -142,7 +141,7 @@ export default function Home() {
                         btn={b.n ? [`${b.n.toLocaleString("ko-KR")}개 보기`, () => navigate(`/concern/${b.id}`)] : undefined}
                       />
                       {b.top.length
-                        ? <ProductList products={b.top} concerns={[b.id]} label={`${name}에 맞는 제품`} />
+                        ? <ProductList grid products={b.top} concerns={[b.id]} label={`${name}에 맞는 제품`} />
                         : (
                           <p className="note home-none">
                             {name}에 쓰는 성분이 든 제품 중에 내 기준에 맞는 것이 아직 없어요.{" "}
@@ -169,7 +168,7 @@ export default function Home() {
                 ? (
                   <div>
                     <Sec label="최근 본 제품" />
-                    <ProductList products={recentPs} label="최근 본 제품" />
+                    <ProductList grid products={recentPs} label="최근 본 제품" />
                   </div>
                 )
                 : null}
@@ -179,7 +178,7 @@ export default function Home() {
           ? (
             <div>
               <Sec label="지금 인기 있는 제품" />
-              <ProductList products={popular} label="지금 인기 있는 제품" />
+              <ProductList grid products={popular} label="지금 인기 있는 제품" />
             </div>
           )
           : null}

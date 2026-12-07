@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { actsOf } from "@core/mod.ts";
 import { AppDataContext } from "../state";
-import Shelf, { slotNow } from "./Shelf";
+import Shelf, { fillable, slotNow } from "./Shelf";
 import { fakeData, renderAt, TEST_PRODUCTS } from "./testkit";
 
 const RET = "A000000149966"; // 레티놀 제품
@@ -109,6 +109,14 @@ describe("내 루틴 /shelf", () => {
     b.getByText("선크림이 없어요. 이 고민은 선크림이 먼저예요.");
     fireEvent.click(b.getByRole("button", { name: "선크림 찾기" }));
     expect(seen.at(-1)).toBe(`/search?q=${encodeURIComponent("선크림")}`);
+  });
+
+  it("채울 성분으로 그 고민에 근거가 없는 성분은 권하지 않는다(여드름에 「+ 레티놀」 없음), 근거 있는 성분은 권한다", () => {
+    expect(fillable("acne", "레티놀")).toBe(false);
+    expect(fillable("acne", "살리실릭애씨드")).toBe(true);
+    expect(fillable("dry", "판테놀")).toBe(true);
+    const { queryByRole } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelf: [VC], concerns: ["acne"] }));
+    expect(queryByRole("button", { name: "레티놀 든 제품 보기" })).toBeNull();
   });
 
   it("고민을 안 골랐으면 구역 대신 한 줄과 「고민 고르기」(내 피부로)", () => {

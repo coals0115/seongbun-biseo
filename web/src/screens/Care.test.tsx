@@ -91,19 +91,21 @@ describe("트러블 났을 때 /care/:state", () => {
     );
   const rowNames = (c: HTMLElement) => [...c.querySelectorAll(".row .nm")].map((n) => n.textContent);
 
-  it("좁쌀·블랙헤드: 살리실산이 든 제품 3개가 추천순으로 바로 보이고, 「N개 모두 보기」는 그 성분으로 좁힌 고민 화면으로 간다", () => {
+  it("좁쌀·블랙헤드: 살리실산이 전성분 앞에 든 제품부터 3개가 바로 보이고, 「N개 모두 보기」는 그 성분으로 좁힌 고민 화면으로 간다", () => {
     const { getByRole, getByText, getByTestId, container } = renderCare("white");
     getByText("화장품으로 관리하려면");
-    expect(rowNames(container)).toEqual(["살리 하나", "살리 둘", "살리 셋"]);
-    // 줄마다 그 성분의 함량을 아는지 적는다
-    expect(container.querySelector(".row")!.textContent).toContain("함량 모름");
+    // 살리 둘은 살리실릭애씨드가 3번째라 2번째에 든 제품들 뒤로 간다(자리가 같으면 추천순)
+    expect(rowNames(container)).toEqual(["살리 하나", "살리 셋", "살리 넷"]);
+    // 줄마다 묶은 성분을 이름으로 짚고, 그 성분의 함량을 아는지와 전성분 자리를 적는다
+    expect(container.querySelector(".row")!.textContent).toContain("살리실산 · 함량 모름 · 전성분 2번째");
+    expect(container.querySelector(".row .fact.good")!.textContent).toContain("살리실릭애씨드");
     fireEvent.click(getByRole("button", { name: "4개 모두 보기" }));
     expect(getByTestId("where").textContent).toBe("/concern/acne?ing=살리실릭애씨드");
   });
 
   it("좁쌀·블랙헤드: 내가 피하는 성분이 든 제품은 3개 안에서 뒤로 밀린다", () => {
     const { container } = renderCare("white", fakeData({ products: SAL, rules: new Set<RuleId>(["frag"]) }));
-    expect(rowNames(container)).toEqual(["살리 하나", "살리 둘", "살리 넷"]);
+    expect(rowNames(container)).toEqual(["살리 하나", "살리 넷", "살리 둘"]);
   });
 
   it("좁쌀·블랙헤드: 제품이 3개 이하면 「모두 보기」를 두지 않고, 하나도 없으면 구역을 그리지 않는다", () => {

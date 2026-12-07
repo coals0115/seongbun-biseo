@@ -1,11 +1,16 @@
 // 요약 한 장(설계서 4.0): 결론 한 문장 → 걸리는 점 → 맞는 점 → 모르는 점. 계산은 lib/fit.ts 의 fitOf 가 한다.
 // 제품 화면과 전성분 확인 결과가 같이 쓴다. 판정은 색만으로 말하지 않고 문장과 배지 글자를 같이 쓴다
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { commonNameOf } from "@core/mod.ts";
 import type { Fit, FitPoint } from "../lib/fit";
 import { ingLabel } from "../lib/words";
 import { HowLink } from "./HowSheet";
 import { FitMark, GR, Grade, Stamp } from "./verdict";
+
+/** 「여드름·트러블」이 「·」 앞뒤에서 꺾이지 않게 「·」가 든 낱말을 한 덩어리로 묶는다(글자는 그대로) */
+export function keepDots(t: string): ReactNode {
+  return t.split(/(\S*·\S*)/).map((part, i) => (i % 2 ? <span key={i} style={{ whiteSpace: "nowrap" }}>{part}</span> : part));
+}
 
 /** 구역마다 처음 보이는 줄 수. 넘치면 「N개 더 보기」로 펼친다 */
 const SHOWN = 3;
@@ -120,12 +125,13 @@ export function FitCard(
   return (
     <section className="fit" aria-label="나한테 맞는지 요약">
       <div className="fit-top">
-        <h2 className={`fit-h ${fit.tone}`}>{fit.headline}</h2>
+        <h2 className={`fit-h ${fit.tone}`}>{keepDots(fit.headline)}</h2>
         {fit.level === "pass" ? null : <Stamp level={fit.level} />}
       </div>
       <Section title="걸리는 점" points={fit.bad} {...rest} />
       <Section title="맞는 점" points={fit.good} {...rest} />
-      <Section title="모르는 점" points={fit.unknown} {...rest} />
+      {/* 모르는 점은 한 줄로만: 같은 성분 칩이 맞는 점과 두 번 나오지 않게 성분 칩을 빼고 문장만 둔다 */}
+      <Section title="모르는 점" points={fit.unknown.map(({ ings: _ings, ...pt }) => pt)} {...rest} />
       {onHow ? <HowLink onClick={onHow} /> : null}
     </section>
   );

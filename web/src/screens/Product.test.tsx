@@ -91,7 +91,7 @@ describe("제품 화면", () => {
     rerenderWith(fakeData({ rules: new Set<RuleId>() }));
     // 기준이 하나도 없으면 「통과」라고 하지 않고 안전 규칙만 봤다고 말한다
     expect(card().querySelector(".stamp")).toBeNull();
-    expect(card().querySelector(".fit-h")!.textContent).toBe("아직 내 피부를 몰라서 안전 규칙만 봤어요");
+    expect(card().querySelector(".fit-h")!.textContent).toBe("아직 내 피부를 몰라서 안전 규칙(스테로이드가 들었는지 늘 확인하는 규칙)만 봤어요");
     // 그 자리에서 고민과 피하고 싶은 것을 고를 수 있다
     expect(container.querySelector(".quick")).not.toBeNull();
 
@@ -119,7 +119,7 @@ describe("제품 화면", () => {
     const quick = container.querySelector<HTMLElement>(".quick")!;
     expect(secs(container).slice(0, 3)).toEqual(["phead", "fit", "quick"]);
     const head = () => container.querySelector(".fit-h")!.textContent;
-    expect(head()).toBe("아직 내 피부를 몰라서 안전 규칙만 봤어요");
+    expect(head()).toBe("아직 내 피부를 몰라서 안전 규칙(스테로이드가 들었는지 늘 확인하는 규칙)만 봤어요");
 
     fireEvent.click(within(quick).getByRole("button", { name: "건조" }));
     await waitFor(() => expect(head()).toBe("걸리는 성분이 없고, 건조에 쓰는 성분이 들어 있어요"));
@@ -148,11 +148,11 @@ describe("제품 화면", () => {
     fireEvent.click(btn);
     expect(btn.getAttribute("aria-expanded")).toBe("true");
     expect(fold.querySelector('.inci button.cut[aria-label="변성알코올, 감점 기준"]')).not.toBeNull();
-    // 내 고민 성분과 눈여겨볼 성분(GOOD)은 굵게
+    // 내 고민 성분과 눈여겨볼 성분(GOOD)은 파랑 굵게
     expect(fold.querySelector('.inci button.good[aria-label="살리실릭애씨드, 눈여겨볼 성분"]')).not.toBeNull();
     expect(fold.querySelector('.inci button.good[aria-label="알란토인, 눈여겨볼 성분"]')).not.toBeNull();
     expect(fold.querySelector('.inci button[aria-label="정제수"]')!.className).toBe("");
-    expect(fold.querySelector(".legend")!.textContent).toBe("빨강 제외 기준주황 감점 기준굵게 눈여겨볼 성분");
+    expect(fold.querySelector(".legend")!.textContent).toBe("빨강 제외 기준주황 감점 기준파랑 눈여겨볼 성분");
   });
 
   it("걸린 성분을 누르면 왜 걸렸는지(내가 고른 것)와 설명·출처가 나오고, 성분 설명으로 넘어갈 수 있다", () => {
@@ -260,6 +260,31 @@ describe("제품 화면", () => {
       expect(sec.textContent).toContain("이 제품 120원/ml");
       fireEvent.click(getByRole("button", { name: "더 보기" }));
       expect(getByTestId("where").textContent).toBe(`/search?cat=${encodeURIComponent("토너")}&sort=perMl`);
+    });
+
+    it("ml당 더 싼 것은 이 제품의 주 성분(이름이 내세운 성분, 없으면 내 고민 성분)이 든 것 중에서만 고르고 줄에 그 성분을 짚는다", () => {
+      const products = [
+        mk("ME", 24000, 200, { inci: ["정제수", "살리실릭애씨드", "글리세린"] }), // 120원/ml
+        mk("PLAIN", 9000, 500, { inci: ["정제수", "글리세린"] }), // 18원/ml: 더 싸지만 살리실산이 없다
+        mk("SAL", 9900, 150, { inci: ["정제수", "글리세린", "살리실릭애씨드"] }), // 66원/ml
+      ];
+      const { container, getByRole, getByTestId } = renderLive("ME", { products, concerns: ["acne"] });
+      const sec = alt(container);
+      expect([...sec.querySelectorAll(".row .nm")].map((n) => n.textContent)).toEqual(["SAL"]);
+      expect(sec.textContent).toContain("살리실산(살리실릭애씨드)이 든 토너 중 ml당 싼 순서예요");
+      expect(sec.querySelector(".row")!.textContent).toContain("살리실산(살리실릭애씨드) 있음 · 함량 모름 · 전성분 3번째");
+      fireEvent.click(getByRole("button", { name: "더 보기" }));
+      expect(getByTestId("where").textContent).toBe(`/search?q=${encodeURIComponent("살리실릭애씨드")}&cat=${encodeURIComponent("토너")}&sort=perMl`);
+    });
+
+    it("이름이 내세운 성분(어성초)이 있으면 고민이 없어도 그 성분이 든 것만 고른다", () => {
+      const products = [
+        mk("ME", 24000, 200, { displayName: "어성초 77 수딩 토너", inci: ["어성초추출물", "정제수"] }),
+        mk("PLAIN", 9000, 500),
+        mk("HOUT", 9900, 150, { inci: ["정제수", "어성초추출물"] }),
+      ];
+      const { container } = renderLive("ME", { products });
+      expect([...alt(container).querySelectorAll(".row .nm")].map((n) => n.textContent)).toEqual(["HOUT"]);
     });
 
     it("이름이 내세우지 않은 성분(전성분 어딘가의 비타민C 유도체)으로는 가성비 화면에 보내지 않는다", () => {

@@ -1,6 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
+// 글꼴: Pretendard(가변). 한글 낱자를 나눈 파일이라 화면에 쓰인 글자 묶음만 받는다
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./app.css";
 // 화면 묶음별 모양. app.css 뒤에 불러와야 같은 세기의 규칙에서 이쪽이 이긴다
 import "./styles/home.css";

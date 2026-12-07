@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Product } from "@core/mod.ts";
-import { chosung, searchProducts, sortHits } from "./search";
+import { concernProducts } from "../lib/fit";
+import { chosung, koreanQuery, searchProducts, sortHits } from "./search";
+import { searchPending, type PendingProduct } from "./pending";
 import { readView, writeView } from "./recentSearch";
 import { ingIndex, suggestIngredients } from "./ingIndex";
 
@@ -47,6 +49,19 @@ describe("searchProducts", () => {
     expect(r.ingredients).toEqual(["나이아신아마이드"]);
     expect(searchProducts(PS, "세라마이드").hits.map((h) => h.p.id)).toEqual(["A2"]);
   });
+  it("영문 브랜드 이름(dalba·d'alba)도 한글 브랜드로 찾는다", () => {
+    const ps = [...PS, p({ id: "D1", brand: "달바", displayName: "달바 퍼스트 스프레이 세럼 100ml", cat: "세럼", rank: 9 })];
+    expect(searchProducts(ps, "dalba").hits.map((h) => h.p.id)).toEqual(["D1"]);
+    expect(searchProducts(ps, "d'alba 세럼").hits.map((h) => h.p.id)).toEqual(["D1"]);
+    expect(koreanQuery("Dalba Mist")).toBe("달바 mist");
+  });
+  it("고민 낱말 검색은 홈·고민 화면과 같은 함수(concernMatches)로 제품을 고른다(어디에나 든 성분만 든 제품도 센다)", () => {
+    const many = Array.from({ length: 6 }, (_, i) => p({ id: `G${i}`, displayName: `글리 ${i}`, inci: ["정제수", "글리세린"] }));
+    const ps = [...PS, ...many];
+    const ids = searchProducts(ps, "건조해요").hits.map((h) => h.p.id).sort();
+    expect(ids).toEqual(concernProducts(ps, ["dry"]).map((x) => x.id).sort());
+    expect(ids).toContain("G0");
+  });
   it("없는 말은 빈 결과", () => {
     expect(searchProducts(PS, "샴푸").hits).toEqual([]);
     expect(searchProducts(PS, "  ").hits).toEqual([]);
@@ -91,6 +106,15 @@ describe("sortHits 추천순(설계서 5.3의 7단계)", () => {
   it("5 고민 성분이 같으면 감점이 없는 것 먼저, 고민 성분이 든 감점 제품은 고민 성분이 없는 통과 제품보다 앞", () => {
     expect(order([row("cut", { level: "cut", rank: 1 }), row("pass", { rank: 9 })])).toEqual(["pass", "cut"]);
     expect(order([row("pass", { rank: 1 }), row("cut+ing", { level: "cut", concernIngs: ["a"], rank: 9 })])).toEqual(["cut+ing", "pass"]);
+  });
+  it("붉은기·민감 고민의 향 성분 제품(irritant)은 고민 성분이 더 많이 맞아도 뒤로. 이름이 바로 맞는 것보다 앞서지는 않는다", () => {
+    // 고민으로 찾은 결과(tier 1.x): 맞는 성분이 많은(tier 1.1) 향 제품보다 적게 맞는(tier 1.5) 향 없는 제품이 앞
+    expect(order([
+      row("frag", { tier: 1.1, irritant: true, hasEvidence: true, concernIngs: ["a", "b", "c"], rank: 1 }),
+      row("calm", { tier: 1.5, concernIngs: ["a"], rank: 9 }),
+    ])).toEqual(["calm", "frag"]);
+    // 이름으로 찾은 제품(tier 0)은 향이 있어도 성분으로만 맞은 것(tier 1)보다 앞
+    expect(order([row("ing", { tier: 1 }), row("named", { tier: 0, irritant: true })])).toEqual(["named", "ing"]);
   });
   it("6 인기순, 순위가 없으면 맨 뒤 → 7 ml당 가격이 낮은 것, 용량을 모르면 맨 뒤", () => {
     expect(order([row("none", { rank: null }), row("r2", { rank: 2 }), row("r1", { rank: 1 })])).toEqual(["r1", "r2", "none"]);
@@ -227,5 +251,15 @@ describe("ingIndex", () => {
     expect(ix[0]).toMatchObject({ name: "정제수", n: 3 });
     expect(suggestIngredients(ix, "세라").map((e) => e.name)).toEqual(["세라마이드엔피"]);
     expect(suggestIngredients(ix, "아마이드").map((e) => e.name)).toEqual(["나이아신아마이드"]);
+  });
+});
+
+describe("searchPending: 준비 중 제품", () => {
+  const pend = (id: string, brand: string, name: string): PendingProduct =>
+    ({ id, brand, name, price: 1000, cat: "세럼", img: null, rank: 1, url: "", key: `${brand}${name}세럼`.replace(/\s+/g, "").toLowerCase() });
+  it("영문 브랜드(dalba)로도 한글 이름의 준비 중 제품을 찾는다", () => {
+    const list = [pend("D9", "달바", "퍼스트 스프레이 세럼"), pend("X1", "토리든", "다이브인 세럼")];
+    expect(searchPending(list, "dalba", new Set()).rows.map((x) => x.id)).toEqual(["D9"]);
+    expect(searchPending(list, "달바 세럼", new Set()).rows.map((x) => x.id)).toEqual(["D9"]);
   });
 });

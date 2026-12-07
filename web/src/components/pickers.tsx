@@ -30,7 +30,26 @@ function eunNeun(word: string): string {
 const head = (t: string) => (t.length > 20 ? t.slice(0, 20) + "…" : t);
 
 /**
- * 고민 켜고 끄기. 여드름을 켤 때만 면포 유발 감점 규칙을 같이 켠다(이미 켜져 있으면 그대로).
+ * 고민을 켤 때 같이 켜는 기준. 여드름은 면포 유발 감점, 붉은기·민감은 향 피하기(향료·에센셜오일은 자극·알레르기를 일으킬 수 있는 성분이라).
+ * 고민 칩이 이 기준을 켰다는 것을 화면이 알린다
+ */
+export const CONCERN_RULE: Partial<Record<ConcernId, RuleId>> = { acne: "come", red: "frag", sens: "frag" };
+
+/** 기준 이름(내 피부의 스위치와 같은 낱말) */
+export const ruleLabel = (id: RuleId) => RULES.find((r) => r.id === id)?.label ?? id;
+
+/** 이 고민들을 켤 때 새로 같이 켜야 하는 기준(이미 켜져 있으면 뺀다) */
+export function rulesToAdd(ids: ConcernId[], rules: ReadonlySet<RuleId>): RuleId[] {
+  const out = new Set<RuleId>();
+  for (const c of ids) {
+    const r = CONCERN_RULE[c];
+    if (r && !rules.has(r)) out.add(r);
+  }
+  return [...out];
+}
+
+/**
+ * 고민 켜고 끄기. 여드름을 켜면 면포 유발 감점, 붉은기·민감을 켜면 향 피하기를 같이 켠다(이미 켜져 있으면 그대로).
  * 끌 때는 규칙을 건드리지 않는다: 「트러블이 덜 나게 고르고 싶어요」를 직접 켠 사람의 선택까지 꺼지면 안 된다
  */
 export function useConcernToggle() {
@@ -40,14 +59,12 @@ export function useConcernToggle() {
     const next = on ? [...new Set([...base, c])] : base.filter((x) => x !== c);
     const jobs: Promise<void>[] = [setConcerns(CONCERN_IDS.filter((x) => next.includes(x)))];
     if (!on) jobs.push(setRef(c, null));
-    const addRule = c === "acne" && on && !rules.has("come");
-    if (addRule) jobs.push(setRule("come", true));
+    const add = on ? rulesToAdd([c], rules) : [];
+    for (const r of add) jobs.push(setRule(r, true));
     await Promise.all(jobs);
-    return addRule ? COME_LABEL : null;
+    return add.length ? add.map(ruleLabel).join(", ") : null;
   };
 }
-
-const COME_LABEL = RULES.find((r) => r.id === "come")?.label ?? "모공 막는 성분 감점";
 /** 고민을 골라서 기준이 같이 켜졌을 때 알리는 말 */
 export const ruleAddedText = (label: string) => `${label}도 같이 켰어요. 내 피부에서 끌 수 있어요.`;
 
@@ -126,18 +143,18 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
           for (const g of got) {
             if (g.ref) jobs.push(setRef(g.id, g.ref));
           }
-          const addRule = ids.includes("acne") && !rules.has("come");
-          if (addRule) jobs.push(setRule("come", true));
+          const add = rulesToAdd(ids, rules);
+          for (const r of add) jobs.push(setRule(r, true));
           // 이번 문장에서 읽은 갈래만 말한다(앞서 저장된 갈래를 지금 읽은 것처럼 보이지 않게).
           // 문장의 일부만 알아들었어도 무엇을 놓쳤는지는 알 수 없어, 더 있으면 따로 적어 달라고 한다
           const names = got.map((g) => CONCERN[g.id].t + (g.ref ? ` · ${g.ref}` : "")).join(", ");
-          setMsg(`${withRo(names)} 이해했어요. 다른 고민이 더 있으면 따로 적어 주세요.${addRule ? " " + ruleAddedText(COME_LABEL) : ""}`);
+          setMsg(`${withRo(names)} 이해했어요. 다른 고민이 더 있으면 따로 적어 주세요.${add.length ? " " + ruleAddedText(add.map(ruleLabel).join(", ")) : ""}`);
           setV("");
           Promise.all(jobs).catch(fail);
         }}
       >
         <input
-          placeholder="다른 고민 직접 적기 (예: 턱에 자꾸 나요)"
+          placeholder="다른 고민 직접 적기"
           aria-label="다른 고민 적기"
           autoComplete="off"
           value={v}
@@ -163,7 +180,20 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
   );
 }
 
-const AVOID_SHORT_HINT = "여드름·트러블을 골라서 켜 뒀어요";
+/** 고민이 켜 둔 기준이면 왜 켜져 있는지 적는 말. 그 기준을 켜는 고민 가운데 지금 고른 것의 이름을 댄다 */
+function concernHint(rule: RuleId, concerns: ConcernId[]): string | null {
+  const by = CONCERN_IDS.filter((c) => CONCERN_RULE[c] === rule && concerns.includes(c));
+  if (!by.length) return null;
+  const names = by.map((c) => CONCERN[c].t).join("·");
+  return `${names}${eulReul(names)} 골라서 켜 뒀어요`;
+}
+
+/** 받침에 맞춰 「을/를」을 고른다 */
+function eulReul(word: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  if (code < 0 || code > 11171) return "을(를)";
+  return code % 28 === 0 ? "를" : "을";
+}
 
 /**
  * 피하고 싶은 것 4개를 내 말투 문구로 고른다. 누르는 즉시 저장한다.
@@ -195,8 +225,8 @@ export function AvoidList({ variant, onChange }: { variant: "rows" | "chips"; /*
       <div className="taps" role="group" aria-label="피하고 싶은 것">
         {AVOID.map(({ rule, text }) => {
           const has = rules.has(rule);
-          // 여드름·트러블 고민이 켜 둔 기준이면 왜 켜져 있는지 적는다
-          const hint = rule === "come" && has && concerns.includes("acne") ? AVOID_SHORT_HINT : null;
+          // 고민(여드름·트러블, 붉은기·민감)이 켜 둔 기준이면 왜 켜져 있는지 적는다
+          const hint = has ? concernHint(rule, concerns) : null;
           return (
             <button key={rule} type="button" className="tap" aria-pressed={has} onClick={() => toggle(rule, has)}>
               <span className="tap-tx">

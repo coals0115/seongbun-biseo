@@ -59,7 +59,11 @@ export function IngredientSheet({ name, onClose }: { name: string; onClose: () =
   const e = easyLead(name, info?.purpose);
   // 맨 위 한 줄에 쓴 「하는 일」은 아래 「이런 일로도 넣어요」에서 뺀다
   const lead = d ? null : e.lead;
-  const rest = [...new Set(e.main.filter((p) => p !== lead).map((p) => p.group))].filter((g) => g !== lead?.group);
+  // 얼굴·몸에 바르는 제품에서는 뜻이 적은 일(변성제의 맛 없애기, 치약·스프레이용)은 요약 줄에서 뺀다. 원문은 「자세히」에 남는다
+  const faceMain = e.main.filter((p) => !p.etc);
+  const rest = [...new Set(faceMain.filter((p) => p !== lead).map((p) => p.group))].filter((g) => g !== lead?.group);
+  // 「자세히」 안에서 원문보다 먼저 보여 줄 쉬운 말(사전의 「하는 일」을 바꾼 것)
+  const easyAll = [...faceMain.map((p) => p.easy), ...e.hair.map((p) => `머리카락용 제품에서 ${p.easy}`)];
   const hair = e.hair.map((p) => p.group);
   const hasDict = !!info && !!(info.en || info.purpose || info.definition || info.source);
   const g = glosser();
@@ -99,8 +103,8 @@ export function IngredientSheet({ name, onClose }: { name: string; onClose: () =
               : "성분 사전에 아직 설명이 없는 성분이에요."}
           </p>
         )}
-      {(d ? e.main.length : rest.length)
-        ? <p className="ing-small">{d ? "제품에서 하는 일" : "이런 일로도 넣어요"}: {(d ? [...new Set(e.main.map((p) => p.group))] : rest).join(", ")}</p>
+      {(d ? faceMain.length : rest.length)
+        ? <p className="ing-small">{d ? "제품에서 하는 일" : "이런 일로도 넣어요"}: {(d ? [...new Set(faceMain.map((p) => p.group))] : rest).join(", ")}</p>
         : null}
       {hair.length && (d || lead) ? <p className="ing-small">머리카락용 제품에서는: {hair.join(", ")}</p> : null}
       {d && failed ? <p className="note" style={{ margin: 0 }}>성분 사전을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.</p> : null}
@@ -129,9 +133,12 @@ export function IngredientSheet({ name, onClose }: { name: string; onClose: () =
             {more
               ? (
                 <>
+                  {/* 쉬운 말 먼저, 성분 사전 원문(영어 기능 이름을 옮긴 말)은 그 뒤에 */}
+                  {easyAll.length ? <p className="ing-small">하는 일: {easyAll.map((x) => x + ".").join(" ")}</p> : null}
                   {info?.en ? <p className="ing-small">영문 이름: {info.en}</p> : null}
-                  {info?.purpose ? <p className="ing-small">사전에 적힌 하는 일: {info.purpose}</p> : null}
-                  {info?.definition ? <p className="ing-small">사전의 정의: {info.definition}</p> : null}
+                  {info?.purpose || info?.definition ? <p className="ing-small">아래는 성분 사전 원문이에요.</p> : null}
+                  {info?.purpose ? <p className="ing-small">사전에 적힌 하는 일(원문): {info.purpose}</p> : null}
+                  {info?.definition ? <p className="ing-small">사전의 정의(원문): {info.definition}</p> : null}
                   {info?.source ? <span className="cite" style={{ whiteSpace: "normal" }}>{info.source}</span> : null}
                 </>
               )

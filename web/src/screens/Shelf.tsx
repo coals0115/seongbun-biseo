@@ -2,17 +2,18 @@
 // → 내 고민에 더 채울 수 있는 성분 → 담은 제품. 담은 제품이 없으면 담기 버튼 하나와 최근 본 제품만 보인다
 import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { actsOf, ACTN, commonNameOf, CONCERN, combosFor, DAYS, isSun, routine, weekPlan, type Product } from "@core/mod.ts";
+import { actsOf, ACTN, commonNameOf, CONCERN, combosFor, DAYS, ING, isSun, routine, weekPlan, type ConcernId, type Product } from "@core/mod.ts";
 import { useAppData, useProductMap } from "../state";
 import { AddSheet } from "../components/AddSheet";
 import { Art } from "../components/Art";
 import { ComboCard, SAFE } from "../components/ComboCard";
 import { HowLink, HowSheet } from "../components/HowSheet";
 import { focusScreen, Sec, Toast, TopBar } from "../components/layout";
-import { SaveAccount } from "../components/SaveAccount";
+import { PrivacyLink } from "../components/SaveAccount";
 import { CONCERN_IDS, concernName } from "../components/pickers";
 import { ProductList, ProductRow } from "../components/ProductRow";
 import { FitMark } from "../components/verdict";
+import { concernEvidence } from "../lib/concernEvidence";
 import { findIng } from "../lib/fit";
 import { ingLabel } from "../lib/words";
 
@@ -24,6 +25,16 @@ export const PLUS = (
 /** 안내에 제품 이름은 3개까지만 쓰고 나머지는 「외 N개」 */
 const someNames = (ps: Product[]) =>
   ps.slice(0, 3).map((p) => p.displayName).join(", ") + (ps.length > 3 ? ` 외 ${ps.length - 3}개` : "");
+
+/**
+ * 내 루틴의 「채울 수 있는 성분」으로 권해도 되나. 고민 화면이 그 성분 줄에 적는 것과 맞춘다:
+ * 이 고민으로 본 근거 줄이 있으면 2칸(근거 약함) 이상일 때만, 근거 줄이 없으면 성분 설명(ING)이 있을 때만 권한다.
+ * 고민 화면이 「근거 정리는 아직 없어요」라고 말할 성분(여드름의 레티놀)을 「+」로 권하지 않는다
+ */
+export function fillable(c: ConcernId, inci: string): boolean {
+  const ev = concernEvidence(c, inci);
+  return ev ? ev.grade >= 2 : !!ING[inci];
+}
 
 /** 처음 열 때의 시간대: 기기 시각이 04-15시면 아침, 그 밖은 저녁(홈과 같은 규칙) */
 export const slotNow = (d: Date = new Date()): "am" | "pm" => (d.getHours() >= 4 && d.getHours() < 15 ? "am" : "pm");
@@ -149,7 +160,10 @@ export default function Shelf() {
   const cover = mc.map((c) => {
     const C = CONCERN[c];
     const have = C.ings.filter((i) => shelf.some((p) => findIng(p.inci, i)));
-    const lack = C.ings.filter((i) => !have.includes(i) && products.some((p) => findIng(p.inci, i))).slice(0, 3);
+    const lack = C.ings
+      .filter((i) => !have.includes(i) && fillable(c, i) && products.some((p) => findIng(p.inci, i)))
+      .sort((a, b) => (concernEvidence(c, b)?.grade ?? 0) - (concernEvidence(c, a)?.grade ?? 0))
+      .slice(0, 3);
     return { c, have, lack, needSun: !!C.sun && !sun };
   });
 
@@ -349,8 +363,8 @@ export default function Shelf() {
             )}
           </div>
         </div>
-        <SaveAccount />
         <HowLink onClick={() => setHow(true)} />
+        <PrivacyLink />
       </main>
       {sheet}
       {how ? <HowSheet topic="routine" onClose={() => setHow(false)} /> : null}

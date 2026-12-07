@@ -18,6 +18,8 @@ export interface RowOpts {
   why?: string;
   /** 옛 화면용: 줄을 흐리게(함량 모름 묶음) */
   dim?: boolean;
+  /** 맞는 점 줄에 이름으로 적을 고민 성분(성분으로 묶은 칸에서 그 성분을 짚는다). 든 고민 성분이 아니면 무시한다 */
+  focus?: string;
 }
 
 // 고민 성분이 제품 전체에서 몇 개에 들었나. 줄에는 드문 성분을 먼저 적는다(글리세린처럼 어디에나 든 것은 뒤로)
@@ -34,21 +36,23 @@ function concernIngCounts(products: Product[]): Map<string, number> {
 }
 
 /** 줄에 이름으로 적을 고민 성분 하나: 제품 전체에서 가장 드문 것 */
-export function rowIngName(fit: Pick<RowFit, "concernIngs">, count: ReadonlyMap<string, number>): string | null {
+export function rowIngName(fit: Pick<RowFit, "concernIngs">, count: ReadonlyMap<string, number>, focus?: string): string | null {
   if (!fit.concernIngs.length) return null;
+  if (focus && fit.concernIngs.includes(focus)) return focus;
   return [...fit.concernIngs].sort((a, b) => (count.get(a) ?? 0) - (count.get(b) ?? 0))[0];
 }
 
 const hitText = (hits: readonly string[]) => (hits.length > 1 ? `${hits[0]} 외 ${hits.length - 1}개` : hits[0]);
 
 export function ProductRow(
-  { p, concerns, amountOf, action, why, dim }: { p: Product; /** 줄 끝의 버튼(「담기」). 줄 버튼 밖에 놓인다 */ action?: ReactNode } & RowOpts,
+  { p, concerns, amountOf, action, why, dim, focus }: { p: Product; /** 줄 끝의 버튼(「담기」). 줄 버튼 밖에 놓인다 */ action?: ReactNode } & RowOpts,
 ) {
   const { rules, concerns: mine, products, markRecent } = useAppData();
   const navigate = useNavigate();
   const fit = rowFit(p, rules, concerns ?? mine);
-  const ing = rowIngName(fit, concernIngCounts(products));
-  const fitLine = ing ? `${fit.concernLabel} 성분 ${fit.concernIngs.length}` : null;
+  const ing = rowIngName(fit, concernIngCounts(products), focus);
+  // 제외된 제품에는 맞는 점 체크를 붙이지 않는다(「✓ 민감 성분 3」과 「제외」가 한 줄에 같이 서지 않게)
+  const fitLine = ing && fit.level !== "out" ? `${fit.concernLabel} 성분 ${fit.concernIngs.length}` : null;
   const hit = fit.hits.length ? hitText(fit.hits) : null;
   const amount = why ?? (amountOf?.length ? ingAmountLine(p, amountOf) : null);
   const perMl = p.ml ? perMlText(Math.round(p.price / p.ml)) : null;
@@ -86,7 +90,7 @@ export function ProductRow(
           ? (
             <span className="fact good">
               <FitMark kind="good" />
-              <span><b>{fitLine}</b> · {ing}</span>
+              <span><b>{fitLine}</b><span className="fact-ing"> · {ing}</span></span>
             </span>
           )
           : null}
@@ -114,8 +118,10 @@ export function ProductRow(
 }
 
 export function ProductList(
-  { products, concerns, amountOf, label, why, dim, action }: {
+  { products, concerns, amountOf, label, why, dim, action, focus, grid }: {
     products: Product[];
+    /** 사진 칸 세 개씩 격자로(홈의 묶음). 줄 버튼은 같고 모양만 바뀐다 */
+    grid?: boolean;
     concerns?: readonly ConcernId[];
     amountOf?: readonly string[];
     label?: string;
@@ -124,12 +130,14 @@ export function ProductList(
     dim?: boolean;
     /** 줄마다 끝에 붙일 버튼 */
     action?: (p: Product) => ReactNode;
+    /** 맞는 점 줄에 이름으로 적을 고민 성분 */
+    focus?: string;
   },
 ) {
   return (
-    <div className="list" aria-label={label}>
+    <div className={grid ? "list grid" : "list"} aria-label={label}>
       {products.map((p) => (
-        <ProductRow key={p.id} p={p} concerns={concerns} amountOf={amountOf} why={why?.[p.id]} dim={dim} action={action?.(p)} />
+        <ProductRow key={p.id} p={p} concerns={concerns} amountOf={amountOf} why={why?.[p.id]} dim={dim} action={action?.(p)} focus={focus} />
       ))}
     </div>
   );

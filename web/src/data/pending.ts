@@ -2,6 +2,7 @@
 // 판정할 수 없으므로 제품 목록(products)과 섞지 않고, 검색 결과 아래와 제품 화면에서 따로 보여 준다.
 import { useEffect, useState } from "react";
 import { supabaseUrl } from "../lib/supabase";
+import { koreanQuery } from "./search";
 
 export interface PendingProduct {
   id: string;
@@ -61,9 +62,12 @@ export function loadPending(): Promise<PendingProduct[]> {
   return cache;
 }
 
-/** 검색어의 낱말이 모두 든 준비 중 제품(인기 순). 이미 전성분이 있는 제품(have)은 뺀다 */
+/**
+ * 검색어의 낱말이 모두 든 준비 중 제품(인기 순). 이미 전성분이 있는 제품(have)은 뺀다.
+ * 영문 브랜드·종류(dalba, toner)는 확인한 제품 검색과 같은 표로 한글로 바꿔 찾는다(준비 중 제품 이름은 한글이다)
+ */
 export function searchPending(list: readonly PendingProduct[], query: string, have: ReadonlySet<string>, limit = 30): { rows: PendingProduct[]; total: number } {
-  const words = query.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
+  const words = koreanQuery(query).split(/\s+/).filter(Boolean);
   if (!words.length) return { rows: [], total: 0 };
   const rows: PendingProduct[] = [];
   let total = 0;

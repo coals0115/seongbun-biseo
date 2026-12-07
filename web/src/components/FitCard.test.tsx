@@ -85,19 +85,26 @@ describe("QuickProfile: 내 피부에 맞춰 보기", () => {
     r.getByRole("heading", { name: "내 피부에 맞춰 보기" });
     expect(r.getByRole("group", { name: "내 고민" }).querySelectorAll("button")).toHaveLength(8);
     expect(r.getByRole("group", { name: "피하고 싶은 것" }).querySelectorAll("button")).toHaveLength(4);
-    expect(r.getByRole("heading", { level: 2, name: /안전 규칙만 봤어요/ })).toBeTruthy();
+    expect(r.getByRole("heading", { level: 2, name: /만 봤어요$/ })).toBeTruthy();
     fireEvent.click(r.getByRole("button", { name: "바르면 건조해지는 알코올은 싫어요" }));
     await r.findByRole("heading", { level: 2, name: "피하고 싶은 성분이 1개 들어 있어요" });
     // 되돌릴 수 있게 남아 있다
     r.getByRole("heading", { name: "내 피부에 맞춰 보기" });
     fireEvent.click(r.getByRole("button", { name: "바르면 건조해지는 알코올은 싫어요" }));
-    await r.findByRole("heading", { level: 2, name: /안전 규칙만 봤어요/ });
+    await r.findByRole("heading", { level: 2, name: /만 봤어요$/ });
   });
   it("여드름·트러블을 고르면 같이 켠 기준을 알린다", async () => {
     resetQuickProfile();
     const r = render(<Live />);
     fireEvent.click(r.getByRole("button", { name: "여드름·트러블" }));
     await r.findByText("모공 막는 성분 감점도 같이 켰어요. 내 피부에서 끌 수 있어요.");
+  });
+  it("붉은기나 민감·자극을 고르면 향 피하기를 같이 켜고, 켰다고 알린다", async () => {
+    resetQuickProfile();
+    const r = render(<Live />);
+    fireEvent.click(r.getByRole("button", { name: "붉은기" }));
+    await r.findByText("향료·착향제·에센셜오일 제외도 같이 켰어요. 내 피부에서 끌 수 있어요.");
+    expect(r.getByRole("button", { name: "향이 들어간 건 피하고 싶어요" })).toHaveAttribute("aria-pressed", "true");
   });
   it("이미 기준이 있는 사람에게는 보이지 않는다", () => {
     resetQuickProfile();
@@ -117,6 +124,11 @@ describe("AvoidList", () => {
     expect(come.textContent).toContain("여드름·트러블을 골라서 켜 뒀어요");
     fireEvent.click(r.getByRole("button", { name: "향이 들어간 건 피하고 싶어요" }));
     expect(setRule).toHaveBeenCalledWith("frag", true);
+  });
+  it("rows: 붉은기·민감이 켜 둔 향 피하기는 그 고민 이름으로 이유를 적는다", () => {
+    const r = renderAt("/", "/", <AvoidList variant="rows" />, fakeData({ rules: new Set<RuleId>(["frag"]), concerns: ["sens", "red"] }));
+    const frag = r.getByRole("button", { name: /향이 들어간 건 피하고 싶어요/ });
+    expect(frag.textContent).toContain("민감·자극·붉은기를 골라서 켜 뒀어요");
   });
   it("저장에 실패하면 다시 눌러 달라고 알린다", async () => {
     const setRule = vi.fn(async () => {

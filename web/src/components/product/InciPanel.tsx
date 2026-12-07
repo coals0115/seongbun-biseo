@@ -68,7 +68,7 @@ export function InciPanel(
       <div className="legend">
         <span><i style={{ color: "var(--out)" }}>빨강</i> 제외 기준</span>
         <span><i style={{ color: "var(--cut)" }}>주황</i> 감점 기준</span>
-        <span><i style={{ color: "var(--t1)" }}>굵게</i> 눈여겨볼 성분</span>
+        <span><i style={{ color: "var(--mine)" }}>파랑</i> 눈여겨볼 성분</span>
       </div>
       <PurposeSummary inci={inci} onPick={onPick} />
     </Fold>

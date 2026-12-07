@@ -18,6 +18,10 @@ import Care from "./screens/Care";
 import Privacy from "./screens/Privacy";
 import Ingredient from "./screens/Ingredient";
 import Check from "./screens/Check";
+import Welcome from "./screens/Welcome";
+import { AccountReturn } from "./components/AccountReturn";
+import { isOAuthReturn } from "./lib/link";
+import { welcomed } from "./lib/welcome";
 
 const stroke = {
   viewBox: "0 0 24 24",
@@ -96,11 +100,44 @@ export function Tabs({ onAsk }: { onAsk: () => void }) {
   );
 }
 
-export default function App() {
+/** 앱에 처음 들어온 주소에서 한 번만 정한다: 처음 온 사람이 홈으로 들어오면 시작 화면부터.
+ * 다른 주소(올리브영 링크로 연 제품 화면 등)로 바로 들어온 사람은 막지 않는다 */
+let entryChecked = false;
+export function resetEntryCheck() {
+  entryChecked = false;
+}
+
+/** 처음 들어온 주소가 홈이고, 구글에서 돌아온 길이 아니고, 시작 화면을 아직 안 지나갔다 */
+export function goesToWelcome(pathname: string, loc: { search: string; hash: string }): boolean {
+  return pathname === "/" && !isOAuthReturn(loc) && !welcomed();
+}
+
+function Entry() {
+  const { pathname } = useLocation();
+  const [toWelcome] = useState(() => {
+    const first = !entryChecked;
+    entryChecked = true;
+    return first && goesToWelcome(pathname, location);
+  });
+  if (toWelcome) return <Navigate to="/welcome" replace />;
   return (
     <AppDataProvider>
       <Shell />
     </AppDataProvider>
+  );
+}
+
+export default function App() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (pathname === "/welcome") document.title = `시작하기 · ${APP_NAME}`;
+  }, [pathname]);
+  // 시작 화면은 앱 데이터(익명 세션)를 만들기 전에 그린다. 「둘러보기」를 고른 뒤에 홈이 세션을 만든다
+  return (
+    <Routes>
+      <Route path="/welcome" element={<div className="phone"><Welcome /></div>} />
+      <Route path="*" element={<Entry />} />
+    </Routes>
   );
 }
 
@@ -156,6 +193,7 @@ function Shell() {
         <Route path="*" element={<NotFound />} />
       </Routes>
       <Tabs onAsk={() => setAsk({ key: Date.now() })} />
+      <AccountReturn />
       <AskHost request={ask} context={contextOf(pathname)} onClose={() => setAsk(null)} onRetry={setAsk} />
     </div>
   );

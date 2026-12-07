@@ -10,7 +10,7 @@ import { Sec, Toast, TopBar } from "../components/layout";
 import { ruleAddedText, SAVE_FAIL, useConcernToggle } from "../components/pickers";
 import { Grade, GR } from "../components/verdict";
 import { concernEvidence } from "../lib/concernEvidence";
-import { findIng } from "../lib/fit";
+import { concernProducts, findIng } from "../lib/fit";
 import { ingLabel, withIGa } from "../lib/words";
 import { useAppData } from "../state";
 
@@ -69,9 +69,10 @@ export default function Concern() {
   const ing = asked && rows.some((r) => r.name === asked && r.n > 0) ? asked : null;
   const hits = useMemo(() => {
     if (!c) return [];
-    const want = ing ? [ing] : c.ings;
-    return products.filter((p) => want.some((i) => findIng(p.inci, i))).map((p) => ({ p, byName: false }));
-  }, [products, c, ing]);
+    // 성분 전체는 홈·검색과 같은 함수로 센다(화면마다 제품 수가 달라지지 않게)
+    const ps = ing ? products.filter((p) => findIng(p.inci, ing)) : concernProducts(products, [cid!]);
+    return ps.map((p) => ({ p, byName: false }));
+  }, [products, c, cid, ing]);
 
   if (!c || !cid) {
     return (

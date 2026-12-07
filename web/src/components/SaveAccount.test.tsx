@@ -1,93 +1,95 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-
 import { MemoryRouter } from "react-router-dom";
+import type { RuleId } from "@core/mod.ts";
 
-const { getUser, linkIdentity, signInWithOAuth } = vi.hoisted(() => ({
+const { getUser, getSession, linkIdentity, signInWithOAuth, signOut } = vi.hoisted(() => ({
   getUser: vi.fn(),
+  getSession: vi.fn(),
   linkIdentity: vi.fn(),
   signInWithOAuth: vi.fn(),
+  signOut: vi.fn(),
 }));
-vi.mock("../lib/supabase", () => ({ supabase: { auth: { getUser, linkIdentity, signInWithOAuth } } }));
+vi.mock("../lib/supabase", () => ({ supabase: { auth: { getUser, getSession, linkIdentity, signInWithOAuth, signOut } } }));
 
-import { ALREADY_LINKED } from "../lib/link";
-import { SaveAccount as Bare } from "./SaveAccount";
+import { AppDataContext } from "../state";
+import { fakeData } from "../screens/testkit";
+import { logoutToWelcome, PrivacyLink, SaveAccount } from "./SaveAccount";
 
-// 개인정보 처리 안내 링크가 있어 라우터 안에서 그린다
-const SaveAccount = () => (
-  <MemoryRouter>
-    <Bare />
-  </MemoryRouter>
-);
+const anon = { data: { user: { id: "anon-1", is_anonymous: true } } };
+const google = { data: { user: { id: "g-1", is_anonymous: false, email: "minji@gmail.com", user_metadata: { full_name: "김민지" } } } };
 
-describe("SaveAccount", () => {
+function show(over: Parameters<typeof fakeData>[0] = {}) {
+  return render(
+    <AppDataContext.Provider value={fakeData(over)}>
+      <MemoryRouter>
+        <SaveAccount />
+        <PrivacyLink />
+      </MemoryRouter>
+    </AppDataContext.Provider>,
+  );
+}
+
+describe("내 피부 맨 위의 계정 줄", () => {
   beforeEach(() => {
-    getUser.mockReset();
-    linkIdentity.mockReset();
-    signInWithOAuth.mockReset();
-  });
-
-  it("익명이면 버튼을 보이고, 누르면 linkIdentity 를 한 번 부른다", async () => {
-    getUser.mockResolvedValue({ data: { user: { is_anonymous: true } } });
+    for (const f of [getUser, getSession, linkIdentity, signInWithOAuth, signOut]) f.mockReset();
     linkIdentity.mockResolvedValue({ error: null });
-    render(<SaveAccount />);
-    fireEvent.click(await screen.findByRole("button", { name: /구글 계정으로 저장하기/ }));
-    expect(linkIdentity).toHaveBeenCalledTimes(1);
-  });
-
-  it("기록이 브라우저에만 있다고 말하지 않는다(서버에 익명 계정으로 저장돼 있다)", async () => {
-    getUser.mockResolvedValue({ data: { user: { is_anonymous: true } } });
-    const { container } = render(<SaveAccount />);
-    await screen.findByRole("button", { name: /구글 계정으로 저장하기/ });
-    expect(container.textContent).toContain("지금은 이 브라우저에서만 내 기록을 다시 볼 수 있어요");
-    expect(container.textContent).not.toContain("이 브라우저에만 있어요");
-  });
-
-  it("구글로 로그인: 먼저 이 브라우저 기록이 바뀐다고 알리고, 확인하면 signInWithOAuth 를 부른다", async () => {
-    getUser.mockResolvedValue({ data: { user: { is_anonymous: true } } });
     signInWithOAuth.mockResolvedValue({ error: null });
-    render(<SaveAccount />);
-    fireEvent.click(await screen.findByRole("button", { name: "구글로 로그인" }));
+    signOut.mockResolvedValue({ error: null });
+  });
+
+  it("구글로 로그인한 사람: 계정 이름과 「로그아웃」", async () => {
+    getUser.mockResolvedValue(google);
+    show();
+    expect(await screen.findByText("김민지")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "로그아웃" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /로그인하기|구글로 저장/ })).toBeNull();
+  });
+
+  it("익명이고 고른 것이 있으면 「구글로 저장해 두면 다른 기기에서도 이어 써요」, 누르면 그 사용자에 구글을 붙인다", async () => {
+    getUser.mockResolvedValue(anon);
+    getSession.mockResolvedValue({ data: { session: { user: { is_anonymous: true } } } });
+    show({ concerns: ["acne"] });
+    expect(await screen.findByText("구글로 저장해 두면 다른 기기에서도 이어 써요")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "구글로 저장" }));
+    await waitFor(() => expect(linkIdentity).toHaveBeenCalledTimes(1));
     expect(signInWithOAuth).not.toHaveBeenCalled();
-    expect(screen.getByText(/지금 이 브라우저에 담아 둔 것은 구글 계정의 기록으로 바뀌어요/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "구글로 로그인하기" }));
+  });
+
+  it("익명이고 아무것도 없으면 「로그인하기」, 누르면 구글 로그인(붙일 기록이 없다)", async () => {
+    getUser.mockResolvedValue(anon);
+    getSession.mockResolvedValue({ data: { session: { user: { is_anonymous: true } } } });
+    show({ concerns: [], rules: new Set<RuleId>(), shelf: [] });
+    fireEvent.click(await screen.findByRole("button", { name: "로그인하기" }));
     await waitFor(() => expect(signInWithOAuth).toHaveBeenCalledTimes(1));
     expect(signInWithOAuth.mock.calls[0][0].provider).toBe("google");
     expect(linkIdentity).not.toHaveBeenCalled();
   });
 
-  it("구글로 로그인을 취소하면 아무것도 부르지 않고 처음 줄로 돌아간다", async () => {
-    getUser.mockResolvedValue({ data: { user: { is_anonymous: true } } });
-    render(<SaveAccount />);
-    fireEvent.click(await screen.findByRole("button", { name: "구글로 로그인" }));
-    fireEvent.click(screen.getByRole("button", { name: "취소" }));
-    expect(signInWithOAuth).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "구글로 로그인" })).toBeTruthy();
+  it("구글로 가지 못하면 이유를 보이고 버튼을 다시 쓸 수 있다", async () => {
+    getUser.mockResolvedValue(anon);
+    getSession.mockResolvedValue({ data: { session: { user: { is_anonymous: true } } } });
+    linkIdentity.mockResolvedValue({ error: { message: "boom" } });
+    show({ shelf: ["A1"] });
+    fireEvent.click(await screen.findByRole("button", { name: "구글로 저장" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "구글로 저장" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("개인정보 처리 안내 링크가 있다", async () => {
-    getUser.mockResolvedValue({ data: { user: { is_anonymous: true } } });
-    render(<SaveAccount />);
-    await screen.findByRole("button", { name: /구글 계정으로 저장하기/ });
+  it("사용자를 못 읽으면 계정 줄을 그리지 않고, 개인정보 처리 안내 링크는 있다", async () => {
+    getUser.mockResolvedValue({ data: { user: null } });
+    show();
+    await waitFor(() => expect(getUser).toHaveBeenCalled());
+    expect(screen.queryByRole("region", { name: "내 계정" })).toBeNull();
     expect(screen.getByRole("link", { name: "개인정보 처리 안내" }).getAttribute("href")).toBe("/privacy");
   });
 
-  it("이미 다른 사용자에 연결된 계정이면 문장을 보이고 버튼을 다시 쓸 수 있다", async () => {
-    getUser.mockResolvedValue({ data: { user: { is_anonymous: true } } });
-    linkIdentity.mockResolvedValue({ error: { code: "identity_already_exists", message: "x" } });
-    render(<SaveAccount />);
-    fireEvent.click(await screen.findByRole("button", { name: /구글 계정으로 저장하기/ }));
-    expect(await screen.findByText(ALREADY_LINKED)).toBeTruthy();
-    await waitFor(() =>
-      expect((screen.getByRole("button", { name: /구글 계정으로 저장하기/ }) as HTMLButtonElement).disabled).toBe(false)
-    );
-  });
-
-  it("이미 구글 계정이면 버튼 없이 「구글 계정에 저장했어요」", async () => {
-    getUser.mockResolvedValue({ data: { user: { is_anonymous: false } } });
-    render(<SaveAccount />);
-    expect(await screen.findByText("구글 계정에 저장했어요")).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByRole("link", { name: "개인정보 처리 안내" })).toBeTruthy();
+  it("로그아웃: 세션을 지우고 시작 화면을 다시 보이게 한 뒤 /welcome 으로 간다", async () => {
+    localStorage.setItem("seongbun.welcomed", "1");
+    const go = vi.fn();
+    await logoutToWelcome(go);
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem("seongbun.welcomed")).toBeNull();
+    expect(go).toHaveBeenCalledWith("/welcome");
   });
 });

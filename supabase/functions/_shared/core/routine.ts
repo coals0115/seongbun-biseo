@@ -91,6 +91,8 @@ export function weekPlan(ps: Product[]): (Act | "")[] | null {
   return null;
 }
 
+const AFTER_WASH = "세안 직후";
+
 /** 순서표에 없는 종류(기타·세트처럼 무엇인지 모르는 것)는 크림 다음, 선크림 앞에 둔다 */
 const UNKNOWN_ORD = 5.8;
 
@@ -105,8 +107,11 @@ export function routine(
       const s = slotOf(p);
       return s === slot || s === "both";
     })
+    // 같은 종류끼리는 「세안 직후」에 바르는 제품을 먼저 둔다(레티놀 토너가 세안 직후 각질 토너보다 앞서지 않게)
     .sort((x, y) =>
-      (ORD[x.cat] ?? UNKNOWN_ORD) - (ORD[y.cat] ?? UNKNOWN_ORD) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)
+      (ORD[x.cat] ?? UNKNOWN_ORD) - (ORD[y.cat] ?? UNKNOWN_ORD) ||
+      Number(whyOf(y) === AFTER_WASH) - Number(whyOf(x) === AFTER_WASH) ||
+      (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)
     )
     .map((p) => {
       const a = actsOf(p);

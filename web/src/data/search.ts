@@ -2,6 +2,7 @@
 // 검색어를 띄어쓰기로 나눠, 모든 낱말이 「브랜드·이름」이나 「종류」나 「전성분」 중 하나에 맞아야 한다.
 // 못 찾은 낱말은 초성 → 오타 고치기 순으로 한 번 더 보고, 그래도 없으면 고민 낱말인지 본다
 import { ALIASES, CONCERN, concernsFromText, normalizeIngredient, type ConcernId, type Product } from "@core/mod.ts";
+import { concernMatches } from "../lib/fit";
 
 const norm = (s: string): string => s.normalize("NFC").toLowerCase();
 const squash = (s: string): string => norm(s).replace(/\s+/g, "");
@@ -129,10 +130,39 @@ const EN_WORDS: Record<string, string> = {
   "isntree": "이즈앤트리",
   "illiyoon": "일리윤",
   "dr.g": "닥터지",
+  // 영문으로 치는 일이 잦은 브랜드(제품 데이터의 브랜드 칸은 한글이라 영문 이름이 없다). 준비 중 제품 검색도 이 표를 쓴다
+  "dalba": "달바",
+  "d'alba": "달바",
+  "medicube": "메디큐브",
+  "mamonde": "마몽드",
+  "numbuzin": "넘버즈인",
+  "neogen": "네오젠",
+  "cetaphil": "세타필",
+  "iope": "아이오페",
+  "hanyul": "한율",
+  "missha": "미샤",
+  "primera": "프리메라",
+  "sulwhasoo": "설화수",
+  "skinfood": "스킨푸드",
+  "goodal": "구달",
+  "biodance": "바이오던스",
+  "celimax": "셀리맥스",
+  "rejuran": "리쥬란",
+  "centellian24": "센텔리안24",
+  "paula's choice": "폴라초이스",
+  "paulas choice": "폴라초이스",
+  "stridex": "스트라이덱스",
+  "abib": "아비브",
+  "skin1004": "스킨1004",
+  "beauty of joseon": "조선미녀",
+  "manyo": "마녀공장",
   "daiso": "다이소",
   "olive young": "올리브영",
   "oliveyoung": "올리브영",
 };
+
+/** 검색어의 영어 낱말(종류·브랜드)을 한글로 바꾼 것. 준비 중 제품 검색이 확인한 제품 검색과 같은 낱말로 찾게 쓴다 */
+export const koreanQuery = (q: string): string => fromEnglish(norm(q).trim());
 
 /** 영어 낱말·구절을 한글로 바꾼다. 긴 것부터 */
 function fromEnglish(q: string, extra?: Record<string, string>): string {
@@ -414,15 +444,14 @@ export function searchProducts(products: Product[], query: string, opts: SearchO
   if (rest.length && (!byId.size || rest.every((c) => startsWithConcern(c.tk.t)))) {
     concerns = concernIdsOf(text);
     if (concerns.length) {
-      // 제품 절반 넘게 든 성분(글리세린)은 가르는 힘이 없어서, 다른 성분이 남으면 뺀다
-      const every = [...new Set(concerns.flatMap((id) => CONCERN[id].ings))].map((x) => x.toLowerCase());
-      const rare = every.filter((x) => (vocab.words.get(squash(x)) ?? 0) <= products.length / 2);
-      const ings = rare.length ? rare : every;
+      // 홈 묶음·고민 화면과 같은 함수로 고른다(화면마다 제품 수가 달라지지 않게). 맞는 성분이 많을수록 앞
+      const total = new Set(concerns.flatMap((id) => CONCERN[id].ings)).size;
+      const matched = concernMatches(products, concerns);
       for (let i = 0; i < products.length; i++) {
         if (byId.has(products[i])) continue;
         if (catCols.some((c) => !c.tk.cats!.has(ks[i].cat))) continue;
-        const n = ings.filter((x) => ks[i].inci.includes("\n" + x + "\n")).length;
-        if (n) byId.set(products[i], { p: products[i], byName: false, tier: 1 + (ings.length - n) / (ings.length + 1) });
+        const n = matched.get(products[i]);
+        if (n) byId.set(products[i], { p: products[i], byName: false, tier: 1 + (total - Math.min(n, total)) / (total + 1) });
       }
     }
   }
@@ -443,13 +472,15 @@ export interface SortRow {
   level: "pass" | "cut" | "out";
   hasEvidence?: boolean;
   concernIngs?: readonly string[];
+  /** 붉은기·민감 고민인데 향 성분이 든 제품(`rowFit` 의 값). 추천순에서 이름이 바로 맞는 것 다음으로 뒤로 보낸다 */
+  irritant?: boolean;
 }
 
 /** 고민 성분 가짓수는 3에서 자른다(성분을 많이 넣었다고 더 맞는 것은 아니다) */
 const concernCount = (r: SortRow): number => Math.min(r.concernIngs?.length ?? 0, 3);
 
 /**
- * 추천순(설계서 5.3): 제외는 맨 뒤 → 이름이 바로 맞는 것 → 근거 있는 고민 성분이 든 것 → 고민 성분 가짓수(3까지)
+ * 추천순(설계서 5.3): 제외는 맨 뒤 → 이름이 바로 맞는 것 → 붉은기·민감 고민이면 향 성분이 없는 것 → 근거 있는 고민 성분이 든 것 → 고민 성분 가짓수(3까지)
  * → 감점이 없는 것 → 올리브영 인기순 → ml당 가격. 모든 목록이 이 순서를 쓴다.
  * 가격순·ml당 가격순은 제외 판정만 뒤로
  */
@@ -468,6 +499,9 @@ export function sortHits<T extends SortRow>(rows: T[], key: SortKey): T[] {
   };
   return out.sort((a, b) =>
     Number(a.level === "out") - Number(b.level === "out") ||
+    // 고민으로 찾은 것의 tier 소수점(맞는 성분 수)보다 향 성분을 먼저 본다: 성분이 많이 맞아도 향이 든 제품을 1위에 두지 않는다
+    Math.floor(tierOf(a)) - Math.floor(tierOf(b)) ||
+    Number(!!a.irritant) - Number(!!b.irritant) ||
     tierOf(a) - tierOf(b) ||
     Number(!!b.hasEvidence) - Number(!!a.hasEvidence) ||
     concernCount(b) - concernCount(a) ||

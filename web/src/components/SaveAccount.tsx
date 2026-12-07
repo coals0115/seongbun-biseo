@@ -1,71 +1,86 @@
-// 「저장해 두기」: 이 브라우저의 익명 기록을 구글 계정에 묶는다(linkIdentity).
-// 기록은 서버에 익명 계정으로 저장돼 있고, 그 계정에 들어가는 열쇠가 이 브라우저에만 있다.
-// 이미 구글 계정에 저장해 둔 사람은 다른 기기·새 브라우저에서 「구글로 로그인」으로 이어 쓴다(signInWithOAuth).
-// 화면 맨 아래에 놓이는 줄이라 개인정보 처리 안내 링크도 여기에 둔다(내 루틴·내 피부 화면이 같이 쓴다)
-import { useState } from "react";
+// 내 피부 화면 맨 위의 계정 줄.
+// - 구글로 로그인한 사람: 계정 이름(없으면 메일 앞부분)과 「로그아웃」. 로그아웃하면 시작 화면으로 간다
+// - 익명이고 고민·피하고 싶은 것·담은 제품이 있다: 「구글로 저장해 두면 다른 기기에서도 이어 써요」 + 저장 버튼.
+//   이 익명 사용자에 구글을 붙이므로(linkIdentity) 사용자 id 가 그대로이고 기록이 이어진다
+// - 익명이고 아무것도 없다: 「로그인하기」(구글 로그인. 붙일 기록이 없다)
+// 붙이려는 구글 계정에 이미 기록이 있으면 돌아온 뒤 AccountReturn 이 그 계정으로 로그인할지 묻는다
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useAccountLink } from "../lib/link";
+import { accountInfo, signOut, startGoogle, type AccountInfo } from "../lib/link";
+import { forgetWelcomed } from "../lib/welcome";
+import { useAppData } from "../state";
 
-const PRIVACY = (
-  <p className="note privacy-link">
-    <Link to="/privacy">개인정보 처리 안내</Link>
-  </p>
-);
+export function PrivacyLink() {
+  return (
+    <p className="note privacy-link">
+      <Link to="/privacy">개인정보 처리 안내</Link>
+    </p>
+  );
+}
+
+/** 로그아웃: 세션을 지우고 시작 화면을 처음부터 연다(앱 데이터를 새로 읽게 주소를 새로 연다) */
+export async function logoutToWelcome(go: (url: string) => void = (u) => location.assign(u)) {
+  await signOut();
+  forgetWelcomed();
+  go("/welcome");
+}
 
 export function SaveAccount() {
-  const { state, message, busy, link, signIn } = useAccountLink();
-  // 로그인은 이 브라우저에 담아 둔 것을 안 보이게 하므로 한 번 더 묻는다
-  const [asking, setAsking] = useState(false);
-  if (state === "linked") {
+  const { concerns, rules, shelf } = useAppData();
+  const [me, setMe] = useState<AccountInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void accountInfo().then((x) => alive && setMe(x));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (!me || me.state === null) return null;
+
+  if (me.state === "linked") {
     return (
-      <>
-        <div className="callout" role="status">
-          <b>구글 계정에 저장했어요</b>
-          이 브라우저 기록을 구글 계정에 연결했어요.
-        </div>
-        {PRIVACY}
-      </>
+      <section className="acct" aria-label="내 계정">
+        <span className="acct-tx">
+          <b>{me.name ?? "구글 계정"}</b>
+          <small>구글 계정에 저장하고 있어요</small>
+        </span>
+        <button
+          type="button"
+          className="acct-btn"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void logoutToWelcome();
+          }}
+        >
+          로그아웃
+        </button>
+      </section>
     );
   }
-  if (state === null && !message) return PRIVACY;
-  // 사용자를 못 읽었으면(null) 오류 문장만 보이고, 익명이면 버튼도 보인다
+
+  const hasRecord = concerns.length > 0 || rules.size > 0 || shelf.length > 0;
+  const go = async () => {
+    setBusy(true);
+    setMsg(null);
+    const r = await startGoogle(hasRecord);
+    if (!r.ok) {
+      setMsg(r.message);
+      setBusy(false);
+    }
+  };
   return (
-    <>
-      <div className="callout">
-        {state === "anonymous"
-          ? (
-            <>
-              <b>저장해 두기</b>
-              지금은 이 브라우저에서만 내 기록을 다시 볼 수 있어요. 구글 계정에 연결해 두면 브라우저를 바꾸거나 기록을 지워도 이어서 쓸 수 있어요.
-              <button type="button" className="btn-line" disabled={busy} onClick={() => void link()} style={{ marginTop: 10 }}>
-                {busy && !asking ? "구글로 이동하는 중이에요" : "구글 계정으로 저장하기"}
-              </button>
-              {asking
-                ? (
-                  <div className="signin-ask" role="group" aria-label="구글로 로그인">
-                    <p className="note">
-                      지금 이 브라우저에 담아 둔 것은 구글 계정의 기록으로 바뀌어요. 여기서 담은 제품과 고른 고민, 피하고 싶은 것은 다시 볼 수 없어요.
-                    </p>
-                    <div className="mine-btns">
-                      <button type="button" disabled={busy} onClick={() => void signIn()}>
-                        {busy ? "구글로 이동하는 중이에요" : "구글로 로그인하기"}
-                      </button>
-                      <button type="button" disabled={busy} onClick={() => setAsking(false)}>취소</button>
-                    </div>
-                  </div>
-                )
-                : (
-                  <p className="note signin-line">
-                    이미 구글 계정에 저장해 뒀나요?{" "}
-                    <button type="button" className="linkbtn" disabled={busy} onClick={() => setAsking(true)}>구글로 로그인</button>
-                  </p>
-                )}
-            </>
-          )
-          : null}
-        {message ? <p className="note" role="alert" style={{ margin: "8px 0 0" }}>{message}</p> : null}
-      </div>
-      {PRIVACY}
-    </>
+    <section className={"acct" + (hasRecord ? " keep" : "")} aria-label="내 계정">
+      <span className="acct-tx">
+        <b>{hasRecord ? "구글로 저장해 두면 다른 기기에서도 이어 써요" : "로그인하지 않고 쓰는 중이에요"}</b>
+        <small>{hasRecord ? "지금은 이 브라우저에서만 내 기록을 다시 볼 수 있어요." : "고른 것은 이 브라우저에 남아요."}</small>
+      </span>
+      <button type="button" className={"acct-btn" + (hasRecord ? " main" : "")} disabled={busy} onClick={() => void go()}>
+        {busy ? "이동하는 중" : hasRecord ? "구글로 저장" : "로그인하기"}
+      </button>
+      {msg ? <p className="note acct-msg" role="alert">{msg}</p> : null}
+    </section>
   );
 }

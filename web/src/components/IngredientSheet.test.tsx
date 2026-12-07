@@ -30,8 +30,33 @@ describe("성분 설명 시트", () => {
     expect(r.queryByText(SRC)).toBeNull();
     fireEvent.click(r.getByRole("button", { name: "자세히" }));
     r.getByText(/이 원료는 유기화합물이다/);
-    r.getByText("사전에 적힌 하는 일: 용제");
+    r.getByText("사전에 적힌 하는 일(원문): 용제");
     r.getByText(SRC);
+  });
+
+  it("「자세히」 안에서도 쉬운 말이 먼저고, 사전 원문(영어 기능 이름을 옮긴 말·정의)은 그 뒤에 「원문」이라고 적는다", () => {
+    dict.info.info = info({ name: "아무산", purpose: "비듬방지제, 각질제거제, 마스킹제", definition: "이 원료는 방향족 산이다." });
+    const r = open("아무산");
+    fireEvent.click(r.getByRole("button", { name: "자세히" }));
+    const texts = [...r.container.ownerDocument.querySelectorAll(".ing-small")].map((e) => e.textContent ?? "");
+    const easy = texts.findIndex((t) => t.startsWith("하는 일: 묵은 각질을 떼어 내려고 넣어요. 원료 냄새를 가리려고 넣어요."));
+    const rawP = texts.findIndex((t) => t === "사전에 적힌 하는 일(원문): 비듬방지제, 각질제거제, 마스킹제");
+    const rawD = texts.findIndex((t) => t === "사전의 정의(원문): 이 원료는 방향족 산이다.");
+    expect(easy).toBeGreaterThanOrEqual(0);
+    expect(rawP).toBeGreaterThan(easy);
+    expect(rawD).toBeGreaterThan(easy);
+    // 머리카락용 일은 쉬운 말 줄에 「머리카락용 제품에서」라고 밝힌다
+    expect(texts[easy]).toContain("머리카락용 제품에서 비듬을 줄이려고 넣어요.");
+  });
+
+  it("멘톨: 얼굴 제품에서 뜻이 적은 일(변성제)은 요약 줄에서 빼고, 「먹지 못하게」라고 쓰지 않는다", () => {
+    dict.info.info = info({ name: "멘톨", purpose: "청량제, 마스킹제, 변성제" });
+    const r = open("멘톨");
+    r.getByText("시원한 느낌을 주려고 넣어요");
+    r.getByText("이런 일로도 넣어요: 냄새 가리기");
+    expect(r.queryByText(/먹지 못하게/)).toBeNull();
+    fireEvent.click(r.getByRole("button", { name: "자세히" }));
+    expect(r.queryByText(/먹지 못하게/)).toBeNull();
   });
 
   it("판테놀: 근거 요약을 그대로 쓰고, 「이 원료는 알코올이다」는 처음 화면에 없다. 머리카락용 일은 따로 적는다", () => {

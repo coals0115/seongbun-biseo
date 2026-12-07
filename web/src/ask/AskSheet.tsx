@@ -253,7 +253,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
       {messages.length === 0
         ? (
           <div className="sugg">
-            {suggestions(context, flagged).map((q) => <button key={q} type="button" onClick={() => send(q)}>{q}</button>)}
+            {suggestions(context, flagged, concerns).map((q) => <button key={q} type="button" onClick={() => send(q)}>{q}</button>)}
           </div>
         )
         : null}

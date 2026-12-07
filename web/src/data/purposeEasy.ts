@@ -73,7 +73,8 @@ export const PURPOSE_EASY: Record<string, PurposeEasy> = {
 
   "연마제": { easy: "알갱이로 문질러 겉에 붙은 것을 벗겨 내려고 넣어요", group: "문질러 닦기", etc: true },
   "소포제": { easy: "거품이 덜 생기게 하려고 넣어요", group: "거품 줄이기", etc: true },
-  "변성제": { easy: "먹지 못하게 하려고 넣어요(주로 알코올에)", group: "먹지 못하게", etc: true },
+  // CosIng 「denaturant」: 제품을 맛없게 만든다. 주로 에틸알코올이 든 제품에 넣는다
+  "변성제": { easy: "잘못 마시지 않게 맛을 없애려고 넣어요(주로 알코올이 든 제품에)", group: "맛 없애기", etc: true },
   "환원제": { easy: "다른 성분의 화학 성질을 바꾸려고 넣어요", group: "성질 바꾸기", etc: true },
   "산화제": { easy: "다른 성분의 화학 성질을 바꾸려고 넣어요", group: "성질 바꾸기", etc: true },
   "표백제": { easy: "피부나 머리카락 색을 밝게 하려고 넣어요", group: "색 밝히기", etc: true },

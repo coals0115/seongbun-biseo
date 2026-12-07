@@ -2,7 +2,7 @@
 // (LLM 글 속 제품 이름은 카드로 만들지 않는다)
 import { Component, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { customRule, isRuleId, judge, PRESET_RULES, SAFETY, TOPIC, type Combo, type RuleId } from "@core/mod.ts";
+import { CONCERN, customRule, isRuleId, judge, PRESET_RULES, SAFETY, TOPIC, type Combo, type ConcernId, type RuleId } from "@core/mod.ts";
 import { useAppData, useProductMap } from "../state";
 import { Art } from "../components/Art";
 import { ComboCard } from "../components/ComboCard";
@@ -24,9 +24,10 @@ const gwa = (w: string) => w + (hasJong(w) ? "과" : "와");
 
 /**
  * 시트를 처음 열었을 때의 예시 질문(설계서 4.9). 서버 맥락이 있는 두 화면(제품·성분)만 그 화면의 질문을 보인다.
- * flagged: 지금 보는 제품에 걸리는 성분이 있나(없는 제품에 「왜 피하나요」를 권하지 않는다)
+ * flagged: 지금 보는 제품에 걸리는 성분이 있나(없는 제품에 「왜 피하나요」를 권하지 않는다).
+ * concerns: 내 고민. 그 밖의 화면에서는 고른 고민의 질문을 앞에 둔다(건조·붉은기 사람에게 「턱에 뭐가 났는데」를 먼저 권하지 않게)
  */
-export function suggestions(ctx: AskContext, flagged: boolean): string[] {
+export function suggestions(ctx: AskContext, flagged: boolean, concerns: readonly ConcernId[] = []): string[] {
   if (ctx.productId) {
     return [
       "이 제품, 지금 쓰는 것과 같이 써도 돼요?",
@@ -38,8 +39,29 @@ export function suggestions(ctx: AskContext, flagged: boolean): string[] {
     const name = TOPIC[ctx.topic].name;
     return [`${eun(name)} 아침에 써도 되나요?`, `${eun(name)} 얼마나 들어야 효과가 있나요?`, `${gwa(name)} 같이 쓰면 안 되는 성분이 있나요?`];
   }
-  return ["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?", "하얘지고 싶어", "PDRN 진짜 효과 있어?"];
+  if (!concerns.length) return GENERAL;
+  // 고른 고민(앞의 둘)의 질문을 먼저, 나머지는 고민과 상관없는 두루 묻는 질문으로 채운다
+  const mine = CONCERN_IDS_ORDER.filter((c) => concerns.includes(c)).slice(0, 2).map((c) => CONCERN_Q[c]);
+  return [...mine, ...GENERAL.filter((q) => !GENERAL_FOR.has(q) && !mine.includes(q))].slice(0, 4);
 }
+
+const GENERAL = ["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?", "하얘지고 싶어", "PDRN 진짜 효과 있어?"];
+/** 두루 묻는 질문 가운데 특정 고민의 질문(고민을 골랐으면 그 고민일 때만 보인다) */
+const GENERAL_FOR = new Set(["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?"]);
+/**
+ * 고민마다의 예시 질문. 서버가 고민을 읽는 낱말(코어 CONCERN.kw: 건조·예민·번들·빨개·모공·주름)을 넣어 쓴다
+ */
+const CONCERN_Q: Record<ConcernId, string> = {
+  acne: "턱에 뭐가 자꾸 나는데 뭐 발라?",
+  dry: "건조하고 당길 때 뭐 발라?",
+  sens: "피부가 예민할 때 뭐 발라?",
+  tone: "여드름 자국 지울 수 있어?",
+  oil: "번들거릴 때 뭐 발라?",
+  red: "볼이 자주 빨개지는데 뭐 발라?",
+  pore: "모공이 신경 쓰이는데 뭐 발라?",
+  wrinkle: "주름에 뭐 발라?",
+};
+const CONCERN_IDS_ORDER = Object.keys(CONCERN) as ConcernId[];
 
 /** 서버가 근거 정리의 출처로 주는 우리 서비스 주소(운영 주소 또는 지금 열린 주소) */
 const OWN_HOST = /^seongbun-biseo[.-]/;

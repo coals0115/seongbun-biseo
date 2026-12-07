@@ -14,6 +14,9 @@ import {
   ORD,
   RANGE,
   rangeOf,
+  ruleMatches,
+  RULES,
+  SAFETY,
   spellingVariants,
   TOPIC,
   type ConcernId,
@@ -54,6 +57,11 @@ export interface Fit {
   hasEvidence: boolean;
   /** 걸린 성분(전성분 순서) */
   hits: string[];
+  /**
+   * 붉은기·민감 고민인데 향 성분(향 피하기 기준에 걸리는 향료·에센셜오일)이 들었나. 향 피하기를 꺼 둔 사람에게도
+   * 추천순에서 뒤로 보낸다(설계서 5.3). 향 피하기를 켰으면 이미 제외라 따로 볼 일이 없다
+   */
+  irritant: boolean;
 }
 
 export interface FitInput {
@@ -68,7 +76,16 @@ export interface FitInput {
   pct?: Record<string, number>;
 }
 
-export type RowFit = Pick<Fit, "level" | "concernIngs" | "concernLabel" | "hasEvidence" | "hits">;
+export type RowFit = Pick<Fit, "level" | "concernIngs" | "concernLabel" | "hasEvidence" | "hits" | "irritant">;
+
+/** 향 성분을 피해야 하는 고민 */
+export const FRAG_CONCERNS: readonly ConcernId[] = ["red", "sens"];
+const FRAG_RULE = RULES.find((r) => r.id === "frag")!;
+/** 전성분에 향 피하기 기준에 걸리는 성분(향료·에센셜오일·알레르기 유발 착향제)이 있나 */
+export const hasFragrance = (inci: readonly string[]): boolean => inci.some((i) => ruleMatches(FRAG_RULE, i));
+/** 이 제품을 이 고민으로 볼 때 향 성분 때문에 뒤로 보내나 */
+export const irritantFor = (inci: readonly string[], concerns: readonly ConcernId[]): boolean =>
+  concerns.some((c) => FRAG_CONCERNS.includes(c)) && hasFragrance(inci);
 
 /** 목록 줄에 쓰는 고민 짧은 이름 */
 const SHORT: Record<ConcernId, string> = {
@@ -171,6 +188,38 @@ function matchConcerns(inci: readonly string[], concerns: readonly ConcernId[]):
   return { found, ix };
 }
 
+const countMemo = new WeakMap<readonly Product[], Map<string, Map<Product, number>>>();
+/**
+ * 이 고민들에 쓰는 성분(고민 표의 성분과 그 표기 변형)이 하나라도 든 제품 → 든 고민 성분 가짓수.
+ * 홈 묶음의 「N개 보기」, 고민 화면 목록, 검색의 고민 결과가 모두 이 함수로 센다(화면마다 수가 달라지지 않게)
+ */
+export function concernMatches(products: readonly Product[], concerns: readonly ConcernId[]): Map<Product, number> {
+  const key = concerns.join("|");
+  let byKey = countMemo.get(products);
+  if (!byKey) {
+    byKey = new Map();
+    countMemo.set(products, byKey);
+  }
+  let out = byKey.get(key);
+  if (!out) {
+    out = new Map();
+    if (concerns.length) {
+      for (const p of products) {
+        const n = matchConcerns(p.inci, concerns).found.size;
+        if (n) out.set(p, n);
+      }
+    }
+    if (byKey.size > 20) byKey.clear();
+    byKey.set(key, out);
+  }
+  return out;
+}
+
+/** 이 고민들에 쓰는 성분이 든 제품(제품 목록 순서 그대로) */
+export const concernProducts = (products: readonly Product[], concerns: readonly ConcernId[]): Product[] => [
+  ...concernMatches(products, concerns).keys(),
+];
+
 /** 고민마다 든 성분 수가 많은 순서(같으면 고른 순서) */
 function matchedConcerns(m: Matched, concerns: readonly ConcernId[]): ConcernId[] {
   const n = new Map<ConcernId, number>();
@@ -178,7 +227,7 @@ function matchedConcerns(m: Matched, concerns: readonly ConcernId[]): ConcernId[
   return concerns.filter((c) => n.has(c)).sort((a, b) => n.get(b)! - n.get(a)!);
 }
 
-function rowOf(j: Judgement, m: Matched, concerns: readonly ConcernId[]): RowFit {
+function rowOf(j: Judgement, m: Matched, concerns: readonly ConcernId[], inci: readonly string[]): RowFit {
   const hits = [...new Set(j.found.flatMap((f) => f.items))];
   const concernIngs = [...m.found.keys()];
   return {
@@ -187,6 +236,7 @@ function rowOf(j: Judgement, m: Matched, concerns: readonly ConcernId[]): RowFit
     concernLabel: matchedConcerns(m, concerns).slice(0, 2).map(concernShort).join("·"),
     hasEvidence: concernIngs.some((i) => m.ix.evidence.has(i)),
     hits,
+    irritant: irritantFor(inci, concerns),
   };
 }
 
@@ -197,9 +247,46 @@ export function rowFit(p: Product, rules: ReadonlySet<RuleId>, concerns: readonl
   const key = `${[...rules].join("\n")}\t${concerns.join("|")}`;
   const hit = rowMemo.get(p);
   if (hit && hit.key === key) return hit.row;
-  const row = rowOf(judge(p, rules), matchConcerns(p.inci, concerns), concerns);
+  const row = rowOf(judge(p, rules), matchConcerns(p.inci, concerns), concerns, p.inci);
   rowMemo.set(p, { key, row });
   return row;
+}
+
+// ── 제품의 주 성분: 「ml당 더 싼 ○○」 같은 대안을 「같은 성분이 든 것」으로 좁힐 때 쓴다
+const sq = (t: string) => t.normalize("NFC").replace(/\s+/g, "").toLowerCase();
+/** 제품 이름에서 이 성분을 부르는 말: 전성분 표기, 흔한 이름, 추출물·오일·꽃물의 앞부분(「어성초추출물」 → 어성초) */
+function nameKeys(inci: string): string[] {
+  const out = new Set([inci]);
+  const common = commonNameOf(inci);
+  if (common) out.add(common);
+  const stem = inci.replace(/(잎|꽃|뿌리|열매|껍질|씨)?(추출물|오일|수)$/, "");
+  if (stem !== inci) out.add(stem);
+  // 두 글자 미만, 한글이 없는 것은 이름 속 다른 낱말과 우연히 겹친다
+  return [...out].map(sq).filter((k) => k.length >= 2 && /[가-힣]/.test(k));
+}
+
+export interface KeyIng {
+  /** 전성분에 적힌 이름(다른 제품에서 findIng 으로 찾는다) */
+  ing: string;
+  /** name: 제품 이름이 내세운 성분, concern: 내 고민 성분 */
+  from: "name" | "concern";
+}
+
+/**
+ * 제품의 주 성분 하나. 제품 이름이 내세운 성분(전성분 앞에 있는 것부터)이 있으면 그것, 없으면 든 내 고민 성분 가운데
+ * 제품 전체에서 가장 드문 것(어디에나 든 글리세린보다 살리실릭애씨드). 둘 다 없으면 null
+ */
+export function keyIngredient(p: Product, concerns: readonly ConcernId[], products: readonly Product[]): KeyIng | null {
+  const name = sq(p.displayName.replace(/\([^)]*\)?|\[[^\]]*\]?/g, " "));
+  const cat = sq(p.cat);
+  for (const i of p.inci) {
+    if (nameKeys(i).some((k) => k !== cat && name.includes(k))) return { ing: i, from: "name" };
+  }
+  const mine = [...matchConcerns(p.inci, concerns).found.values()];
+  if (!mine.length) return null;
+  const count = (i: string) => products.reduce((n, x) => n + (findIng(x.inci, i) ? 1 : 0), 0);
+  const rare = mine.map((i) => ({ i, n: count(i) })).sort((a, b) => a.n - b.n)[0];
+  return { ing: rare.i, from: "concern" };
 }
 
 /** 이 성분의 함량: 제품 표시·기능성 화장품 기준·제품 이름에 적힌 것, 또는 붙여 넣은 글의 %. 모르면 null */
@@ -227,7 +314,7 @@ export function fitOf(input: FitInput): Fit {
   const { inci, rules, concerns, product: p } = input;
   const j = p ? judge(p, rules) : judgeInci(inci, activeRules(rules));
   const m = matchConcerns(inci, concerns);
-  const row = rowOf(j, m, concerns);
+  const row = rowOf(j, m, concerns, inci);
   const hasRules = rules.size > 0;
 
   // ── 걸리는 점
@@ -332,5 +419,43 @@ export function fitOf(input: FitInput): Fit {
     headline = "아직 내 피부를 몰라서 안전 규칙만 봤어요";
   }
 
-  return { ...row, tone, headline, bad, good, unknown };
+  const out = { ...row, tone, headline, bad, good, unknown };
+  glossFirst(out, /안전 규칙/, BARE_SAFETY, `안전 규칙(${SAFETY_GLOSS})`);
+  glossFirst(out, AMOUNT, BARE_AMOUNT, `함량(${AMOUNT_GLOSS})`);
+  return out;
+}
+
+/** 「안전 규칙」이 처음 나오는 자리에 붙이는 풀이. 안전 규칙 데이터(SAFETY)의 이름으로만 만든다 */
+// 안전 규칙은 지금 스테로이드 하나다(SAFETY). 「스테로이드 제외」처럼 쓰면 「스테로이드는 빼고」로 읽혀서 문장으로 푼다
+export const SAFETY_GLOSS = SAFETY.length === 1 && SAFETY[0].id === "ster"
+  ? "스테로이드가 들었는지 늘 확인하는 규칙"
+  : `늘 켜 둔 ${SAFETY.map((r) => r.label).join("·")}`;
+/** 「함량」이 처음 나오는 자리에 붙이는 풀이 */
+export const AMOUNT_GLOSS = "제품에 든 성분의 양";
+/** 풀이가 아직 없는 낱말(바로 뒤에 「:」이나 「(」가 오면 이미 풀어 쓴 것) */
+const BARE_SAFETY = /안전 규칙(?![:(])/;
+// 「고함량」 같은 광고 문구 속 낱말은 풀지 않는다
+const AMOUNT = /(?<!고)함량/;
+const BARE_AMOUNT = /(?<!고)함량(?![:(])/;
+
+/**
+ * 요약 한 장을 읽는 순서(결론 → 걸리는 점 → 맞는 점 → 모르는 점)로 보아 처음 나오는 낱말 하나에만 풀이를 괄호로 붙인다.
+ * 이미 풀어 쓴 줄(「항상 보는 안전 규칙: …」)이 먼저 나오면 더 붙이지 않는다
+ */
+function glossFirst(f: Pick<Fit, "headline" | "bad" | "good" | "unknown">, any: RegExp, bare: RegExp, glossed: string): void {
+  const add = (t: string) => t.replace(bare, glossed);
+  if (any.test(f.headline)) {
+    if (bare.test(f.headline)) f.headline = add(f.headline);
+    return;
+  }
+  for (const pt of [...f.bad, ...f.good, ...f.unknown]) {
+    if (any.test(pt.text)) {
+      if (bare.test(pt.text)) pt.text = add(pt.text);
+      return;
+    }
+    if (pt.sub && any.test(pt.sub)) {
+      if (bare.test(pt.sub)) pt.sub = add(pt.sub);
+      return;
+    }
+  }
 }

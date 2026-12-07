@@ -33,6 +33,7 @@ export function TopBar(
   return (
     <div className="top" hidden={!home}>
       {home ? <button type="button" className="logo" aria-label="성분 비서">성분 비서</button> : null}
+      {home ? <span className="logo-tag">화장품 전성분을 내 기준으로 확인해요</span> : null}
     </div>
   );
 }
@@ -208,7 +209,7 @@ export function Sheet(
         <div className="sh">
           <b>{title}</b>
           <button type="button" className="close" aria-label="닫기" onClick={onClose} ref={close}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
           </button>

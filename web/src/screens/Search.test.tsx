@@ -146,7 +146,8 @@ describe("고민 낱말만 넣으면 고민 화면으로 넘긴다", () => {
   });
 
   it("고민을 2개 읽으면 넘어가지 않고 고민 카드 2장을 보여 준다(「건조하고 가끔 붉어져요」)", () => {
-    const products = [...MANY, mk({ id: "R1", brand: "시험", displayName: "시험 진정 세럼", cat: "세럼", inci: ["정제수", "병풀추출물"] })];
+    // 고민 성분은 홈·고민 화면과 같은 함수로 센다(판테놀만 든 토너 70개도 건조 결과다). 고민 성분이 둘 든 세럼이 앞에 온다
+    const products = [...MANY, mk({ id: "R1", brand: "시험", displayName: "시험 진정 세럼", cat: "세럼", inci: ["정제수", "병풀추출물", "나이아신아마이드"] })];
     const r = renderSearch(search("건조하고 가끔 붉어져요"), fakeData({ products }));
     expect(at(r)).toBe("/search?q=건조하고 가끔 붉어져요");
     expect(jumps(r.container)).toEqual(["고민건조", "고민붉은기"]);
@@ -242,12 +243,12 @@ describe("영어·오타·결과 없음", () => {
     getByText("‘쎄라마이드’ 대신 ‘세라마이드’로 찾았어요.");
     expect(names(container)).toEqual(["시험 수분 크림"]);
   });
-  it("결과가 없으면 검색어를 되읽고, 전성분으로 확인하기와 물어보기에 그대로 묻기를 준다", () => {
+  it("결과가 없으면 검색어를 되읽고, 전성분으로 확인하기와 이대로 물어보기를 준다", () => {
     const ask = listenAsk();
     off = ask.off;
     const r = renderSearch(search("없는제품이름"));
     r.getByText("‘없는제품이름’으로 찾은 제품이 없어요. 전성분을 붙여 넣으면 바로 확인할 수 있어요.");
-    fireEvent.click(r.getByRole("button", { name: "물어보기에 그대로 묻기" }));
+    fireEvent.click(r.getByRole("button", { name: "이대로 물어보기" }));
     expect(ask.texts).toEqual(["없는제품이름"]);
     fireEvent.click(r.getByRole("button", { name: "전성분으로 확인하기" }));
     expect(at(r)).toBe("/check");
@@ -432,3 +433,29 @@ describe("뒤로 왔을 때", () => {
 
 // TEST_PRODUCTS 는 위 「실제 제품 자료」 테스트가 쓴다
 void TEST_PRODUCTS;
+
+describe("검색: 웹 동작 고친 것(2026-12 재시찰)", () => {
+  it("「토너」 검색에 제품 종류 이름과 같은 성분(전성분에 잘못 적힌 「토너」)을 성분 칩으로 세우지 않는다", () => {
+    const products = [...MANY, mk({ id: "T1", brand: "시험", displayName: "시험 이상한 크림", cat: "크림", inci: ["정제수", "토너"] })];
+    const r = renderSearch(search("토너"), fakeData({ products }));
+    expect(jumps(r.container).some((j) => j?.includes("토너"))).toBe(false);
+  });
+
+  it("영문 브랜드(dalba)로 준비 중 제품도 찾는다", () => {
+    pendingState.list = [{ ...pend("D9", "퍼스트 스프레이 세럼", "세럼"), brand: "달바", key: "달바퍼스트스프레이세럼세럼" }];
+    const r = renderSearch(search("dalba"));
+    expect(names(r.container)).toEqual(["달바 퍼스트 스프레이 세럼"]);
+  });
+
+  it("준비 중 제품에 전성분을 넣어 확인했으면, 검색 목록 줄에도 그 결과(걸리는 성분·확인했다는 말)가 남는다", () => {
+    pendingState.list = [pend("P9", "확인한 토너"), pend("P8", "안 한 토너")];
+    sessionStorage.setItem("seongbun.check.for.P9", JSON.stringify({ text: "정제수, 향료", inci: ["정제수", "향료"], pct: {} }));
+    const r = renderSearch(search("준비"), fakeData({ products: MANY, rules: new Set<RuleId>(["frag"]) }));
+    const rows = [...r.container.querySelectorAll("[aria-label='전성분 준비 중'] .row")];
+    const checked = rows.find((x) => x.textContent!.includes("확인한 토너"))!;
+    expect(checked.textContent).toContain("내가 넣은 전성분으로 확인했어요");
+    expect(checked.querySelector(".fact.out")!.textContent).toContain("향료");
+    const other = rows.find((x) => x.textContent!.includes("안 한 토너"))!;
+    expect(other.textContent).toContain("전성분 준비 중");
+  });
+});

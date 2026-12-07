@@ -162,7 +162,7 @@ export function ProductResults(
               : null}
             <div className="filterbar">
               {/* 「전체」는 위 종류 줄에 한 번만 둔다. 여기는 켜고 끄는 단추 하나 */}
-              {noRules ? <span /> : (
+              {noRules || (!passOnly && pc === 0) ? <span /> : (
                 <div className="seg">
                   <button type="button" aria-pressed={passOnly} onClick={() => update({ passOnly: !passOnly, shown: PAGE })}>
                     걸리는 성분 없는 것만 {pc}

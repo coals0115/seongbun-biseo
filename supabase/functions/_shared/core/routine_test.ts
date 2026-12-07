@@ -108,3 +108,11 @@ Deno.test("메이크업·립·바디·헤어는 루틴 목록에 넣지 않는�
   assertEquals(routine([...ps, mk("T", "토너")], "am").map((x) => x.product.id), ["T"]);
   assertEquals(routine([...ps, mk("T", "토너")], "pm").map((x) => x.product.id), ["T"]);
 });
+
+Deno.test("저녁 루틴: 같은 토너끼리는 「세안 직후」 토너가 레티놀 토너보다 먼저", () => {
+  // id 순으로는 레티놀 토너(A)가 앞이지만, 세안 직후에 바르는 토너(Z)를 먼저 둔다
+  const retToner = { ...ret, id: "A", cat: "토너" };
+  const bha = { ...ret, id: "Z", cat: "토너", pa: null, name: "각질 토너", inci: ["정제수", "살리실릭애씨드"] };
+  const r = routine([retToner, bha], "pm");
+  assertEquals(r.map((x) => [x.product.id, x.why]), [["Z", "세안 직후"], ["A", "빛에 분해돼서 저녁에"]]);
+});

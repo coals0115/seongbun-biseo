@@ -62,7 +62,7 @@ function NotFound({ text, onAsk, onCheck }: { text: string; onAsk: () => void; o
     <div className="nofound">
       <p>{text}</p>
       <button type="button" className="btn-line primary" onClick={onCheck}>전성분으로 확인하기</button>
-      <button type="button" className="btn-line" onClick={onAsk}>물어보기에 그대로 묻기</button>
+      <button type="button" className="btn-line" onClick={onAsk}>이대로 물어보기</button>
     </div>
   );
 }
@@ -231,7 +231,8 @@ export default function Search() {
         ...suggestIngredients(index, raw, 6).map((e) => e.name),
       ];
       for (const name of names) {
-        if (seen.has(name)) continue;
+        // 제품 종류 이름과 같은 성분 이름(전성분에 잘못 적힌 「토너」)은 성분 칩으로 세우지 않는다
+        if (seen.has(name) || isCatWord(products, name)) continue;
         seen.add(name);
         const n = count.get(name) ?? 0;
         out.push({ key: `i:${name}`, kind: "성분", title: ingLabel(name, commonNameOf(name)), sub: n ? `든 제품 ${n}개` : "성분 설명 보기", to: `/ing/${encodeURIComponent(name)}` });

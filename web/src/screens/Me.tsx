@@ -18,7 +18,7 @@ import {
 import { ingIndex, ingKey, suggestIngredients } from "../data/ingIndex";
 import { useAppData, useProductMap } from "../state";
 import { Fold, Sec, Toast, TopBar } from "../components/layout";
-import { SaveAccount } from "../components/SaveAccount";
+import { PrivacyLink, SaveAccount } from "../components/SaveAccount";
 import { CONCERN_IDS, ConcernPicker, SAVE_FAIL } from "../components/pickers";
 import { ProductList } from "../components/ProductRow";
 import { Grade, Stamp } from "../components/verdict";
@@ -137,12 +137,17 @@ export default function Me() {
       },
     );
   };
+  /**
+   * 이 화면에서 사용자가 무언가를 눌렀나. 화면을 열기만 했을 때 저장된 기준을 늦게 읽어 와 rules 가 바뀌어도
+   * 「판정이 바뀐 제품」을 알리지 않는다(바꾼 것이 없는데 알림이 뜬다)
+   */
+  const touched = useRef(false);
   // 스위치 밖에서 기준이 바뀐 때(고민 칩이 「모공 막는 성분 감점」을 같이 켰을 때)도 바뀐 제품을 알린다
   const prevRules = useRef(rules);
   useEffect(() => {
     const before = prevRules.current;
     prevRules.current = rules;
-    if (own.current > 0 || sameSet(before, rules)) return;
+    if (!touched.current || own.current > 0 || sameSet(before, rules)) return;
     report(before, rules);
     // 기준이 바뀐 때만 본다
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -243,9 +248,18 @@ export default function Me() {
   return (
     <>
       <TopBar />
-      <main className="screen">
+      <main
+        className="screen"
+        onClickCapture={() => {
+          touched.current = true;
+        }}
+        onSubmitCapture={() => {
+          touched.current = true;
+        }}
+      >
         <h1 className="hello">내 피부</h1>
         <p className="note">여기서 고른 대로 모든 화면의 제품을 다시 판정해요</p>
+        <SaveAccount />
 
         <div data-sec="concerns">
           <Sec label="내 고민" />
@@ -351,7 +365,7 @@ export default function Me() {
           </dl>
         </div>
 
-        <SaveAccount />
+        <PrivacyLink />
 
         {changedPs.length
           ? (

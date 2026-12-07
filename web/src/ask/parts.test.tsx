@@ -3,7 +3,8 @@ import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { fakeData } from "../screens/testkit";
 import { AppDataContext } from "../state";
-import { InlineText, ToolPart } from "./parts";
+import { CONCERN, concernsFromText, type ConcernId } from "@core/mod.ts";
+import { InlineText, suggestions, ToolPart } from "./parts";
 
 describe("ToolPart checkRoutine", () => {
   const out = {
@@ -75,5 +76,14 @@ describe("InlineText", () => {
   it("줄 머리 # 제목 기호를 뗀다", () => {
     const { container } = render(<p><InlineText line="## 근거 요약" /></p>);
     expect(container.textContent).toBe("근거 요약");
+  });
+});
+
+describe("suggestions: 고민별 예시 질문", () => {
+  it("고민마다의 첫 질문은 그 고민 낱말로 읽힌다(서버가 같은 코어 낱말로 고민을 읽는다)", () => {
+    for (const c of Object.keys(CONCERN) as ConcernId[]) {
+      const q = suggestions({}, false, [c])[0];
+      expect(concernsFromText(q).map((x) => x.id), `${c}: ${q}`).toContain(c);
+    }
   });
 });

@@ -32,6 +32,23 @@ const RULES = new Set<RuleId>(["frag", "alc", "talc"]);
 const row = (p: Product, over = {}, props = {}) =>
   renderAt("/", "/", <ProductRow p={p} {...props} />, fakeData({ products: ALL, rules: RULES, concerns: ["acne", "dry"], ...over }));
 
+describe("ProductRow: 제외된 줄", () => {
+  it("제외된 제품 줄에는 맞는 점 체크를 붙이지 않는다(「✓ 민감 성분」과 「제외」가 한 줄에 같이 서지 않게)", () => {
+    const fragSens = mk({ id: "FS", displayName: "시험 향 진정 토너", inci: ["정제수", "판테놀", "세라마이드엔피", "레몬머틀잎오일"] });
+    const r = row(fragSens, { concerns: ["sens"] });
+    expect(r.container.querySelector(".fact.good")).toBeNull();
+    expect(r.container.querySelector(".fact.out")!.textContent).toContain("레몬머틀잎오일");
+    // 같은 제품도 향 피하기를 끄면 맞는 점을 적는다
+    r.unmount();
+    const off = row(fragSens, { concerns: ["sens"], rules: new Set<RuleId>() });
+    expect(off.container.querySelector(".fact.good")!.textContent).toMatch(/민감 성분 2/);
+  });
+  it("focus: 성분으로 묶은 칸에서는 그 성분을 맞는 점 줄에 짚는다", () => {
+    const r = row(ACNE, { concerns: ["acne"] }, { focus: "나이아신아마이드" });
+    expect(r.container.querySelector(".fact.good")!.textContent).toContain("· 나이아신아마이드");
+  });
+});
+
 describe("ProductRow: 줄마다 다른 것만 쓴다", () => {
   it("통과한 줄에는 판정 배지가 없고, 맞는 점도 없으면 브랜드·종류를 적는다", () => {
     const r = row(PLAIN);

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { CONCERN, customRuleId, type ConcernId, type RuleId } from "@core/mod.ts";
 import { AppDataContext, type AppData } from "../state";
-import { findIng } from "../lib/fit";
+import { concernProducts, findIng, hasFragrance } from "../lib/fit";
 import Home, { slotNow } from "./Home";
 import { fakeData, TEST_PRODUCTS } from "./testkit";
 
@@ -179,6 +179,21 @@ describe("홈 / — 고민이 있을 때", () => {
     const n = having("acne").length;
     await press(r.getByRole("button", { name: `${n}개 보기` }));
     expect(r.getByTestId("where").textContent).toBe("/concern/acne");
+  });
+
+  it("묶음의 제품 수는 고민 화면·검색과 같은 함수(concernProducts)로 센다", () => {
+    const r = home({ concerns: ["dry", "red"] });
+    for (const c of ["dry", "red"] as ConcernId[]) {
+      const n = concernProducts(TEST_PRODUCTS, [c]).length;
+      r.getByRole("button", { name: `${n.toLocaleString("ko-KR")}개 보기` });
+    }
+  });
+
+  it("붉은기 고민 묶음 1위에는 향 성분이 든 제품을 두지 않는다(향 피하기를 꺼 둬도)", () => {
+    const r = home({ concerns: ["red"] });
+    const first = within(r.getByLabelText("붉은기에 맞는 제품")).getAllByRole("button")[0];
+    const p = TEST_PRODUCTS.find((x) => first.getAttribute("aria-label")!.startsWith(x.displayName + ","))!;
+    expect(hasFragrance(p.inci)).toBe(false);
   });
 
   it("내 피부 한 줄에 고민 이름과 켠 기준 수가 있고, 「바꾸기」는 내 피부로 간다", async () => {

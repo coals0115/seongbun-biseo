@@ -81,9 +81,26 @@ describe("내 피부 /me", () => {
     const before = fakeData({ concerns: [] });
     const hit = TEST_PRODUCTS.filter((p) => judge(p, new Set<RuleId>()).level !== judge(p, new Set<RuleId>(["come"])).level);
     expect(hit.length).toBeGreaterThan(0);
-    const { rerenderWith, findByText } = renderAt("/me", "/me", <Me />, before);
+    const { rerenderWith, findByText, getByRole } = renderAt("/me", "/me", <Me />, before);
+    // 이 화면에서 고민 칩을 눌렀다(저장이 끝나 기준이 바뀌어 들어온다)
+    fireEvent.click(getByRole("button", { name: "여드름·트러블" }));
     rerenderWith(fakeData({ concerns: ["acne"], rules: new Set<RuleId>(["come"]) }));
     await findByText(`판정이 바뀐 제품이 ${hit.length}개 있어요`);
+  });
+
+  it("화면을 열기만 했을 때 저장된 기준을 늦게 읽어 와도 「판정이 바뀐 제품」 알림을 띄우지 않는다", async () => {
+    const { rerenderWith, queryByText } = renderAt("/me", "/me", <Me />, fakeData({ concerns: [] }));
+    rerenderWith(fakeData({ concerns: ["dry", "red"], rules: new Set<RuleId>(["frag", "alc"]) }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(queryByText(/판정이 바뀐 제품/)).toBeNull();
+  });
+
+  it("붉은기를 고르면 향 피하기를 같이 켜고, 켰다고 알린다", async () => {
+    const setRule = vi.fn(async () => {});
+    const { getByRole, findByText } = renderAt("/me", "/me", <Me />, fakeData({ setRule }));
+    fireEvent.click(getByRole("button", { name: "붉은기" }));
+    expect(setRule).toHaveBeenCalledWith("frag", true);
+    await findByText("향료·착향제·에센셜오일 제외도 같이 켰어요. 내 피부에서 끌 수 있어요.");
   });
 
   it("「트러블이 덜 나게 고르고 싶어요」 스위치는 여드름·트러블 고민과 묶여 있다", () => {

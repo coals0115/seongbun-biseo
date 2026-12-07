@@ -1,11 +1,12 @@
 // 트러블 났을 때 (프로토타입 vCare): 지금 할 일, 하지 마세요, 약국·병원에서 물어볼 것. 집에서 다룰 단계가 아니면 피부과 안내
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { CARE, CARE_DRUG_NOTE, type CareState, CONCERN, type ConcernId, cosmeticIngsForCare, drugsForCare, TOPIC } from "@core/mod.ts";
+import { CARE, CARE_DRUG_NOTE, type CareState, CONCERN, type ConcernId, cosmeticIngsForCare, drugsForCare, type Product, TOPIC } from "@core/mod.ts";
 import { HowLink, HowSheet } from "../components/HowSheet";
 import { Sec, TopBar } from "../components/layout";
 import { ProductList } from "../components/ProductRow";
 import { useDrugs } from "../data/drugs";
+import { ingAmountLine } from "../data/ingAmount";
 import { sortHits } from "../data/search";
 import { findIng, rowFit } from "../lib/fit";
 import { glosser, withIGa } from "../lib/words";
@@ -55,6 +56,21 @@ const CARE_CONCERN: ConcernId = "acne";
 const TOP = 3;
 
 /**
+ * 성분으로 묶은 칸의 순서: 제외는 맨 뒤, 그다음 그 성분이 전성분 앞에 있는 제품(많이 든 제품)부터. 자리가 같으면 추천순 그대로.
+ * 추천순만 쓰면 그 성분이 52번째에 든 제품이 다른 고민 성분 덕에 1위가 된다
+ */
+export function byPosition<T extends { p: Product; level: string }>(rows: T[], inci: string): T[] {
+  const at = (p: Product) => {
+    const w = findIng(p.inci, inci);
+    return w ? p.inci.indexOf(w) : Infinity;
+  };
+  return rows
+    .map((r, i) => ({ r, i, at: at(r.p) }))
+    .sort((a, b) => Number(a.r.level === "out") - Number(b.r.level === "out") || a.at - b.at || a.i - b.i)
+    .map((x) => x.r);
+}
+
+/**
  * 약 말고 화장품으로 이어 가는 길(설계서 4.5). 어떤 성분으로 이을지는 코어가 고민 표와 근거 정리에서 고른다(좁쌀 → 살리실산).
  * 성분을 주는 상태는 그 성분이 든 제품 3개를 추천순으로 바로 보이고, 성분을 주지 않는 상태는 제품을 권하지 않고 고민 화면으로 가는 한 줄만 둔다.
  * 그 성분이 든 제품이 하나도 없거나 아직 못 읽었으면 그리지 않는다
@@ -75,8 +91,11 @@ function CosmeticLink({ state }: { state: CareState }) {
   const g = glosser();
   const list = ings.map((x) => {
     const has = products.filter((p) => findIng(p.inci, x.inci));
-    const top = sortHits(has.map((p) => ({ p, byName: false, ...rowFit(p, rules, [CARE_CONCERN]) })), "best").slice(0, TOP).map((r) => r.p);
-    return { ...x, n: has.length, top };
+    const top = byPosition(sortHits(has.map((p) => ({ p, byName: false, ...rowFit(p, rules, [CARE_CONCERN]) })), "best"), x.inci)
+      .slice(0, TOP).map((r) => r.p);
+    // 줄마다 묶은 성분을 이름으로 짚는다(「살리실산 · 함량 모름 · 전성분 3번째」)
+    const why = Object.fromEntries(top.map((p) => [p.id, `${x.name} · ${ingAmountLine(p, [x.inci]) ?? "들어 있음"}`]));
+    return { ...x, n: has.length, top, why };
   }).filter((x) => x.n > 0);
   if (!list.length) return null;
   return (
@@ -90,7 +109,7 @@ function CosmeticLink({ state }: { state: CareState }) {
               <b>{x.name}</b> · {g(TOPIC[x.topicId].line)}
               {r ? ` 연구로 확인된 함량은 ${r.min === r.max ? r.min : `${r.min}-${r.max}`}${r.unit}예요.` : ""}
             </p>
-            <ProductList products={x.top} concerns={[CARE_CONCERN]} amountOf={[x.inci]} label={`${withIGa(x.name)} 든 화장품`} />
+            <ProductList products={x.top} concerns={[CARE_CONCERN]} why={x.why} focus={x.inci} label={`${withIGa(x.name)} 든 화장품`} />
             {x.n > x.top.length
               ? (
                 <button type="button" className="btn-line" onClick={() => navigate(`/concern/${CARE_CONCERN}?ing=${encodeURIComponent(x.inci)}`)}>

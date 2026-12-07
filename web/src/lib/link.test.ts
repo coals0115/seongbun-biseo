@@ -2,6 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   accountState,
   ALREADY_LINKED,
+  clearCarry,
+  displayName,
+  readCarry,
+  startGoogle,
+  stashCarry,
   isOAuthReturn,
   LINK_FAIL,
   linkGoogle,
@@ -107,5 +112,60 @@ describe("signInGoogle", () => {
       .toEqual({ ok: false, message: SIGNIN_FAIL });
     expect(await signInGoogle(client(vi.fn().mockRejectedValue(new Error("net"))), loc))
       .toEqual({ ok: false, message: SIGNIN_FAIL });
+  });
+});
+
+describe("startGoogle: 기록을 잃지 않는 길을 고른다", () => {
+  const client = (session: { user: { is_anonymous: boolean } } | null) => {
+    const linkIdentity = vi.fn().mockResolvedValue({ error: null });
+    const signInWithOAuth = vi.fn().mockResolvedValue({ error: null });
+    const c = {
+      auth: {
+        linkIdentity,
+        signInWithOAuth,
+        getUser: vi.fn(),
+        getSession: vi.fn().mockResolvedValue({ data: { session } }),
+      },
+    };
+    return { c, linkIdentity, signInWithOAuth };
+  };
+  const home = { origin: "https://app.example" };
+
+  it("세션이 없으면(처음 온 사람·로그아웃한 사람) 구글 로그인, 홈으로 돌아온다", async () => {
+    const { c, linkIdentity, signInWithOAuth } = client(null);
+    expect(await startGoogle(false, c, home)).toEqual({ ok: true });
+    expect(linkIdentity).not.toHaveBeenCalled();
+    expect(signInWithOAuth).toHaveBeenCalledWith({ provider: "google", options: { redirectTo: "https://app.example/" } });
+  });
+
+  it("익명이고 이 기기에 기록이 있으면 그 사용자에 구글을 붙인다(linkIdentity)", async () => {
+    const { c, linkIdentity, signInWithOAuth } = client({ user: { is_anonymous: true } });
+    await startGoogle(true, c, home);
+    expect(linkIdentity).toHaveBeenCalledWith({ provider: "google", options: { redirectTo: "https://app.example/" } });
+    expect(signInWithOAuth).not.toHaveBeenCalled();
+  });
+
+  it("익명이지만 기록이 없으면 붙일 것이 없으니 구글 로그인", async () => {
+    const { c, linkIdentity, signInWithOAuth } = client({ user: { is_anonymous: true } });
+    await startGoogle(false, c, home);
+    expect(linkIdentity).not.toHaveBeenCalled();
+    expect(signInWithOAuth).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("displayName", () => {
+  it("구글 이름 → 메일 앞부분", () => {
+    expect(displayName({ email: "a@b.c", user_metadata: { full_name: "김민지" } })).toBe("김민지");
+    expect(displayName({ email: "minji@gmail.com", user_metadata: {} })).toBe("minji");
+    expect(displayName(null)).toBeNull();
+  });
+});
+
+describe("들고 가기(carry)", () => {
+  it("적어 둔 것을 읽고 지운다", () => {
+    stashCarry({ from: "u1", concerns: ["acne"], rules: ["frag"], refs: {}, shelf: ["A1"] });
+    expect(readCarry()).toEqual({ from: "u1", concerns: ["acne"], rules: ["frag"], refs: {}, shelf: ["A1"] });
+    clearCarry();
+    expect(readCarry()).toBeNull();
   });
 });
