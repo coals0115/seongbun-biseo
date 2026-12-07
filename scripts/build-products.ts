@@ -162,7 +162,12 @@ export function build(list: ListRow[], details: DetailRow[]): { rows: Map<string
     }
     const find = (test: (k: string) => boolean) => [...items].find(([k]) => test(k))?.[1] ?? "";
     const inciText = find((k) => k.includes("모든 성분") || k.includes("전성분")) || find((k) => k.includes("성분") && !k.includes("주의"));
-    const { inci, pct: inciPct } = parseInciText(inciText);
+    const parsed = parseInciText(inciText);
+    // 고시표 글의 줄바꿈 때문에 이름 가운데에 공백이 끼는 일이 있다(「소듐아세틸레 이티드하이알루로네이트」).
+    // 표준명은 붙여 쓰므로 공백을 없애 같은 성분으로 모은다
+    const squash = (n: string) => n.replace(/\s+/g, "");
+    const inci = [...new Set(parsed.inci.map(squash))];
+    const inciPct = Object.fromEntries(Object.entries(parsed.pct).map(([k, v]) => [squash(k), v]));
     // 전성분이 없거나(「상세페이지 참조」) 여러 구성품이 섞여 성분으로 읽히지 않으면 뺀다
     if (inci.length < 3) {
       skip("전성분 없음");

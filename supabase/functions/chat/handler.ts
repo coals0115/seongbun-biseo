@@ -299,6 +299,10 @@ function routeFor(llm: Llm | null): GraphDeps["route"] {
   };
 }
 
+/** 한 사람이 물어볼 수 있는 횟수: 10분에 20번, 하루 200번 */
+export const ASK_LIMIT_10MIN = 20;
+export const ASK_LIMIT_DAY = 200;
+
 export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Response> {
   const route = routeFor(deps.llm);
   return async (req) => {
@@ -339,6 +343,16 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
     } catch (e) {
       logError("user_rules_error", e);
       return errorResponse(503, "내 기준을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요");
+    }
+    // 한 사람이 짧은 시간에 너무 많이 물으면 거절한다(모델 키 남용 막기). 기록을 못 하면 막지 않고 지나간다
+    if (deps.llm) {
+      try {
+        const used = await store.askTick();
+        if (used.recent > ASK_LIMIT_10MIN) return errorResponse(429, "질문이 많아서 잠깐 쉬어 가요. 10분쯤 뒤에 다시 물어봐 주세요");
+        if (used.day > ASK_LIMIT_DAY) return errorResponse(429, "오늘 물어볼 수 있는 횟수를 다 썼어요. 내일 다시 물어봐 주세요");
+      } catch (e) {
+        logError("ask_tick_error", e);
+      }
     }
     const ctx: ToolCtx = { store, embed: deps.llm?.embed ?? noKeyEmbed, rules: new Set(rules) };
     const graph = buildGraph({

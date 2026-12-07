@@ -51,7 +51,16 @@ export function lawFrom(items: { id: string; title: string; url: string; text: s
 
 /** 서비스 근거 정리를 만들 때 읽는 앱 데이터(prototype.json)의 부분. */
 export interface ServiceData {
-  TOPIC: Record<string, { name: string; alias: string; line: string; home: [number, string]; rows: [string, number, string, string][]; sum: string }>;
+  TOPIC: Record<string, {
+    name: string;
+    alias: string;
+    line: string;
+    home: [number, string];
+    rows: [string, number, string, string][];
+    sum: string;
+    range?: { min: number; max: number; unit: string; note: string } | null;
+    caution?: string | null;
+  }>;
   COMBO: { id: string; a: string; b: string; claim: string; act: string; type: string; ev: string; say: string; src: string }[];
   ACTN: Record<string, string>;
   CARE: Record<string, { t: string; d: string; steps: [string, string][]; dont: string; asks: [string, string, string][]; doctor?: string }>;
@@ -79,7 +88,9 @@ export function serviceFrom(d: ServiceData): SourceDoc[] {
       title: `${t.name} 근거 정리 (성분 비서)`,
       url: `${SITE}/topic/${id}`,
       pmid: null,
-      text: `${t.name} (${t.alias})\n\n${t.line} 한 줄 판정: ${t.home[1]}.\n\n${rows.join("\n")}\n\n${t.sum}`,
+      text: `${t.name} (${t.alias})\n\n${t.line} 한 줄 판정: ${t.home[1]}.\n\n${rows.join("\n")}\n\n${t.sum}` +
+        (t.range ? `\n연구로 확인된 농도: ${t.range.min === t.range.max ? t.range.min : `${t.range.min}-${t.range.max}`}${t.range.unit}. ${t.range.note}` : "") +
+        (t.caution ? `\n쓸 때 지킬 것: ${t.caution}` : ""),
     });
   }
   for (const c of d.COMBO) {

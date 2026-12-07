@@ -20,7 +20,8 @@ vi.mock("../lib/supabase", () => {
     calls.range.push([a, b]);
     return { data: rowsFor(a), error: null };
   };
-  return { supabase: { from: () => builder } };
+  // 색인 파일은 없는 것으로 둔다(주소가 비어 fetch 가 실패 → 표를 쪽 단위로 읽는다)
+  return { supabase: { from: () => builder }, supabaseUrl: "http://127.0.0.1:9" };
 });
 
 import { clearProductCache, loadProducts, searchProducts } from "./products";

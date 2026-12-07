@@ -1,0 +1,379 @@
+[
+  {
+    "topic": "bha",
+    "cite": "Zander 1992",
+    "pmid": "1535287",
+    "title": "Treatment of acne vulgaris with salicylic acid pads.",
+    "year": 1992,
+    "design": "임상 연구 4건과 면포 용해 시험을 묶은 고찰(위약 대조 3건)",
+    "n": null,
+    "result": "0.5%와 2% 살리실산 용액 패드가 위약 대조 연구 3건에서 여드름 병변 수를 줄였고, 부작용은 일부에서 생긴 가벼운 국소 자극이었다.",
+    "used_in": [
+      "여드름 병변",
+      "range",
+      "caution"
+    ]
+  },
+  {
+    "topic": "bha",
+    "cite": "Ye 2024",
+    "pmid": "38590107",
+    "title": "2% supramolecular salicylic acid hydrogel vs. adapaline gel in mild to moderate acne vulgaris treatment: A multicenter, randomized, evaluator-blind, parallel-controlled trial.",
+    "year": 2024,
+    "design": "다기관 무작위 평가자 맹검 병행 대조 시험(대조: 아다팔렌 젤)",
+    "n": "500명(시험군 249, 대조군 251)",
+    "result": "12주 치료 뒤 호전율이 2% 초분자 살리실산 하이드로젤 51.01%, 아다팔렌 젤 43.10%로 유의한 차이가 없었다(p=0.0831).",
+    "used_in": [
+      "아다팔렌과 비교"
+    ]
+  },
+  {
+    "topic": "bha",
+    "cite": "코크란 2020",
+    "pmid": "32356369",
+    "title": "Topical azelaic acid, salicylic acid, nicotinamide, sulphur, zinc and fruit acid (alpha-hydroxy acid) for acne.",
+    "year": 2020,
+    "design": "코크란 체계적 문헌고찰·메타분석(무작위 대조 시험)",
+    "n": "49건 3880명(전체), 살리실산 대 트레티노인은 1건 46명",
+    "result": "살리실산과 트레티노인 사이에 환자 평가 호전에 차이가 거의 없을 수 있으나 근거의 질이 낮았고, 다른 비교는 근거의 질이 낮거나 매우 낮았다.",
+    "used_in": [
+      "다른 여드름약과 비교"
+    ]
+  },
+  {
+    "topic": "bha",
+    "cite": "Liu 2025",
+    "pmid": "40682377",
+    "title": "Clinical Efficacy of a Salicylic Acid-Containing Gel on Acne Management and Skin Barrier Function: A 21-Day Prospective Study.",
+    "year": 2025,
+    "design": "단일 기관 전향 임상 연구(대조군 없음)",
+    "n": "42명",
+    "result": "살리실산 젤을 하루 2번 21일 쓴 뒤 피지가 23.65% 줄고 IGA 점수가 23.81% 나아졌다. 초록에 농도는 없다.",
+    "used_in": [
+      "피지 줄이기"
+    ]
+  },
+  {
+    "topic": "bha",
+    "cite": "Kornhauser 2009",
+    "pmid": "19411163",
+    "title": "The effects of topically applied glycolic acid and salicylic acid on ultraviolet radiation-induced erythema, DNA damage and sunburn cell formation in human skin.",
+    "year": 2009,
+    "design": "사람 대상 기제 대조 시험(등 부위, 3.5주)",
+    "n": "14명",
+    "result": "2% 살리실산은 자외선 홍반·DNA 손상·일광화상 세포를 유의하게 바꾸지 않았고, 10% 글라이콜릭애씨드는 자외선 민감도를 높였다.",
+    "used_in": [
+      "참고(햇빛 민감도)"
+    ]
+  },
+  {
+    "topic": "aha",
+    "cite": "Stiller 1996",
+    "pmid": "8651713",
+    "title": "Topical 8% glycolic acid and 8% L-lactic acid creams for the treatment of photodamaged skin. A double-blind vehicle-controlled clinical trial.",
+    "year": 1996,
+    "design": "단일 기관 무작위 이중맹검 기제 대조 시험(22주)",
+    "n": "74명",
+    "result": "얼굴 광손상이 1등급 이상 나아진 비율이 글라이콜릭 76%, 락틱 71%, 기제 40%였다(P<.05). 저자는 효과를 보통 정도로 평가했다.",
+    "used_in": [
+      "광노화(피부결·칙칙함)",
+      "range"
+    ]
+  },
+  {
+    "topic": "aha",
+    "cite": "Abels 2011",
+    "pmid": "21896132",
+    "title": "A 10% glycolic acid containing oil-in-water emulsion improves mild acne: a randomized double-blind placebo-controlled trial.",
+    "year": 2011,
+    "design": "무작위 이중맹검 위약 대조 시험(90일)",
+    "n": "120명(분석 115명)",
+    "result": "10% 글라이콜릭애씨드 크림(pH 4)을 하루 1번 쓴 군이 45일째부터 위약과 유의한 차이를 보였고 부작용은 위약과 차이가 없었다.",
+    "used_in": [
+      "가벼운 여드름",
+      "range"
+    ]
+  },
+  {
+    "topic": "aha",
+    "cite": "Thibault 1998",
+    "pmid": "9598014",
+    "title": "A double-blind randomized clinical trial on the effectiveness of a daily glycolic acid 5% formulation in the treatment of photoaging.",
+    "year": 1998,
+    "design": "무작위 이중맹검 위약 대조 시험(3개월)",
+    "n": "75명",
+    "result": "5% 글라이콜릭애씨드 크림이 피부결과 변색을 유의하게 개선했지만 주름 감소는 유의하지 않았다.",
+    "used_in": [
+      "주름",
+      "range"
+    ]
+  },
+  {
+    "topic": "aha",
+    "cite": "Dahl 1983",
+    "pmid": "6336928",
+    "title": "12% lactate lotion for the treatment of xerosis. A double-blind clinical evaluation.",
+    "year": 1983,
+    "design": "무작위 이중맹검 좌우 비교 시험(21일)",
+    "n": "60명",
+    "result": "12% 락테이트 로션, 5% 락틱애씨드 로션, 젖산 없는 보습 로션 모두 건조 점수를 유의하게 줄였고, 끊은 뒤에는 12% 락테이트가 더 오래 갔다.",
+    "used_in": [
+      "건조한 피부"
+    ]
+  },
+  {
+    "topic": "aha",
+    "cite": "Jacobs 2018",
+    "pmid": "30513536",
+    "title": "Effects of Topical Mandelic Acid Treatment on Facial Skin Viscoelasticity.",
+    "year": 2018,
+    "design": "대조군 없는 전후 비교 연구(4주)",
+    "n": "24명",
+    "result": "만델릭애씨드를 하루 2번 4주 바른 뒤 아래 눈꺼풀 피부 탄력이 25.4%, 단단함이 23.8% 늘었다. 초록에 농도는 없다.",
+    "used_in": [
+      "만델릭애씨드"
+    ]
+  },
+  {
+    "topic": "aha",
+    "cite": "Kaidbey 2003",
+    "pmid": "12713551",
+    "title": "Topical glycolic acid enhances photodamage by ultraviolet light.",
+    "year": 2003,
+    "design": "무작위 이중맹검 위약 대조 시험(등 부위, 4주)",
+    "n": "29명",
+    "result": "10% 글라이콜릭애씨드(pH 3.5)를 4주 바르면 일광화상 세포가 늘고 최소 홍반량이 낮아졌으며, 끊은 지 1주 뒤에는 차이가 없었다.",
+    "used_in": [
+      "caution"
+    ]
+  },
+  {
+    "topic": "aha",
+    "cite": "Tsai 2000",
+    "pmid": "10906645",
+    "title": "Effects of glycolic acid on light-induced skin pigmentation in Asian and caucasian subjects.",
+    "year": 2000,
+    "design": "이중맹검 위약 대조 좌우 비교 시험(3주)",
+    "n": "12명(아시아인 6, 백인 6)",
+    "result": "10% 글라이콜릭애씨드 젤을 바른 부위에서 UVB로 생긴 피부 착색이 늘었고, 저자는 AHA 제품에 자외선 차단 성분을 넣을 필요가 있다고 봤다.",
+    "used_in": [
+      "caution"
+    ]
+  },
+  {
+    "topic": "aza",
+    "cite": "Iraji 2007",
+    "pmid": "17456913",
+    "title": "Efficacy of topical azelaic acid gel in the treatment of mild-moderate acne vulgaris.",
+    "year": 2007,
+    "design": "무작위 이중맹검 기제 대조 시험(45일)",
+    "n": "60명",
+    "result": "20% 아젤라익산 젤이 총 병변 수를 60.6% 줄였고 위약은 19.9% 줄였다(P=0.002).",
+    "used_in": [
+      "여드름",
+      "range"
+    ]
+  },
+  {
+    "topic": "aza",
+    "cite": "Thiboutot 2003",
+    "pmid": "12789172",
+    "title": "Efficacy and safety of azelaic acid (15%) gel as a new treatment for papulopustular rosacea: results from two vehicle-controlled, randomized phase III studies.",
+    "year": 2003,
+    "design": "다기관 무작위 이중맹검 기제 대조 3상 시험 2건",
+    "n": "329명, 335명",
+    "result": "15% 젤의 염증 병변 감소가 58% 대 40%, 51% 대 39%로 기제보다 컸고, 홍반이 나아진 비율도 44% 대 29%, 46% 대 28%로 높았다.",
+    "used_in": [
+      "주사(붉은기·뾰루지)",
+      "range"
+    ]
+  },
+  {
+    "topic": "aza",
+    "cite": "Lowe 1998",
+    "pmid": "9829446",
+    "title": "Azelaic acid 20% cream in the treatment of facial hyperpigmentation in darker-skinned patients.",
+    "year": 1998,
+    "design": "다기관 무작위 이중맹검 기제 대조 병행 시험(24주)",
+    "n": null,
+    "result": "피부색이 짙은 환자에서 20% 크림이 기제보다 색소 강도를 더 줄였고(P=0.021), 화끈거림과 따가움은 기제보다 조금 더 많았다.",
+    "used_in": [
+      "기미·색소침착",
+      "range",
+      "caution"
+    ]
+  },
+  {
+    "topic": "aza",
+    "cite": "Gaudicheau 2026",
+    "pmid": "42572367",
+    "title": "Efficacy and safety of a novel anhydrous 0.1% retinal and 10% azelaic acid concentrate for blemish-prone skin: An eight-week randomized prospective split-face, vehicle-controlled study.",
+    "year": 2026,
+    "design": "무작위 기제 대조 반얼굴 시험(8주)",
+    "n": "23명(완료)",
+    "result": "레티날 0.1%와 아젤라익산 10%를 섞은 제품이 기제보다 전체 붉은기를 18.1%, 피부결을 5.6% 더 개선했다. 아젤라익산 단독군은 없었다.",
+    "used_in": [
+      "10% 화장품 농도"
+    ]
+  },
+  {
+    "topic": "aza",
+    "cite": "King 2023",
+    "pmid": "37550898",
+    "title": "A systematic review to evaluate the efficacy of azelaic acid in the management of acne, rosacea, melasma and skin aging.",
+    "year": 2023,
+    "design": "체계적 문헌고찰·메타분석(6주 이상 무작위 대조 시험)",
+    "n": "43건",
+    "result": "아젤라익산은 주사·여드름·기미에서 기제보다 효과가 있었고, 피부 노화를 평가한 무작위 대조 시험은 찾지 못했다.",
+    "used_in": [
+      "주름·노화"
+    ]
+  },
+  {
+    "topic": "txa",
+    "cite": "Janney 2019",
+    "pmid": "31057273",
+    "title": "A Randomized Controlled Study Comparing the Efficacy of Topical 5% Tranexamic Acid Solution versus 3% Hydroquinone Cream in Melasma.",
+    "year": 2019,
+    "design": "무작위 단일맹검 비교 시험(12주)",
+    "n": "100명",
+    "result": "12주 뒤 MASI 감소율이 5% 트라넥삼산 용액 27%, 3% 하이드로퀴논 크림 26.7%로 차이가 유의하지 않았고 환자 만족도는 트라넥삼산이 높았다.",
+    "used_in": [
+      "기미(하이드로퀴논과 비교)",
+      "range"
+    ]
+  },
+  {
+    "topic": "txa",
+    "cite": "Kanechorn 2012",
+    "pmid": "22506692",
+    "title": "Topical 5% tranexamic acid for the treatment of melasma in Asians: a double-blind randomized controlled clinical trial.",
+    "year": 2012,
+    "design": "무작위 이중맹검 기제 대조 반얼굴 시험(12주)",
+    "n": "23명(완료 21명)",
+    "result": "양쪽 모두 MASI가 줄었지만 5% 트라넥삼산 젤이 기제보다 낫지 않았고(p>0.05), 트라넥삼산 쪽에 홍반이 유의하게 많았다.",
+    "used_in": [
+      "기미(위약과 비교)",
+      "range",
+      "caution"
+    ]
+  },
+  {
+    "topic": "txa",
+    "cite": "Lee 2014",
+    "pmid": "24033822",
+    "title": "Reduction in facial hyperpigmentation after treatment with a combination of topical niacinamide and tranexamic acid: a randomized, double-blind, vehicle-controlled trial.",
+    "year": 2014,
+    "design": "무작위 이중맹검 기제 대조 시험(8주)",
+    "n": "42명(각 21명)",
+    "result": "나이아신아마이드 2%와 트라넥삼산 2%를 넣은 크림이 기제보다 색소 침착을 유의하게 더 줄였다(P<0.05).",
+    "used_in": [
+      "2% 화장품 농도",
+      "range"
+    ]
+  },
+  {
+    "topic": "txa",
+    "cite": "Sobhan 2023",
+    "pmid": "37213446",
+    "title": "A comparative study of 20% azelaic acid cream versus 5% tranexamic acid solution for the treatment of postinflammatory hyperpigmentation in patients with acne vulgaris: A single-blinded randomized clinical trial.",
+    "year": 2023,
+    "design": "무작위 단일맹검 비교 시험(12주)",
+    "n": "군당 30명 완료",
+    "result": "여드름 뒤 색소침착 지수가 두 군 모두 나아졌고 군 사이 차이는 없었으며, 첫 4주 부작용은 아젤라익산 쪽이 더 많았다.",
+    "used_in": [
+      "여드름 자국(색소)"
+    ]
+  },
+  {
+    "topic": "txa",
+    "cite": "메타분석 2024",
+    "pmid": "38843906",
+    "title": "Tranexamic acid as a therapeutic option for melasma management: meta-analysis and systematic review of randomized controlled trials.",
+    "year": 2024,
+    "design": "무작위 대조 시험의 체계적 문헌고찰·메타분석",
+    "n": "22건 1280명",
+    "result": "트라넥삼산이 기미 중증도를 유의하게 줄였고 MASI 감소는 먹는 약이 가장 컸으며 주사, 바르는 제형 순이었다. 연구 사이 이질성이 높았다.",
+    "used_in": [
+      "먹는 약과 비교"
+    ]
+  },
+  {
+    "topic": "arbutin",
+    "cite": "Morag 2015",
+    "pmid": "26119285",
+    "title": "A double-blind, placebo-controlled randomized trial of Serratulae quinquefoliae folium, a new source of β-arbutin, in selected skin hyperpigmentations.",
+    "year": 2015,
+    "design": "무작위 이중맹검 위약 대조 시험(8주)",
+    "n": "102명(시험군 54, 대조군 48)",
+    "result": "알부틴 2.51%가 든 추출물 크림을 쓴 뒤 색소 반점의 멜라닌이 줄었고, 기미 환자의 75.86%와 일광흑자 환자의 56.00%에서 밝아졌다.",
+    "used_in": [
+      "기미·잡티(추출물 크림)"
+    ]
+  },
+  {
+    "topic": "arbutin",
+    "cite": "Ertam 2008",
+    "pmid": "18837701",
+    "title": "Efficiency of ellagic acid and arbutin in melasma: a randomized, prospective, open-label study.",
+    "year": 2008,
+    "design": "무작위 공개 시험(위약군 없음, 세 가지 젤 비교)",
+    "n": "30명(알부틴 군 10명)",
+    "result": "알부틴 젤을 쓴 10명 모두에서 멜라닌 수치가 치료 전보다 유의하게 줄었다(P=0.05). 초록에 농도와 기간은 없다.",
+    "used_in": [
+      "기미(알부틴 젤)"
+    ]
+  },
+  {
+    "topic": "arbutin",
+    "cite": "Tantanasrigul 2025",
+    "pmid": "39555866",
+    "title": "The Efficacy of Topical Cosmetic Containing Alpha-Arbutin 5% and Kojic Acid 2% Compared With Triple Combination Cream for the Treatment of Melasma: A Split-Face, Evaluator-Blinded Randomized Pilot Study.",
+    "year": 2025,
+    "design": "무작위 평가자 맹검 반얼굴 예비 시험(12주, 추적 4주)",
+    "n": "30명",
+    "result": "알파알부틴 5%와 코직산 2% 크림은 3중 복합 크림과 멜라닌 지수·mMASI 변화에 차이가 없었고, 의사 종합 평가는 3중 복합 크림 쪽만 나아졌다.",
+    "used_in": [
+      "알파알부틴 5%"
+    ]
+  },
+  {
+    "topic": "arbutin",
+    "cite": "Gabhane 2025",
+    "pmid": "39943675",
+    "title": "Efficacy and Safety of a Topical Formulation Containing Trihydroxybenzoic Acid Glucoside and α-Arbutin, Applied Along With a Sunscreen: A Noncomparative, Prospective, Interventional Study in Indian Females With Facial Melasma or Dark Spots.",
+    "year": 2025,
+    "design": "대조군 없는 전향 공개 단일군 연구(90일)",
+    "n": "124명(분석 120명)",
+    "result": "트라이하이드록시벤조익애씨드글루코사이드 10%와 알파알부틴 2%를 자외선 차단제와 함께 쓴 뒤 색소 반점 멜라닌이 16.3%, mMASI가 18.4% 줄었다.",
+    "used_in": [
+      "알파알부틴 2%"
+    ]
+  },
+  {
+    "topic": "arbutin",
+    "cite": "SCCS 2015",
+    "pmid": "26482403",
+    "title": "Opinion of the Scientific Committee on Consumer Safety (SCCS)--Opinion on the safety of the use of β-arbutin in cosmetic products.",
+    "year": 2015,
+    "design": "규제 기관 안전성 의견",
+    "n": null,
+    "result": "베타알부틴은 하이드로퀴논 오염이 1 ppm 미만이면 얼굴 크림에 7%까지 안전하다고 봤다.",
+    "used_in": [
+      "caution"
+    ]
+  },
+  {
+    "topic": "arbutin",
+    "cite": "SCCS 2016",
+    "pmid": "26646661",
+    "title": "Opinion of the Scientific Committee on Consumer safety (SCCS)--Opinion on the safety of the use of α-arbutin in cosmetic products.",
+    "year": 2016,
+    "design": "규제 기관 안전성 의견",
+    "n": null,
+    "result": "알파알부틴은 얼굴 크림 2%, 바디 로션 0.5%까지 안전하다고 봤다.",
+    "used_in": [
+      "caution"
+    ]
+  }
+]

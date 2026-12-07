@@ -11,7 +11,12 @@ Deno.test("비타민C는 순수형과 유도체를 다 돌려준다", () => {
   assertEquals(r[0], "아스코빅애씨드");
   assertEquals(r.includes("에틸아스코빌에텔"), true);
 });
-Deno.test("전성분 표기는 그대로", () => assertEquals(normalizeIngredient("아젤라익산"), ["아젤라익산"]));
+Deno.test("전성분 표기는 그대로", () => assertEquals(normalizeIngredient("아젤라익애씨드"), ["아젤라익애씨드"]));
+Deno.test("옛 이름·줄임말은 표준명으로", () => {
+  assertEquals(normalizeIngredient("아젤라익산"), ["아젤라익애씨드"]);
+  assertEquals(normalizeIngredient("BHA"), ["살리실릭애씨드"]);
+  assertEquals(normalizeIngredient("히알루론산").includes("소듐하이알루로네이트"), true);
+});
 Deno.test("모르는 이름은 추측하지 않는다", () => assertEquals(normalizeIngredient("유니콘추출물"), []));
 Deno.test("레티날은 실데이터 표기 「레틴알」까지 돌려준다", () => {
   assertEquals(normalizeIngredient("레틴알").includes("레티날"), true);

@@ -25,8 +25,20 @@ const KW: Record<ConcernId, RegExp> = {
 
 const raw = data.CONCERN as Record<ConcernId, Omit<Concern, "kw">>;
 
+// 프로토타입 표기를 식약처 표준명(제품 전성분에 실제로 적히는 이름)으로 바로잡는다
+const STANDARD: Record<string, string> = { "트라넥삼산": "트라넥사믹애씨드", "아젤라익산": "아젤라익애씨드" };
+// 2026-12 근거 정리에서 「근거 있음」(3등급)으로 확인한 성분을 고민에 더한다(scripts/data/topics_extra_papers.json)
+const MORE: Partial<Record<ConcernId, string[]>> = {
+  acne: ["살리실릭애씨드"],
+  dry: ["소듐하이알루로네이트"],
+};
+
 export const CONCERN = Object.fromEntries(
-  (Object.keys(KW) as ConcernId[]).map((id) => [id, { ...raw[id], kw: KW[id] }]),
+  (Object.keys(KW) as ConcernId[]).map((id) => [id, {
+    ...raw[id],
+    ings: [...new Set([...raw[id].ings.map((i) => STANDARD[i] ?? i), ...(MORE[id] ?? [])])],
+    kw: KW[id],
+  }]),
 ) as Record<ConcernId, Concern>;
 
 export const REFKW: Partial<Record<ConcernId, Record<string, RegExp>>> = {

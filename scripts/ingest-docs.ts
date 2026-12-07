@@ -30,6 +30,11 @@ const laws = lawFrom(law);
 const appData = JSON.parse(
   await Deno.readTextFile(new URL("../supabase/functions/_shared/data/prototype.json", import.meta.url)),
 ) as ServiceData;
+// 2026-12 에 더한 성분 주제(topics_extra.json)도 같은 모양의 서비스 근거 정리로 넣는다
+const extraTopics = JSON.parse(
+  await Deno.readTextFile(new URL("../supabase/functions/_shared/data/topics_extra.json", import.meta.url)),
+) as (ServiceData["TOPIC"][string] & { id: string })[];
+for (const t of extraTopics) appData.TOPIC[t.id] = t;
 // 손으로 쓴 서비스 근거 정리. 문장마다 근거 DB 에 있는 논문(PMID)이나 앱 데이터를 출처로 단다
 const notes = JSON.parse(await Deno.readTextFile(new URL("service_notes.json", DATA))) as
   { id: string; title: string; url: string; text: string }[];

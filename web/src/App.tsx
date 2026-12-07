@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 // 물어보기(ai SDK 포함)는 열 때 읽는다(AskHost)
 import { AskHost, type AskRequest } from "./ask/AskHost";
 import { ASK_EVENT, takePendingAsk } from "./ask/open";
@@ -42,6 +42,18 @@ export default function App() {
   );
 }
 
+/** 없는 주소 */
+function NotFound() {
+  const navigate = useNavigate();
+  return (
+    <main className="screen">
+      <h1 className="hello">없는 화면이에요</h1>
+      <p className="note">주소가 바뀌었거나 잘못 들어온 것 같아요.</p>
+      <button type="button" className="btn-line" onClick={() => navigate("/")}>홈으로 가기</button>
+    </main>
+  );
+}
+
 function Shell() {
   const { sessionReady } = useAppData();
   const { pathname } = useLocation();
@@ -72,6 +84,7 @@ function Shell() {
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/ing/:name" element={<Ingredient />} />
         <Route path="/check" element={<Check />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
       <nav className="tabs" aria-label="주요 화면">
         <Tab to="/" icon={<svg {...stroke} strokeLinejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z" /></svg>}>홈</Tab>

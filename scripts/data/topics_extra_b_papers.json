@@ -1,0 +1,326 @@
+[
+ {
+  "topic": "ha",
+  "pmid": "22052267",
+  "title": "Efficacy of cream-based novel formulations of hyaluronic acid of different molecular weights in anti-wrinkle treatment.",
+  "year": 2011,
+  "design": "무작위, 반대쪽 눈가에 기제 크림 대조, 60일",
+  "n": "76명(30-60세 여성)",
+  "result": "0.1% 히알루론산 크림 5종(50-2000kDa) 모두 기제보다 수분·탄력이 유의하게 나아졌고, 주름 깊이는 50·130kDa에서만 유의하게 줄었다.",
+  "used_in": [
+   "피부 수분",
+   "눈가 주름"
+  ],
+  "label": "Pavicic 2011"
+ },
+ {
+  "topic": "ha",
+  "pmid": "38829483",
+  "title": "Effectiveness of topical hyaluronic acid of different molecular weights in xerosis cutis treatment in elderly: a double-blind, randomized controlled trial.",
+  "year": 2024,
+  "design": "무작위 이중맹검 대조 시험, 4주",
+  "n": "36명(60-80세)",
+  "result": "저분자 히알루론산 로션 부위의 피부 수분값이 고분자(56.37 대 52.37 AU)와 기제(49.01 AU)보다 높았고, 경피 수분 손실과 증상 점수는 차이가 없었다.",
+  "used_in": [
+   "노인 건조 피부"
+  ],
+  "label": "Muhammad 2024"
+ },
+ {
+  "topic": "ha",
+  "pmid": "24688623",
+  "title": "Efficacy of a New Topical Nano-hyaluronic Acid in Humans.",
+  "year": 2014,
+  "design": "8주 사용 전후 측정(초록에 대조군 언급 없음)",
+  "n": "33명(여성)",
+  "result": "나노 히알루론산 제품군 사용 뒤 수분이 2·4·8주에 유의하게 늘었고 탄력과 피부 거칠기가 나아졌다.",
+  "used_in": [
+   "나노 히알루론산"
+  ],
+  "label": "Jegasothy 2014"
+ },
+ {
+  "topic": "ceramide",
+  "pmid": "34921679",
+  "title": "Enhancement of stratum corneum lipid structure improves skin barrier function and protects against irritation in adults with dry, eczema-prone skin.",
+  "year": 2022,
+  "design": "무작위 관찰자맹검 개인 내 대조(비교 보습제), 4주",
+  "n": "34명(건조·습진 경향 성인)",
+  "result": "세라마이드·트라이글리세라이드·콜레스테롤 크림 부위가 비교 보습제보다 경피 수분 손실이 낮고(-15.3 g/m2/h) 수분이 높았으며(+8.61) SLS 자극 민감도가 줄었다.",
+  "used_in": [
+   "건조·습진 경향 피부 장벽"
+  ],
+  "label": "Danby 2022"
+ },
+ {
+  "topic": "ceramide",
+  "pmid": "37151263",
+  "title": "The Efficacy of Moisturisers Containing Ceramide Compared with Other Moisturisers in the Management of Atopic Dermatitis: A Systematic Literature Review and Meta-Analysis.",
+  "year": 2023,
+  "design": "체계적 문헌고찰·메타분석",
+  "n": "논문 5편",
+  "result": "세라마이드 보습제는 다른 보습제보다 SCORAD 변화가 컸고(평균 차 -0.98), 경피 수분 손실은 유의한 차이가 없었다(이질성 92%).",
+  "used_in": [
+   "아토피 증상"
+  ],
+  "label": "메타분석 2023"
+ },
+ {
+  "topic": "ceramide",
+  "pmid": "33984185",
+  "title": "A daily regimen of a ceramide-dominant moisturizing cream and cleanser restores the skin permeability barrier in adults with moderate eczema: A randomized trial.",
+  "year": 2021,
+  "design": "무작위 위약 대조 시험, 28일",
+  "n": "",
+  "result": "세라마이드 중심 크림·세안제 군에서 경피 수분 손실과 수분이 위약보다 나아졌고, 습진 중증도(EASI)와 삶의 질은 군 간 차이가 없었다.",
+  "used_in": [
+   "성인 습진 관리"
+  ],
+  "label": "Spada 2021"
+ },
+ {
+  "topic": "ceramide",
+  "pmid": "37276158",
+  "title": "Ceramide-Containing Adjunctive Skin Care for Skin Barrier Restoration During Acne Vulgaris Treatment.",
+  "year": 2023,
+  "design": "이중맹검 대조 시험(대조군은 기본 세안제), 12주",
+  "n": "",
+  "result": "아다팔렌·과산화벤조일 치료 중 세라마이드 세안제·로션 군의 경피 수분 손실과 건조 점수가 모든 시점에서 대조군보다 낮았다.",
+  "used_in": [
+   "여드름 치료 중 건조"
+  ],
+  "label": "Draelos 2023"
+ },
+ {
+  "topic": "ceramide",
+  "pmid": "42868105",
+  "title": "Effect of a Ceramide NP-Containing Moisturizer on Skin Barrier Function in Adults with Atopic Dermatitis: A Randomized, Double-Blind, Placebo-Controlled Study.",
+  "year": 2026,
+  "design": "단일 기관 무작위 이중맹검 위약 대조 병행 시험, 42일",
+  "n": "60명(중등도 아토피 성인)",
+  "result": "두 군 모두 장벽 지표가 나아졌고 세라마이드엔피 크림 군이 더 좋은 경향이었지만, 군 간 차이는 통계적으로 유의하지 않았다.",
+  "used_in": [
+   "세라마이드엔피만의 효과"
+  ],
+  "label": "Gu 2026"
+ },
+ {
+  "topic": "panthenol",
+  "pmid": "10965426",
+  "title": "Effect of topically applied dexpanthenol on epidermal barrier function and stratum corneum hydration. Results of a human in vivo study.",
+  "year": 2000,
+  "design": "무작위 이중맹검 위약 대조 시험, 7일",
+  "n": "",
+  "result": "덱스판테놀을 7일 바르니 각질층 수분이 늘고 경피 수분 손실이 줄었으며, 두 지표 모두 기제와 통계적으로 달랐다.",
+  "used_in": [
+   "피부 수분·장벽"
+  ],
+  "label": "Gehring 2000"
+ },
+ {
+  "topic": "panthenol",
+  "pmid": "19753737",
+  "title": "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+  "year": 2002,
+  "design": "무작위 대조 시험(기제 크림·무처치 대조), SLS 자극 모델",
+  "n": "",
+  "result": "덱스판테놀 크림이 기제나 무처치보다 장벽 회복을 유의하게 앞당겼고 수분을 더 늘렸으며, 기제와 달리 붉은기를 줄였다.",
+  "used_in": [
+   "자극 뒤 회복·붉은기"
+  ],
+  "label": "Proksch 2002"
+ },
+ {
+  "topic": "panthenol",
+  "pmid": "21982351",
+  "title": "Skin moisturizing effects of panthenol-based formulations.",
+  "year": 2011,
+  "design": "대조 임상시험(0.5·1.0·5.0% 판테놀과 기제), 15·30일",
+  "n": "",
+  "result": "1.0%와 5.0% 판테놀 제형이 30일 뒤 경피 수분 손실을 유의하게 줄였다.",
+  "used_in": [
+   "농도별 보습"
+  ],
+  "label": "Camargo 2011"
+ },
+ {
+  "topic": "panthenol",
+  "pmid": "14641355",
+  "title": "Efficacy of dexpanthenol in skin protection against irritation: a double-blind, placebo-controlled study.",
+  "year": 2003,
+  "design": "무작위 전향 이중맹검 위약 대조 시험, 26일",
+  "n": "25명 등록, 21명 완료",
+  "result": "5% 덱스판테놀 제품과 위약 사이에서 수분 측정값만 유의한 차이가 났고(위약 부위에서 SLS 뒤 감소), 자극성 접촉 피부염 6명 중 5명은 위약 쪽이 더 심했다.",
+  "used_in": [
+   "자극 예방"
+  ],
+  "label": "Biro 2003"
+ },
+ {
+  "topic": "panthenol",
+  "pmid": "30897983",
+  "title": "Accelerated wound healing with a dexpanthenol-containing ointment after fractional ablative CO(2) laser resurfacing of photo-damaged skin in a randomized prospective clinical trial.",
+  "year": 2019,
+  "design": "무작위 전향 임상시험(바셀린 대조), 프랙셔널 CO2 레이저 뒤",
+  "n": "38명",
+  "result": "덱스판테놀 연고 부위가 1·2일째 병변 지름이 바셀린보다 유의하게 빨리 줄었고, 14일째에는 모두 회복됐다.",
+  "used_in": [
+   "레이저 시술 뒤 회복"
+  ],
+  "label": "Heise 2019"
+ },
+ {
+  "topic": "cica",
+  "pmid": "42876425",
+  "title": "Effectiveness and Safety of a Moisturizer Containing Centella Asiatica Extract, Ceramide NP, and Panthenol for Erythema and Skin Barrier in Erythematotelangiectatic Rosacea: A Randomized Controlled Trial Study.",
+  "year": 2026,
+  "design": "무작위 대조 시험(모두 경구 미노사이클린 병용), 28일",
+  "n": "75명(시험군 39, 대조군 36)",
+  "result": "병풀추출물·세라마이드엔피·판테놀 보습제 군에서 붉은기(a*값·붉은 면적)와 각질층 수분의 변화가 대조군보다 유의하게 컸다.",
+  "used_in": [
+   "붉은기·민감 피부"
+  ],
+  "label": "Jiang 2026"
+ },
+ {
+  "topic": "cica",
+  "pmid": "30945430",
+  "title": "Efficacy and safety of moisturizer containing 5% panthenol, madecassoside, and copper-zinc-manganese versus 0.02% triamcinolone acetonide cream in decreasing adverse reaction and downtime after ablative fractional carbon dioxide laser resurfacing: A split-face, double-blinded, randomized, controlled trial.",
+  "year": 2019,
+  "design": "무작위 이중맹검 반쪽 얼굴 대조 시험(0.02% 트리암시놀론 크림 대조)",
+  "n": "20명",
+  "result": "판테놀 5%·마데카소사이드·구리-아연-망간 보습제와 스테로이드 크림이 레이저 뒤 붓기·붉은기·딱지를 5-7일에 줄였고 두 처치 사이에 유의한 차이가 없었다.",
+  "used_in": [
+   "레이저 시술 뒤 회복"
+  ],
+  "label": "Lueangarun 2019"
+ },
+ {
+  "topic": "cica",
+  "pmid": "18503551",
+  "title": "Clinical, biometric and structural evaluation of the long-term effects of a topical treatment with ascorbic acid and madecassoside in photoaged human skin.",
+  "year": 2008,
+  "design": "무작위 이중맹검 시험, 6개월",
+  "n": "20명(광노화 여성)",
+  "result": "비타민C 5%와 마데카소사이드 0.1%를 6개월 바른 뒤 깊은 주름·잔주름·탄력·거칠기·수분의 임상 점수가 유의하게 나아졌다.",
+  "used_in": [
+   "주름·탄력"
+  ],
+  "label": "Haftek 2008"
+ },
+ {
+  "topic": "cica",
+  "pmid": "23237514",
+  "title": "Use of a specific anti-stretch mark cream for preventing or reducing the severity of striae gravidarum. Randomized, double-blind, controlled trial.",
+  "year": 2013,
+  "design": "무작위 이중맹검 위약 대조 시험",
+  "n": "",
+  "result": "병풀 트리테르펜·로즈힙오일·비타민E 등 복합 크림과 대조군의 튼살 발생률은 차이가 없었고(37.6% 대 33.3%), 기존 튼살이 없던 여성에서는 낮았다(5.6% 대 35%).",
+  "used_in": [
+   "튼살 예방"
+  ],
+  "label": "García Hernández 2013"
+ },
+ {
+  "topic": "cica",
+  "pmid": "30452312",
+  "title": "Propionibacterium acnes related anti-inflammation and skin hydration activities of madecassoside, a pentacyclic triterpene saponin from Centella asiatica.",
+  "year": 2019,
+  "design": "시험관 연구(THP-1 단핵구, HaCaT 각질세포, 사람 섬유아세포)",
+  "n": "",
+  "result": "마데카소사이드가 여드름균으로 자극한 세포에서 IL-1β·TLR2를 억제했고, 각질세포와 섬유아세포에서 보습 관련 지표를 높였다.",
+  "used_in": [
+   "여드름"
+  ],
+  "label": "Shen 2019"
+ },
+ {
+  "topic": "cica",
+  "pmid": "8281778",
+  "title": "Centella asiatica (Indian pennywort), an effective therapeutic but a weak sensitizer.",
+  "year": 1993,
+  "design": "동물 시험(기니피그 감작성)",
+  "n": "",
+  "result": "병풀 추출물과 트리테르펜 성분 세 가지는 매우 약한 감작 물질이었고, 접촉 알레르기 위험은 낮다고 보고했다.",
+  "used_in": [
+   "caution"
+  ]
+ },
+ {
+  "topic": "cica",
+  "pmid": "38567908",
+  "title": "Allergic contact dermatitis from Centella asiatica extract and fragrance allergens: Report of two patients from Turkey.",
+  "year": 2024,
+  "design": "증례 보고(초록 없음, 제목만 확인)",
+  "n": "2명",
+  "result": "병풀 추출물과 향료 알레르겐에 의한 알레르기 접촉 피부염 환자 2명을 보고했다(제목 기준).",
+  "used_in": [
+   "caution"
+  ]
+ },
+ {
+  "topic": "bakuchiol",
+  "pmid": "29947134",
+  "title": "Prospective, randomized, double-blind assessment of topical bakuchiol and retinol for facial photoageing.",
+  "year": 2019,
+  "design": "무작위 이중맹검 시험(레티놀 0.5% 대조, 위약군 없음), 12주",
+  "n": "44명",
+  "result": "바쿠치올 0.5%(하루 2회)와 레티놀 0.5%(하루 1회) 모두 주름 면적과 과색소침착이 유의하게 줄었고 둘 사이 차이는 없었으며, 레티놀 쪽이 각질과 따가움을 더 보고했다.",
+  "used_in": [
+   "주름·색소",
+   "레티놀보다 덜 자극적인지"
+  ],
+  "label": "Dhaliwal 2019"
+ },
+ {
+  "topic": "bakuchiol",
+  "pmid": "33683079",
+  "title": "A Clinical Study Evaluating the Efficacy of Topical Bakuchiol (UP256) Cream on Facial Acne.",
+  "year": 2021,
+  "design": "단일 기관 공개 예비 시험(대조군 없음), 12주",
+  "n": "13명",
+  "result": "0.5% 바쿠치올 크림을 하루 2회 쓴 뒤 염증성 병변 수가 유의하게 줄고 염증 후 색소침착이 나아졌다.",
+  "used_in": [
+   "여드름"
+  ],
+  "label": "Brownell 2021"
+ },
+ {
+  "topic": "bakuchiol",
+  "pmid": "32253506",
+  "title": "Trichloroacetic acid model to accurately capture the efficacy of treatments for postinflammatory hyperpigmentation.",
+  "year": 2020,
+  "design": "전향 비무작위 임상시험(기제·무처치 대조), 28일",
+  "n": "20명",
+  "result": "TCA로 만든 색소침착은 바쿠치올이 기제·무처치보다 유의하게 나아졌고, 여드름으로 생긴 색소침착은 개선 폭이 컸지만 유의하지 않았다.",
+  "used_in": [
+   "여드름 자국"
+  ],
+  "label": "Lyons 2020"
+ },
+ {
+  "topic": "bakuchiol",
+  "pmid": "38564402",
+  "title": "Human Clinical Trials Using Topical Bakuchiol Formulations for the Treatment of Skin Disorders: A Systematic Review.",
+  "year": 2024,
+  "design": "체계적 문헌고찰",
+  "n": "임상시험 15편",
+  "result": "15편 중 12편이 대조군 없는 공개 시험, 10편이 복합 제형, 4편은 농도 미기재였고, 방법이 엄밀하지 않아 편향 위험이 높다고 결론지었다.",
+  "used_in": [
+   "연구 전체 수준"
+  ],
+  "label": "문헌고찰 2024"
+ },
+ {
+  "topic": "bakuchiol",
+  "pmid": "36176207",
+  "title": "Applications of bakuchiol in dermatology: Systematic review of the literature.",
+  "year": 2022,
+  "design": "체계적 문헌고찰(PubMed)",
+  "n": "논문 30편 검색",
+  "result": "임상 연구 7편에서 광노화·여드름 개선이 보고됐고, 부작용으로 접촉 피부염 사례 1건이 문헌에 있었다.",
+  "used_in": [
+   "caution"
+  ]
+ }
+]

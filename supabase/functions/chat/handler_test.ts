@@ -530,3 +530,18 @@ Deno.test("서버 오류는 한 줄 JSON 으로 console.error 에 남긴다(그�
   assert(rules, logged.join("\n"));
   assertEquals(rules.error.message, "db down");
 });
+
+Deno.test("키 있음: 10분 한도를 넘으면 429 로 거절하고 모델을 부르지 않는다", async () => {
+  const { ASK_LIMIT_10MIN } = await import("./handler.ts");
+  const model = new ScriptedChatModel([]);
+  const base = memoryStore(PRODUCTS);
+  const h = makeHandler({
+    auth: () => Promise.resolve({ userId: "u1", client: {} as never }),
+    store: () => ({ ...base, askTick: () => Promise.resolve({ recent: ASK_LIMIT_10MIN + 1, day: ASK_LIMIT_10MIN + 1 }) }),
+    llm: { model, checker: model, embed: fakeEmbedder(), llmRoute: () => Promise.resolve(null) },
+  });
+  const res = await h(post({ messages: [{ id: "1", role: "user", parts: [{ type: "text", text: "나이아신아마이드 세럼 추천" }] }] }));
+  assertEquals(res.status, 429);
+  assertEquals(res.headers.get("Access-Control-Allow-Origin"), "*");
+  await res.body?.cancel();
+});

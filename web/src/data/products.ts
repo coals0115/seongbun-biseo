@@ -1,14 +1,32 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Product } from "@core/mod.ts";
 import { PRODUCT_COLS, rowToProduct, type ProductRow } from "./rowToProduct";
-import { supabase } from "../lib/supabase";
+import { decodeIndex, type ProductIndex } from "@core/index_codec.ts";
+import { supabase, supabaseUrl } from "../lib/supabase";
 
 const PAGE = 1000;
 
 // 같은 cat 은 한 번만 읽는다(진행 중인 읽기도 공유). 실패하면 캐시에서 뺀다.
 const cache = new Map<string, Promise<Product[]>>();
 
+/** 제품 전체를 한 파일로 묶은 색인(scripts/build-index.ts 가 Storage 에 올린다). 없거나 못 읽으면 null */
+async function fetchIndex(): Promise<Product[] | null> {
+  try {
+    // no-cache: 바뀌지 않았으면 서버가 304 로 답해 다시 받지 않는다
+    const res = await fetch(`${supabaseUrl}/storage/v1/object/public/app/products-index.json`, { cache: "no-cache" });
+    if (!res.ok) return null;
+    const list = decodeIndex(await res.json() as ProductIndex);
+    return list.length ? list : null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchAll(cat?: string): Promise<Product[]> {
+  if (!cat) {
+    const fromIndex = await fetchIndex();
+    if (fromIndex) return fromIndex;
+  }
   const out: Product[] = [];
   for (let from = 0;; from += PAGE) {
     let q = supabase.from("products").select(PRODUCT_COLS).order("id");

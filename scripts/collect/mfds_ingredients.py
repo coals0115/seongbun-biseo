@@ -21,12 +21,15 @@ def search(svc, op, page):
                  "--data-urlencode", "divsCd=02", "--data-urlencode", "pageNo=%d" % page, "--data-urlencode", "numOfRows=10",
                  "--data-urlencode", "startIdx=", "--data-urlencode", "endIdx=", "--data-urlencode", "oprtinNm=" + op["oprtinNm"],
                  "https://data.mfds.go.kr/OPCAA01P01/search"])
-        try:
-            d = json.loads(r, strict=False)
-            if d.get("rsltCd") == "00":
-                return d
-        except Exception:
-            pass
+        # 가끔 응답에 청크 길이 줄(「23e6\r\n」)이 그대로 섞여 온다. 그 줄을 걷어 내고 한 번 더 읽는다
+        cleaned = re.sub(r"(^|\r\n)[0-9a-fA-F]{1,6}\r\n", "", r).strip()
+        for text in (r, cleaned, cleaned[cleaned.find("{"):cleaned.rfind("}") + 1]):
+            try:
+                d = json.loads(text, strict=False)
+                if d.get("rsltCd") == "00":
+                    return d
+            except Exception:
+                pass
         time.sleep(3 * (attempt + 1))
     raise SystemExit("page %d failed: %s" % (page, r[:200]))
 

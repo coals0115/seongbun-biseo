@@ -24,6 +24,8 @@ export interface Store {
   shelfIds(): Promise<string[]>;
   /** 식약처 허가 일반의약품 외용제(drugs 표) */
   drugs(): Promise<Drug[]>;
+  /** 질문 하나를 기록하고 최근 10분·24시간 질문 수(방금 것 포함)를 돌려준다 */
+  askTick(): Promise<{ recent: number; day: number }>;
 }
 
 export const byId = (
@@ -108,5 +110,6 @@ export function memoryStore(
     userRules: () => Promise.resolve(toRuleIds(user.rules)),
     shelfIds: () => Promise.resolve([...user.shelf]),
     drugs: () => Promise.resolve([...drugs]),
+    askTick: () => Promise.resolve({ recent: 1, day: 1 }),
   };
 }

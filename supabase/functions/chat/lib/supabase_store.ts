@@ -122,6 +122,12 @@ export function supabaseStore(client: SupabaseClient): Store {
         r.product_id
       );
     },
+    async askTick() {
+      const { data, error } = await client.rpc("ask_tick");
+      if (error) throw new Error(`ask_tick 실패: ${error.message}`);
+      const row = (Array.isArray(data) ? data[0] : data) as { recent?: number; day?: number } | null;
+      return { recent: Number(row?.recent ?? 0), day: Number(row?.day ?? 0) };
+    },
     async drugs() {
       const { data, error } = await client.from("drugs").select(
         "id, name, company, ingredients, efficacy, class",

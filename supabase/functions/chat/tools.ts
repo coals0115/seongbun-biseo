@@ -286,6 +286,8 @@ export interface CheckIngredientsResult {
   /** 전성분 안에 적힌 함량(%) */
   amounts: Record<string, number>;
   inci: string[];
+  /** 사용자가 켜 둔 기준 수(안전 규칙 제외). 0이면 안전 규칙만 본 것이다 */
+  rulesOn: number;
 }
 
 /** 사용자가 붙여 넣은 전성분 글을 사용자 기준으로 판정한다. 성분 비서에 없는 제품에 쓴다 */
@@ -294,7 +296,7 @@ export function checkIngredients(
   { text }: { text: string },
 ): CheckIngredientsResult {
   const { inci, pct } = parseInciText(text.slice(0, 8000));
-  if (inci.length < 2) return { count: inci.length, level: null, found: [], good: [], amounts: {}, inci };
+  if (inci.length < 2) return { count: inci.length, level: null, found: [], good: [], amounts: {}, inci, rulesOn: ctx.rules.size };
   const j = judgeInci(inci, activeRules(ctx.rules));
   return {
     count: inci.length,
@@ -303,6 +305,7 @@ export function checkIngredients(
     good: [...new Set(j.good)],
     amounts: pct,
     inci: inci.slice(0, 80),
+    rulesOn: ctx.rules.size,
   };
 }
 
