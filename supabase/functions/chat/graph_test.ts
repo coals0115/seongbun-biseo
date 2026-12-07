@@ -8,7 +8,19 @@ import type { CareState, RuleId } from "../_shared/core/mod.ts";
 import { memoryStore } from "./lib/store.ts";
 import { fakeEmbedder } from "./lib/embed.ts";
 import { ScriptedChatModel } from "./lib/scripted_model.ts";
-import { buildGraph, dice, dropNonClaims, NO_LEAD_TEXT, SCRUB_DICE, SCRUB_FALLBACK, scrubText, withLead } from "./graph.ts";
+import {
+  buildGraph,
+  dice,
+  dropNonClaims,
+  fallbackFor,
+  NO_LEAD_TEXT,
+  SCRUB_DICE,
+  SCRUB_FALLBACK,
+  scrubText,
+  withLead,
+  withUseNote,
+  wrongCounts,
+} from "./graph.ts";
 import type { GraphDeps } from "./graph.ts";
 import type { Route } from "./router.ts";
 import { makeLlmRoute } from "./router.ts";
@@ -872,4 +884,68 @@ Deno.test("고정 문구(NO_LEAD_TEXT·SCRUB_FALLBACK)는 다음에 할 일을 �
   // 근거 검사기가 고정 문구의 문장을 잡아도 주장이 아닌 안내로 본다
   const sentences = [...NO_LEAD_TEXT.split(/(?<=[.])\s+/), ...SCRUB_FALLBACK.split(/(?<=[.])\s+/)];
   assertEquals(dropNonClaims(sentences, "(없음)"), []);
+});
+
+Deno.test("성분을 언제 쓰나 질문: 분류가 무엇이든 정해 둔 규칙 결과(ingredientUse)를 넣고 모델은 설명만 한다", async () => {
+  const r = await run({
+    route: fixed("evidence"),
+    text: "살리실산 아침에 써도 돼?",
+    model: [new AIMessage("살리실산은 아침에 써도 돼요.")],
+    checker: [json({ unsupported: [] })],
+  });
+  assertEquals(r.custom[0], { type: "progress", data: { step: "classify", route: "routine", layer: 1 } });
+  assert(r.custom.some((c) => c.type === "progress" && c.data.tool === "ingredientUse"));
+  assertEquals(r.model.calls, 1);
+  const sys = r.model.received[0].filter((m) => m.getType() === "system").map((m) => String(m.content)).join("\n");
+  assert(sys.includes("성분 사용 규칙") && sys.includes("살리실산은 아침에 써도 돼요"), sys);
+  assertEquals(r.last.content, "살리실산은 아침에 써도 돼요.");
+});
+
+Deno.test("처치 답 다음의 「그거 아침에 써도 돼?」: 되묻지 않고 처치의 주 성분(살리실산)으로 풀어 아침·저녁 규칙을 넣는다", async () => {
+  const r = await run({
+    route: fixed("trouble"),
+    history: [
+      new HumanMessage("좁쌀 여드름인데 뭐 발라?"),
+      new AIMessage("하얀 좁쌀·블랙헤드 단계예요. 아다팔렌은 처방이 필요한 전문의약품이에요."),
+    ],
+    text: "그거 아침에 써도 돼?",
+    model: [new AIMessage("앞에서 말한 살리실산은 아침에 써도 돼요.")],
+    checker: [json({ unsupported: [] })],
+  });
+  assert(!r.custom.some((c) => c.type === "ask" || c.type === "care"), JSON.stringify(r.custom));
+  const sys = r.model.received[0].filter((m) => m.getType() === "system").map((m) => String(m.content)).join("\n");
+  assert(sys.includes("살리실산은 아침에 써도 돼요") && sys.includes("하얀 좁쌀") && sys.includes("아다팔렌"), sys);
+  // 모델이 처방약 안내를 빼먹어도 끝에 붙여 확정한다(화면은 data-ground 의 text 를 쓴다)
+  const g = r.grounds.at(-1)!.data;
+  assertEquals(g.pass, true);
+  assert(String(g.text).startsWith("앞에서 말한 살리실산은 아침에 써도 돼요.") && String(g.text).includes("아다팔렌은 처방이 필요한 약이라"), String(g.text));
+  assertEquals(r.last.content, g.text);
+});
+
+Deno.test("withUseNote: 안내가 이미 있으면 그대로, 없으면 출처 줄 앞에 붙인다", () => {
+  const note = "아다팔렌은 처방이 필요한 약이라, 언제 바를지는 처방한 피부과에 물어보면 돼요";
+  assertEquals(withUseNote("살리실산은 아침에 써도 돼요.", undefined), "살리실산은 아침에 써도 돼요.");
+  assertEquals(withUseNote("아다팔렌은 피부과에 물어봐요.", { note }), "아다팔렌은 피부과에 물어봐요.");
+  assertEquals(
+    withUseNote("살리실산은 아침에 써도 돼요.\n출처: Kornhauser 2009 https://pubmed.ncbi.nlm.nih.gov/19411163/", { note }),
+    `살리실산은 아침에 써도 돼요.\n${note}.\n\n출처: Kornhauser 2009 https://pubmed.ncbi.nlm.nih.gov/19411163/`,
+  );
+});
+
+Deno.test("wrongCounts: 「N개 중 M개」의 N 이 카드 숫자(listed)와 다르면 잡는다", () => {
+  const ev = JSON.stringify({ total: 1056, passTotal: 988, listed: "988개 중 5개" });
+  assertEquals(wrongCounts("건조 고민 성분이 든 제품이에요.\n전체 1,056개 중 5개를 보여 줬어요.", ev), ["전체 1,056개 중 5개를 보여 줬어요."]);
+  assertEquals(wrongCounts("988개 중 5개를 보여 줬어요.", ev), []);
+  // listed 가 없는 결과(옛 도구 결과·findProducts 만)는 보지 않는다
+  assertEquals(wrongCounts("1056개 중 5개예요.", JSON.stringify({ othersTotal: 30 })), []);
+});
+
+Deno.test("고정 안내: 질문에 성분 이름이 있으면 「성분 이름을 넣어 다시」 대신 그 이름을 되받는다", async () => {
+  const t = fallbackFor("살리실산 아침에 써도 돼?");
+  assert(t.startsWith("살리실산에 대해") && !t.includes("성분 이름을 넣어"), t);
+  assert(/찾지 못했/.test(t));
+  assertEquals(fallbackFor("질문"), SCRUB_FALLBACK);
+  // 그래프의 고정 안내 길(빈 답)도 같은 글을 쓴다
+  const r = await run({ route: fixed("evidence"), text: "판테놀 효과 있어?", model: [new AIMessage(""), new AIMessage("")] });
+  assertEquals(r.last.content, fallbackFor("판테놀 효과 있어?"));
 });

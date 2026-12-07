@@ -6,6 +6,7 @@ import type { Embedder } from "./lib/embed.ts";
 import { ASK_OPTIONS, CARE } from "../_shared/core/mod.ts";
 import type { CareState } from "../_shared/core/mod.ts";
 import {
+  useAsk,
   classify,
   DERM_PATTERNS,
   keywordRoute,
@@ -350,4 +351,35 @@ Deno.test("되묻기 답: 가운뎃점 앞뒤 띄어쓰기가 달라도(옛 선�
   assertEquals(white, "하얀 좁쌀·블랙헤드");
   assertEquals(readAskAnswer([{ role: "user", text: "하얀 좁쌀 · 블랙헤드" }]), readAskAnswer([{ role: "user", text: white }]));
   assert(readAskAnswer([{ role: "user", text: "하얀 좁쌀 · 블랙헤드" }]) !== null);
+});
+
+Deno.test("useAsk: 성분을 언제 쓰나·같이 써도 되나는 성분을 풀어 정해 둔 규칙으로 보낸다(지시어는 앞 대화로)", () => {
+  const u = (text: string) => ({ role: "user", text });
+  const a = (text: string) => ({ role: "assistant", text });
+  // 질문에 성분 이름이 있다
+  assertEquals(useAsk([u("살리실산 아침에 써도 돼?")]), { ask: "time", ingredients: ["살리실산"] });
+  assertEquals(useAsk([u("비타민C랑 레티놀 같이 써도 돼?")]), { ask: "pair", ingredients: ["비타민C", "레티놀"] });
+  // 처치 답 다음의 「그거」는 그 처치의 주 성분(좁쌀 → 살리실산). 처방약(아다팔렌)은 피부과에 물어보라고 같이 알린다
+  const care = useAsk([
+    u("좁쌀 여드름인데 뭐 발라?"),
+    a("하얀 좁쌀·블랙헤드 단계예요. 아다팔렌은 처방이 필요한 전문의약품이에요. 약국에서 물어볼 수 있는 약은 센스힐겔(살리실산)이에요."),
+    u("그거 아침에 써도 돼?"),
+  ])!;
+  assertEquals([care.ask, care.ingredients], ["time", ["살리실산"]]);
+  assert(care.from?.includes("하얀 좁쌀"), care.from);
+  assert(care.note?.includes("아다팔렌"), care.note);
+  // 「~랑 같이 써도 됨?」의 빠진 짝은 바로 앞 질문의 성분
+  assertEquals(
+    useAsk([u("살리실산 아침에 써도 돼?"), a("살리실산은 아침에 써도 돼요."), u("나이아신아마이드랑 같이 써도 됨?")])!.ingredients,
+    ["살리실산", "나이아신아마이드"],
+  );
+  // 성분을 말한 질문에는 처방약 안내를 붙이지 않는다
+  const pair = useAsk([u("좁쌀 여드름인데 뭐 발라?"), a("..."), u("나이아신아마이드랑 같이 써도 됨?")])!;
+  assertEquals([pair.ingredients, pair.note], [["살리실산", "나이아신아마이드"], undefined]);
+  // 고르지 않는 것: 제품 화면의 「이거」, 「그 제품」, 앞 대화 없는 지시어, 시간·같이 말이 없는 질문
+  assertEquals(useAsk([u("좁쌀 여드름인데 뭐 발라?"), a("..."), u("이거 아침에 써도 돼?")], { onProduct: true }), null);
+  assertEquals(useAsk([u("나이아신아마이드 세럼 추천해줘"), a("..."), u("그 제품 아침에 써도 돼?")]), null);
+  assertEquals(useAsk([u("그거 아침에 써도 돼?")]), null);
+  assertEquals(useAsk([u("좁쌀에 좋은 토너 추천해줘")]), null);
+  assertEquals(useAsk([u("살리실산 효과 있어?")]), null);
 });

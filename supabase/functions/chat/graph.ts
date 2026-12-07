@@ -64,14 +64,15 @@ import { ToolNode } from "@langchain/langgraph/prebuilt";
 import { z } from "zod";
 import { ASK_OPTIONS } from "../_shared/core/mod.ts";
 import type { CareState } from "../_shared/core/mod.ts";
-import { asksAboutService, dermReasonOf, readAskAnswer, safetyRoute } from "./router.ts";
-import type { DermReason, Route } from "./router.ts";
-import { careFor, checkIngredients, inciListOf, makeTools } from "./tools.ts";
+import { asksAboutService, dermReasonOf, readAskAnswer, safetyRoute, useAsk } from "./router.ts";
+import type { DermReason, Route, UseAsk } from "./router.ts";
+import { careFor, checkIngredients, inciListOf, ingredientsIn, ingredientUse, josa, makeTools } from "./tools.ts";
 import type { ToolCtx } from "./tools.ts";
 import {
   ABOUT_TEXT,
   ASK_QUESTION,
   ASK_TEXT,
+  CARE_PROMPT,
   DERM_TEXTS,
   GROUND_PROMPT,
   MARK_PROMPT,
@@ -80,6 +81,7 @@ import {
   REWRITE_PROMPT,
   ROUTE_HINT,
   SYSTEM_PROMPT,
+  USE_PROMPT,
   wrapData,
 } from "./prompts.ts";
 
@@ -225,6 +227,32 @@ export function dropNonClaims(unsupported: string[], evidence: string): string[]
   });
 }
 export const SCRUB_FALLBACK = "근거를 찾지 못했어요. 성분 이름이나 제품 이름을 넣어 다시 물어봐 주세요.";
+
+/**
+ * 고정 안내(SCRUB_FALLBACK)를 질문에 맞게: 질문에 성분 이름이 있으면 「성분 이름을 넣어 다시」라고 하지 않고 그 이름을 되받는다
+ * (2026-12-08 재시찰: 「살리실산 아침에 써도 돼?」에 「성분 이름을 넣어 다시 물어봐 주세요」)
+ */
+export function fallbackFor(question: string): string {
+  const names = ingredientsIn(question).map((n) => n.name).slice(0, 2);
+  if (!names.length) return SCRUB_FALLBACK;
+  return `${names.join("·")}에 대해 물어본 내용은 근거를 찾지 못했어요. ${josa(names[0], "이", "가")} 어디에 효과가 있는지, 아침·저녁 언제 쓰는지, 든 제품은 찾아 드릴 수 있어요.`;
+}
+
+/**
+ * 「N개 중 M개」의 N 이 화면 카드 머리의 숫자(도구 결과 listed, findProducts 의 …Total)와 다른 문장.
+ * 2026-12-08 재시찰: 카드는 「988개 중 5개」(통과 수), 글은 「1056개 중 5개」(판정 전 전체 total)
+ */
+export function wrongCounts(text: string, evidence: string): string[] {
+  const listed = [...evidence.matchAll(/"listed":"(\d+)개 중/g)].map((m) => Number(m[1]));
+  if (!/"listed":"/.test(evidence)) return [];
+  const ok = new Set([
+    ...listed,
+    ...[...evidence.matchAll(/"(?:knownTotal|unknownTotal|othersTotal)":(\d+)/g)].map((m) => Number(m[1])),
+  ]);
+  return text.normalize("NFC").split(/\r?\n/).flatMap(splitSentences).filter((x) =>
+    [...x.replace(/(\d),(?=\d{3})/g, "$1").matchAll(/(\d+)\s*개\s*중\s*\d+\s*개/g)].some((m) => !ok.has(Number(m[1])))
+  );
+}
 /**
  * 다시 쓴 답에서 질문에 대한 답 문장이 빠졌을 때 앞에 붙이는 문장. 뒤에 남은 글이 이어지므로 그 글이 무엇인지와
  * 다음에 할 일을 한 문장으로 붙인다. 첫 문장은 SAYS_UNKNOWN(「찾지 못했」)에 걸려야 한다(withLead 가 두 번 붙이지 않게)
@@ -248,6 +276,8 @@ export const GraphState = Annotation.Root({
   reason: Annotation<DermReason | undefined>(),
   /** 사용자 글에서 찾은 전성분 목록(원문 그대로). 있으면 서버가 바로 판정한다 */
   pasted: Annotation<string | undefined>(),
+  /** 성분을 언제 쓰나·같이 써도 되나 질문에서 푼 성분. 있으면 서버가 정해 둔 규칙으로 바로 찾는다(use 노드) */
+  use: Annotation<UseAsk | undefined>(),
   rewrites: Annotation<number>({ reducer: (_a, b) => b, default: () => 0 }),
   toolResults: Annotation<string[]>({ reducer: (a, b) => a.concat(b), default: () => [] }),
   /** 마지막 근거 검사가 찾은, 받쳐지지 않는 문장 */
@@ -453,6 +483,23 @@ export function withLead(text: string): string {
   return !first || SAYS_UNKNOWN.test(first) ? text : `${NO_LEAD_TEXT}\n\n${text}`;
 }
 
+/**
+ * 성분 사용 질문에서 지시어를 앞 처치로 풀었을 때의 안내(처방약은 피부과에)를 모델이 빠뜨렸으면 끝에 붙인다.
+ * 2026-12-08 실측: 프롬프트로 「note 를 붙인다」고 했지만 모델이 빼먹었다
+ */
+export function withUseNote(text: string, use: { note?: string } | undefined): string {
+  const note = use?.note;
+  if (!note) return text;
+  const key = note.split(/[은는,]/)[0].trim();
+  if (key && text.includes(key)) return text;
+  const line = note.endsWith(".") ? note : `${note}.`;
+  // 출처 줄은 끝에 둔다
+  const lines = text.trimEnd().split(/\r?\n/);
+  const src = lines.findIndex((l) => /^\s*출처\s*[:：]/.test(l));
+  if (src < 0) return `${text.trimEnd()}\n\n${line}`;
+  return [...lines.slice(0, src), line, "", ...lines.slice(src)].join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
 /** 문장이 받쳐지지 않는 항목 u 와 맞나(scrubText 와 같은 기준) */
 function sameClaim(sentence: string, u: string): boolean {
   const [a, b] = [squash(sentence), squash(u)];
@@ -482,9 +529,12 @@ export function buildGraph(deps: GraphDeps) {
         config.writer?.({ type: "progress", data: { step: "classify", route: r.route, layer: r.layer } });
         return { route: r.route, state: undefined, reason: reasonOf(), pasted: undefined };
       }
-      const route: Route = pasted ? "product" : r.route;
-      config.writer?.({ type: "progress", data: { step: "classify", route, layer: r.layer } });
-      return { route, state: pasted ? undefined : r.state, pasted };
+      // 성분을 언제 쓰나·같이 써도 되나: 지시어(그거)를 앞 대화로 풀어 정해 둔 규칙으로 답한다(인사·안내 길은 건드리지 않는다)
+      const onProduct = s.messages.some((m) => m.id === "screen-context" && /지금 보는 제품/.test(textOf(m)));
+      const use = pasted || r.route === "other" ? null : useAsk(msgs, { onProduct });
+      const route: Route = pasted ? "product" : use ? "routine" : r.route;
+      config.writer?.({ type: "progress", data: { step: "classify", route, layer: use ? 1 : r.layer } });
+      return { route, state: pasted || use ? undefined : r.state, pasted, use: use ?? undefined };
     } catch {
       // 임베딩·LLM 분류가 실패해도 안전 규칙은 다시 본다. 아니면 근거 길(에이전트)로
       config.writer?.({ type: "progress", data: { step: "classify", error: true, layer: 0 } });
@@ -521,6 +571,18 @@ export function buildGraph(deps: GraphDeps) {
     return { messages: [new AIMessageChunk({ content: ASK_TEXT, id: `fixed-${crypto.randomUUID()}` })] };
   }
 
+  /** 성분을 언제 쓰나·같이 써도 되나를 정해 둔 규칙으로 찾아 도구 결과로 넣는다. 모델은 설명만 한다 */
+  function useRules(s: S, config: Cfg) {
+    config.writer?.({ type: "progress", data: { tool: "ingredientUse" } });
+    const u = s.use!;
+    const data = {
+      ...ingredientUse(deps.ctx, { ingredients: u.ingredients, ask: u.ask }),
+      ...(u.from ? { from: u.from } : {}),
+      ...(u.note ? { note: u.note } : {}),
+    };
+    return { toolResults: [JSON.stringify({ ingredientUse: data })] };
+  }
+
   async function care(s: S, config: Cfg) {
     const data = await careFor(deps.ctx, { state: s.state! });
     config.writer?.({ type: "care", id: `care-${s.messages.length}`, data });
@@ -532,12 +594,13 @@ export function buildGraph(deps: GraphDeps) {
     if (isTrouble(s.route) && s.state) {
       const c = JSON.stringify(await careFor(deps.ctx, { state: s.state }));
       prompt.push(
-        new SystemMessage(
-          `사용자 트러블 상태의 처치 판정표 결과다. 이 순서와 내용만 옮겨 설명한다.\n${wrapData("careFor", c)}`,
-        ),
+        new SystemMessage(`${CARE_PROMPT}\n${wrapData("careFor", c)}`),
       );
     }
     if (s.route === "mark" && !s.state) prompt.push(new SystemMessage(MARK_PROMPT));
+    if (s.use && s.toolResults.length) {
+      prompt.push(new SystemMessage(`${USE_PROMPT}\n${wrapData("성분 사용 규칙", s.toolResults[0])}`));
+    }
     if (s.pasted && s.toolResults.length) {
       prompt.push(new SystemMessage(`${PASTED_PROMPT}\n${wrapData("붙여 넣은 전성분 판정", s.toolResults[0])}`));
     }
@@ -589,6 +652,7 @@ export function buildGraph(deps: GraphDeps) {
       ...baselessPassClaims(textOf(draft), evidence),
       ...baselessFigures(textOf(draft), `${evidence}\n${lastUserText(s.messages)}`),
       ...internalLeaks(textOf(draft)),
+      ...wrongCounts(textOf(draft), evidence),
     ];
     // 첫 검사에서 잡힌 문장이 다시 쓴 답에 그대로 남아 있으면 두 번째 검사가 놓쳐도 받쳐지지 않은 것으로 둔다
     // (2026-12-07 실측: 다시 쓰기가 글을 안 고치고 돌려줬는데 두 번째 검사가 같은 글을 통과시켰다)
@@ -656,18 +720,20 @@ export function buildGraph(deps: GraphDeps) {
    * 화면에는 data-ground 의 text 로 간다(2026-12-07: 「그 논문 몇 년도 거야?」에 연도가 빠지고 딴 문장만 남았다)
    */
   function finalText(s: S, answer: BaseMessage): string | undefined {
-    if (!s.replaces || !s.lostLead || !asksKnowledge(s.route)) return undefined;
     const text = textOf(answer);
-    const fixed = withLead(text);
+    const led = s.replaces && s.lostLead && asksKnowledge(s.route) ? withLead(text) : text;
+    const fixed = withUseNote(led, s.use);
     return fixed === text ? undefined : fixed;
   }
 
   function scrub(s: S, config: Cfg) {
     const answer = lastAI(s.messages)!;
-    const { text, dropped, fallback } = scrubText(textOf(answer), s.unsupported, {
+    const scrubbed = scrubText(textOf(answer), s.unsupported, {
       lostLead: s.lostLead,
       noLead: !asksKnowledge(s.route),
     });
+    const { dropped, fallback } = scrubbed;
+    const text = fallback ? fallbackFor(lastUserText(s.messages)) : scrubbed.text;
     config.writer?.({
       type: "ground",
       id: `ground-${answer.id}`,
@@ -693,12 +759,13 @@ export function buildGraph(deps: GraphDeps) {
       id: `ground-${id}`,
       data: { draftId: id, ...(s.replaces ? { replaces: s.replaces } : {}), pass: true, unsupported: [], fixed: true },
     });
-    return { messages: [new AIMessageChunk({ content: SCRUB_FALLBACK, id })], empty: false };
+    return { messages: [new AIMessageChunk({ content: fallbackFor(lastUserText(s.messages)), id })], empty: false };
   }
 
   const afterClassify = (s: S) => {
     if (s.route === "derm") return "derm";
     if (s.pasted) return "paste";
+    if (s.use) return "useRules";
     if (s.route === "other") return "other";
     if (isTrouble(s.route) && s.state) return "care";
     // 자국(mark)은 트러블 상태(좁쌀·빨감·고름)를 묻지 않는다. 에이전트가 자국·색소 근거로 답한다
@@ -720,6 +787,7 @@ export function buildGraph(deps: GraphDeps) {
     .addNode("ask", ask)
     .addNode("care", care)
     .addNode("paste", paste)
+    .addNode("useRules", useRules)
     .addNode("agent", agent)
     .addNode("tools", tools)
     .addNode("ground", ground)
@@ -727,10 +795,11 @@ export function buildGraph(deps: GraphDeps) {
     .addNode("scrub", scrub)
     .addNode("fallback", fallback)
     .addEdge(START, "classify")
-    .addConditionalEdges("classify", afterClassify, ["derm", "other", "ask", "care", "paste", "agent"])
+    .addConditionalEdges("classify", afterClassify, ["derm", "other", "ask", "care", "paste", "useRules", "agent"])
     .addEdge("derm", END)
     .addEdge("other", END)
     .addEdge("paste", "agent")
+    .addEdge("useRules", "agent")
     .addEdge("ask", END)
     .addEdge("care", "agent")
     .addConditionalEdges("agent", afterAgent, ["tools", "ground", "fallback"])

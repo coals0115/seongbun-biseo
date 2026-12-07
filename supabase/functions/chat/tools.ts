@@ -3,18 +3,23 @@ import { tool } from "@langchain/core/tools";
 import type { StructuredToolInterface } from "@langchain/core/tools";
 import { z } from "zod";
 import {
+  ACT,
+  ALIASES,
   amountText,
   CARE,
   CARE_DRUG_NOTE,
   drugsForCare,
   claimsOf,
+  COMBO,
   combosFor,
   compareValue,
   CONCERN,
   concernsFromText,
+  EV,
   formIndex,
   formOf,
   activeRules,
+  ING,
   judge,
   judgeInci,
   normalizeIngredient,
@@ -25,10 +30,13 @@ import {
   rangeOf,
   routine,
   SAFETY,
+  SOLO,
   TOPIC,
+  topicOfInci,
   weekPlan,
 } from "../_shared/core/mod.ts";
 import type {
+  Act,
   CareState,
   ConcernId,
   Drug,
@@ -288,12 +296,29 @@ const NOT_FACE = /핸드|바디|샤워|풋\s?크림|발\s*크림|애프터\s*쉐
 /** 고민 추천에서 보여 주는 제품 수 */
 export const CONCERN_MAX = 5;
 const COME = PRESET_RULES.filter((r) => r.id === "come");
+const FRAG = PRESET_RULES.filter((r) => r.id === "frag");
+/**
+ * 붉은기·민감 고민. 이 고민으로 제품을 고를 때는 사용자가 향 피하기를 안 켰어도 향료·착향제·에센셜오일이 든 제품을
+ * 통과 목록에서 뺀다(2026-12-08 재시찰: 붉은기 고민 추천 1위가 에센셜오일 5개가 든 토너였다)
+ */
+const FRAG_CONCERNS: ReadonlySet<ConcernId> = new Set<ConcernId>(["red", "sens"]);
+const wantsFragFree = (ids: readonly ConcernId[]) => ids.some((id) => FRAG_CONCERNS.has(id));
 
-/** 제품 하나를 고민에 대어 본 결과: 든 고민 성분(has), 여드름 고민이면 모공 막는 성분 목록에 있는 성분(watch) */
-function concernCheckOf(p: Product, c: ConcernPick & { ids: ConcernId[] }): { has: string[]; watch?: string[] } {
+/**
+ * 제품 하나를 고민에 대어 본 결과: 든 고민 성분(has), 여드름 고민이면 모공 막는 성분 목록에 있는 성분(watch),
+ * 붉은기·민감 고민이면 든 향 성분(frag)
+ */
+function concernCheckOf(
+  p: Product,
+  c: ConcernPick & { ids: ConcernId[] },
+): { has: string[]; watch?: string[]; frag?: string[] } {
   const has = c.ings.filter((i) => p.inci.includes(i));
-  if (!c.ids.includes("acne")) return { has };
-  return { has, watch: judgeInci(p.inci, COME).found.flatMap((f) => f.items) };
+  const frag = wantsFragFree(c.ids) ? judgeInci(p.inci, FRAG).found.flatMap((f) => f.items) : undefined;
+  return {
+    has,
+    ...(c.ids.includes("acne") ? { watch: judgeInci(p.inci, COME).found.flatMap((f) => f.items) } : {}),
+    ...(frag ? { frag } : {}),
+  };
 }
 
 // ---- 순수 함수 ----
@@ -468,6 +493,22 @@ export interface FindCategoryResult {
   passTotal: number;
   cutTotal: number;
   outTotal: number;
+  /**
+   * 화면 카드 머리와 같은 「몇 개 중 몇 개」(「988개 중 5개」). 답 글은 이 값만 쓴다. 보여 준 것이 전부면 빈 글.
+   * 카드는 판정 목록(통과·감점)마다 그 목록의 전체 개수를 쓴다(total 은 판정 전 전체라 카드와 다르다)
+   */
+  listed: string;
+  /** 고민 때문에 사용자가 안 켠 기준을 더 적용했을 때 그 기준 이름과 까닭(붉은기·민감 → 향료) */
+  autoAvoid?: { names: string[]; why: string };
+}
+
+/** 카드(web ask/parts.tsx more)와 같은 셈: 화면 카드는 판정 목록마다 5개까지 보여 준다 */
+const CARD_MAX = 5;
+function listedOf(lists: { shown: number; total: number }[]): string {
+  const l = lists.find((x) => x.shown > 0);
+  if (!l) return "";
+  const shown = Math.min(l.shown, CARD_MAX);
+  return l.total > shown ? `${l.total}개 중 ${shown}개` : "";
 }
 
 export async function findCategory(
@@ -501,6 +542,11 @@ export async function findCategory(
     passTotal: pass.length,
     cutTotal: cut.length,
     outTotal: out.length,
+    listed: listedOf([
+      { shown: shown[0].length, total: pass.length },
+      { shown: shown[1].length, total: cut.length },
+      { shown: shown[2].length, total: out.length },
+    ]),
   };
 }
 
@@ -515,6 +561,19 @@ async function findByConcern(
   category: string | undefined,
   maxPrice: number | undefined,
 ): Promise<FindCategoryResult> {
+  // 붉은기·민감 고민이면 향료 기준을 이번 목록에 얹는다(사용자가 이미 켰거나 이번 질문에서 뺐으면 그대로)
+  const fragOn = ap.rules.has("frag" as RuleId);
+  if (wantsFragFree(pick.ids) && !fragOn) {
+    const fr = AVOIDABLE_BY_ID.get("frag")!;
+    ap = {
+      rules: new Set<RuleId>([...ap.rules, fr.id]),
+      avoid: [...ap.avoid, fr.id],
+      applied: [...ap.applied, avoidName(fr)],
+    };
+  }
+  const autoAvoid = wantsFragFree(pick.ids) && !fragOn
+    ? { names: [avoidName(AVOIDABLE_BY_ID.get("frag")!)], why: `${pick.names.filter((_, i) => FRAG_CONCERNS.has(pick.ids[i])).join("·")} 고민이라 향이 없는 것만 골랐어요` }
+    : undefined;
   let cat = "얼굴에 바르는 제품";
   let products: Product[];
   if (category?.trim()) {
@@ -554,6 +613,8 @@ async function findByConcern(
     passTotal: pass.length,
     cutTotal: cut.length,
     outTotal: out.length,
+    listed: listedOf([{ shown: shownPass.length, total: pass.length }, { shown: shownCut.length, total: cut.length }]),
+    ...(autoAvoid ? { autoAvoid } : {}),
   };
 }
 
@@ -570,7 +631,7 @@ export async function getProduct(
     rulesOn: number;
     ruleNames: Record<string, string>;
     /** 질문에 피부 고민이 있을 때: 그 고민에 쓰는 성분 가운데 이 제품에 든 것(has), 여드름 고민이면 모공 막는 성분 목록에 있는 성분(watch) */
-    concern?: ConcernPick & { has: string[]; watch?: string[] };
+    concern?: ConcernPick & { has: string[]; watch?: string[]; frag?: string[] };
   } | {
     notFound: true;
   }
@@ -688,7 +749,7 @@ export async function checkRoutine(
   week: string[] | null;
   combos: ReturnType<typeof combosFor>;
   /** 질문에 피부 고민이 있을 때: 제품마다 그 고민 성분 가운데 든 것 */
-  concern?: ConcernPick & { products: { name: string; has: string[]; watch?: string[] }[] };
+  concern?: ConcernPick & { products: { name: string; has: string[]; watch?: string[]; frag?: string[] }[] };
 }> {
   // 빈 목록도 「제품을 안 골랐다」로 보고 화장대를 쓴다
   // 제품 id 가 아니라 이름으로 넘겨도 찾는다(앞 답에서 말한 제품은 이름만 안다)
@@ -749,6 +810,194 @@ export async function careFor(
     drugs: drugs.map((d) => ({ name: d.name, company: d.company, ingredients: d.ingredients, class: d.class })),
     ...(CARE_DRUG_NOTE[state] ? { drugNote: CARE_DRUG_NOTE[state] } : {}),
   };
+}
+
+// ---- 성분을 언제 쓰나·같이 써도 되나 ----
+
+/** 글에서 찾을 성분 이름 후보(정규화한 키). 별칭 표·활성 성분·고민 성분·근거 정리 이름. 긴 것부터 */
+const ING_KEYS: string[] = (() => {
+  const keys = new Set<string>();
+  const add = (s: string) => {
+    const k = s.normalize("NFC").replace(/\s+/g, "").toLowerCase();
+    if (k.length >= 2 && normalizeIngredient(k).length) keys.add(k);
+  };
+  Object.keys(ALIASES).forEach(add);
+  Object.values(ACT).flat().forEach(add);
+  Object.values(CONCERN).flatMap((c) => c.ings).forEach(add);
+  for (const t of Object.values(TOPIC)) {
+    add(t.name);
+    (t.inci ?? []).forEach(add);
+  }
+  return [...keys].sort((a, b) => b.length - a.length);
+})();
+
+export interface NamedIng {
+  /** 사람들이 부르는 이름(근거 정리 이름, 없으면 전성분 표기) */
+  name: string;
+  /** 전성분 표기 */
+  incis: string[];
+}
+
+/** 성분의 흔한 이름: 근거 정리(TOPIC)의 이름, 없으면 첫 전성분 표기 */
+function nameOfIncis(incis: string[]): string {
+  const tid = incis.map((i) => topicOfInci(i)).find(Boolean) ??
+    (() => {
+      const f = incis.map((i) => formIndex(i)).find(Boolean);
+      return f ? Object.keys(TOPIC).find((t) => TOPIC[t].act === f.act) : undefined;
+    })();
+  return tid ? TOPIC[tid].name : incis[0];
+}
+
+/**
+ * 글에 나온 성분(나온 순서, 같은 성분은 한 번). 「살리실산」, 「BHA」, 「비타민C랑」처럼 조사가 붙어도 찾는다.
+ * 겹치는 이름은 긴 것을 쓴다(「레티노이드」 안의 「레티놀」을 따로 세지 않는다)
+ */
+export function ingredientsIn(text: string): NamedIng[] {
+  const t = text.normalize("NFC").replace(/\s+/g, "").toLowerCase();
+  const taken: [number, number][] = [];
+  const hits: { at: number; incis: string[] }[] = [];
+  for (const k of ING_KEYS) {
+    let from = 0;
+    for (;;) {
+      const at = t.indexOf(k, from);
+      if (at < 0) break;
+      from = at + 1;
+      // 영어 약어(aha·bha·bpo)는 앞뒤가 영어 글자면 다른 낱말이다
+      if (/^[a-z]+$/.test(k) && (/[a-z]/.test(t[at - 1] ?? "") || /[a-z]/.test(t[at + k.length] ?? ""))) continue;
+      if (taken.some(([s, e]) => at < e && at + k.length > s)) continue;
+      taken.push([at, at + k.length]);
+      hits.push({ at, incis: normalizeIngredient(k) });
+    }
+  }
+  const out: NamedIng[] = [];
+  for (const h of hits.sort((a, b) => a.at - b.at)) {
+    const name = nameOfIncis(h.incis);
+    if (!out.some((o) => o.name === name)) out.push({ name, incis: h.incis });
+  }
+  return out;
+}
+
+/** 전성분 표기 → 활성 성분 종류(코어 ACT). 없으면 null */
+const actOfIncis = (incis: string[]): Act | null =>
+  (Object.keys(ACT) as Act[]).find((a) => incis.some((i) => ACT[a].includes(i))) ?? null;
+
+const BHA = "살리실릭애씨드";
+
+/** 이름 뒤 조사: 받침이 있으면 a(은·을), 없으면 b(는·를). 영어로 끝나면 읽는 소리로(L·M·N·R 은 받침) */
+export function josa(name: string, a: string, b: string): string {
+  const ch = name.trim().at(-1) ?? "";
+  const c = ch.charCodeAt(0);
+  const batchim = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 !== 0 : /[lmnr]/i.test(ch);
+  return `${name}${batchim ? a : b}`;
+}
+
+export interface UseItem {
+  name: string;
+  incis: string[];
+  /** 루틴에서 쓰는 때(코어 routine 의 slotOf 와 같은 기준). 정한 근거가 없으면 null */
+  slot: "am" | "pm" | "both" | null;
+  /** 질문(아침에 써도 돼?)에 답하는 한 문장 */
+  when: string;
+  /** 그 까닭(근거 문장) */
+  why?: string;
+  src?: string;
+  url?: string;
+}
+
+export interface UsePair {
+  a: string;
+  b: string;
+  /** 같이 쓸 때 할 일. 정한 규칙이 없으면 없다 */
+  act?: string;
+  say?: string;
+  evidence?: string;
+  src?: string;
+  /** 같이 쓰면 안 된다는 규칙을 찾지 못했다 */
+  noRule?: true;
+}
+
+/**
+ * 성분 하나를 아침·저녁 언제 쓰나. 코어 루틴 규칙(routine.ts slotOf·whyOf)과 단독 규칙(SOLO), 근거 정리(TOPIC)에서만 고른다.
+ * 살리실산(BHA)은 코어 루틴 규칙에 없어서 근거 문서(Kornhauser 2009, 사람 피부 시험)로 정한다
+ */
+function useOf(n: NamedIng): UseItem {
+  const solo = (id: string) => SOLO.find((s) => s.id === id)!;
+  const act = actOfIncis(n.incis);
+  const base = { name: n.name, incis: n.incis };
+  if (act === "ret") {
+    const s = solo("ret-sun");
+    return { ...base, slot: "pm", when: `${josa(n.name, "은", "는")} ${s.act}`, why: s.say, src: s.src };
+  }
+  if (act === "aha") {
+    const s = solo("aha-sun");
+    return { ...base, slot: "pm", when: `${josa(n.name, "은", "는")} ${s.act}`, why: s.say, src: s.src };
+  }
+  if (act === "vc") {
+    const row = TOPIC.vc?.rows.find(([use]) => /자외선/.test(use));
+    return {
+      ...base,
+      slot: "am",
+      when: `${josa(n.name, "은", "는")} 아침에 발라요`,
+      ...(row ? { why: `${row[0]}: ${row[2]}`, src: row[3] } : {}),
+    };
+  }
+  if (act === "bpo") {
+    const ing = ING["벤조일퍼옥사이드"];
+    return { ...base, slot: "pm", when: `${josa(n.name, "은", "는")} 루틴에서 저녁에 넣고, 그 자리에만 얇게 발라요`, ...(ing ? { why: ing.text, src: ing.source } : {}) };
+  }
+  if (act === "nia") {
+    return { ...base, slot: "both", when: `${josa(n.name, "은", "는")} 아침·저녁 어느 때나 써도 돼요`, why: "아침·저녁을 가르는 규칙이 없는 성분이에요" };
+  }
+  if (n.incis.includes(BHA)) {
+    return {
+      ...base,
+      slot: "both",
+      when: `${josa(n.name, "은", "는")} 아침에 써도 돼요`,
+      why: "2% 살리실산을 3.5주 바른 사람 피부(14명)가 햇빛에 더 민감해지지 않았어요. 같은 시험에서 10% 글라이콜릭애씨드(AHA)는 민감해졌어요",
+      src: "Kornhauser 2009",
+      url: "https://pubmed.ncbi.nlm.nih.gov/19411163/",
+    };
+  }
+  return { ...base, slot: null, when: `${josa(n.name, "을", "를")} 아침·저녁 언제 쓰는지 정한 근거는 찾지 못했어요` };
+}
+
+/** 두 성분을 같이 쓸 때의 규칙(코어 COMBO). 없으면 noRule */
+function pairOf(x: NamedIng, y: NamedIng): UsePair {
+  const [a, b] = [actOfIncis(x.incis), actOfIncis(y.incis)];
+  const c = a && b ? COMBO.find((c) => (c.a === a && c.b === b) || (c.a === b && c.b === a)) : undefined;
+  if (!c) return { a: x.name, b: y.name, noRule: true };
+  return { a: x.name, b: y.name, act: c.act, say: c.say, evidence: EV[c.ev], src: c.src };
+}
+
+export interface IngredientUseResult {
+  ask: "time" | "pair";
+  items: UseItem[];
+  pairs: UsePair[];
+  /** 지시어(그거)를 앞 대화로 풀었을 때 무엇으로 풀었는지 */
+  from?: string;
+  /** 같이 알릴 말(앞 처치 답의 처방약은 피부과에 물어보라는 것 등) */
+  note?: string;
+}
+
+export function ingredientUse(
+  _ctx: ToolCtx,
+  { ingredients, ask }: { ingredients: string[]; ask?: "time" | "pair" },
+): IngredientUseResult {
+  const named: NamedIng[] = [];
+  for (const raw of ingredients ?? []) {
+    const found = ingredientsIn(String(raw));
+    const list = found.length ? found : (() => {
+      const incis = normalizeIngredient(String(raw));
+      return incis.length ? [{ name: nameOfIncis(incis), incis }] : [{ name: String(raw).trim(), incis: [] }];
+    })();
+    for (const n of list) if (n.name && !named.some((m) => m.name === n.name)) named.push(n);
+  }
+  const items = named.slice(0, 4).map(useOf);
+  const pairs: UsePair[] = [];
+  for (let i = 0; i < Math.min(named.length, 4); i++) {
+    for (let j = i + 1; j < Math.min(named.length, 4); j++) pairs.push(pairOf(named[i], named[j]));
+  }
+  return { ask: ask ?? (named.length >= 2 ? "pair" : "time"), items, pairs };
 }
 
 // ---- LangChain 도구 ----
@@ -879,6 +1128,18 @@ export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
         "사용자가 붙여 넣은 전성분 글(쉼표로 구분된 성분 목록)을 사용자 기준으로 판정한다. 성분 비서에 없는 제품의 전성분을 받았을 때 쓴다. 판정(level)과 걸린 성분(found)을 그대로 옮긴다",
       schema: z.object({ text: z.string().describe("전성분 글 원문 그대로") }),
     }),
+    tool(
+      wrap("ingredientUse", (i: { ingredients: string[]; ask?: "time" | "pair" }) => ingredientUse(ctx, i)),
+      {
+        name: "ingredientUse",
+        description:
+          "성분을 아침·저녁 언제 쓰는지(items 의 when·why), 성분끼리 같이 써도 되는지(pairs 의 act·say, 규칙이 없으면 noRule)를 정해 둔 규칙으로 준다. 제품이 아니라 성분 이름을 넣는다",
+        schema: z.object({
+          ingredients: z.array(z.string()).describe("성분 이름 목록(살리실산, 레티놀, 비타민C 등)"),
+          ask: z.enum(["time", "pair"]).optional().describe("time=언제 쓰나, pair=같이 써도 되나"),
+        }),
+      },
+    ),
     tool(wrap("careFor", (i: { state: CareState }) => careFor(ctx, i)), {
       name: "careFor",
       description:

@@ -13,6 +13,9 @@ import {
   findCategory,
   findProducts,
   getProduct,
+  ingredientsIn,
+  ingredientUse,
+  josa,
   makeTools,
   searchEvidence,
 } from "./tools.ts";
@@ -331,7 +334,7 @@ Deno.test("fakeEmbedder 는 결정적이고 2048 차원", async () => {
   assertEquals(a, b);
 });
 
-Deno.test("makeTools: 이름 8개, 부르면 progress 를 보내고 JSON 글을 돌려준다", async () => {
+Deno.test("makeTools: 이름 9개, 부르면 progress 를 보내고 JSON 글을 돌려준다", async () => {
   const sent: unknown[] = [];
   const tools = makeTools({ ...ctx, writer: (c) => sent.push(c) });
   assertEquals(tools.map((t) => t.name), [
@@ -342,6 +345,7 @@ Deno.test("makeTools: 이름 8개, 부르면 progress 를 보내고 JSON 글을 
     "getProduct",
     "checkRoutine",
     "checkIngredients",
+    "ingredientUse",
     "careFor",
   ]);
   const fp = tools.find((t) => t.name === "findProducts")!;
@@ -477,4 +481,84 @@ Deno.test("getProduct·checkRoutine: 질문에 고민이 있으면 제품의 전
   const name = PRODUCTS.find((p) => p.id === "A000000225217")!.displayName;
   const byName = await checkRoutine(ctx, { productIds: [name] });
   assertEquals([...byName.am, ...byName.pm].some((x) => x.id === "A000000225217"), true);
+});
+
+Deno.test("findCategory: 붉은기·민감 고민이면 향 피하기를 안 켰어도 향료가 든 제품을 통과 목록에서 빼고 그렇게 했다고 알린다", async () => {
+  const { judgeInci, PRESET_RULES } = await import("../_shared/core/mod.ts");
+  const frag = PRESET_RULES.filter((r) => r.id === "frag");
+  const byId = new Map(PRODUCTS.map((p) => [p.id, p]));
+  const none: ToolCtx = { ...ctx, rules: new Set() };
+  for (const concern of ["건조하고 가끔 붉어져요", "민감해서 따가워요"]) {
+    const r = await findCategory(none, { concern });
+    assert(r.autoAvoid, concern);
+    assert(r.autoAvoid.why.includes("향이 없는 것만 골랐어요"), r.autoAvoid.why);
+    // 화면 카드가 같은 기준으로 다시 판정하고 머리에 「향료… 없음」을 적게 avoid·applied 에 싣는다
+    assert(r.avoid.includes("frag"), r.avoid.join());
+    assert(r.applied.some((x) => x.startsWith("향료")), r.applied.join());
+    assert(r.pass.length > 0, concern);
+    for (const row of r.pass) assertEquals(judgeInci(byId.get(row.id)!.inci, frag).found, [], row.name);
+  }
+  // 이미 향 피하기를 켠 사용자, 붉은기·민감이 아닌 고민은 그대로
+  const on = await findCategory(ctx, { concern: "붉어져요" });
+  assertEquals(on.autoAvoid, undefined);
+  const dry = await findCategory(none, { concern: "건조해요" });
+  assertEquals([dry.autoAvoid, dry.avoid], [undefined, []]);
+});
+
+Deno.test("findCategory: listed 는 화면 카드 머리와 같은 「몇 개 중 몇 개」(통과 목록의 전체 개수)", async () => {
+  const none: ToolCtx = { ...ctx, rules: new Set() };
+  for (const r of [await findCategory(none, { concern: "건조해요" }), await findCategory(ctx, { category: "세럼" })]) {
+    const shown = Math.min(r.pass.length, 5);
+    assertEquals(r.listed, r.passTotal > shown ? `${r.passTotal}개 중 ${shown}개` : "");
+  }
+  const dry = await findCategory(none, { concern: "건조해요" });
+  assert(dry.total >= dry.passTotal);
+  assert(!dry.listed.startsWith(`${dry.total}개`) || dry.total === dry.passTotal, dry.listed);
+});
+
+Deno.test("getProduct: 붉은기·민감 고민을 물으면 제품에 든 향 성분(frag)을 싣는다", async () => {
+  const withFrag = PRODUCTS.find((p) => p.inci.includes("향료") && ["토너", "세럼", "크림"].includes(p.cat))!;
+  const a = await getProduct({ ...ctx, question: "이거 붉은기에 괜찮아?" }, { query: `goodsNo=${withFrag.id}` });
+  assert("product" in a && a.concern);
+  assert(a.concern.frag!.includes("향료"), JSON.stringify(a.concern));
+  const b = await getProduct({ ...ctx, question: "이거 좁쌀에 괜찮아?" }, { query: `goodsNo=${withFrag.id}` });
+  assert("product" in b && b.concern && b.concern.frag === undefined);
+});
+
+Deno.test("ingredientsIn: 흔한 이름·약어·조사가 붙은 성분을 표준 표기로 찾는다", () => {
+  assertEquals(ingredientsIn("살리실산 아침에 써도 돼?"), [{ name: "살리실산", incis: ["살리실릭애씨드"] }]);
+  assertEquals(ingredientsIn("BHA랑 비타민C는?").map((n) => n.name), ["살리실산", "비타민C"]);
+  assertEquals(ingredientsIn("나이아신아마이드랑 같이 써도 됨?").map((n) => n.name), ["나이아신아마이드"]);
+  assertEquals(ingredientsIn("레티노이드 저녁에").map((n) => n.name), ["레티놀"]);
+  assertEquals(ingredientsIn("그거 아침에 써도 돼?"), []);
+});
+
+Deno.test("ingredientUse: 성분을 언제 쓰나는 코어 루틴 규칙·근거 문서로, 같이 쓰기는 조합 규칙으로", () => {
+  const sa = ingredientUse(ctx, { ingredients: ["살리실산"] });
+  assertEquals(sa.ask, "time");
+  assertEquals(sa.items[0].slot, "both");
+  assertEquals(sa.items[0].when, "살리실산은 아침에 써도 돼요");
+  assert(sa.items[0].url?.includes("19411163"));
+  const ret = ingredientUse(ctx, { ingredients: ["레티놀"] }).items[0];
+  assertEquals([ret.slot, ret.when], ["pm", "레티놀은 저녁에 발라요"]);
+  const vc = ingredientUse(ctx, { ingredients: ["비타민C"] }).items[0];
+  assertEquals(vc.slot, "am");
+  // 같이 쓰기: 규칙이 있으면 그 규칙, 없으면 noRule
+  const p1 = ingredientUse(ctx, { ingredients: ["살리실산", "나이아신아마이드"], ask: "pair" });
+  assertEquals(p1.pairs, [{ a: "살리실산", b: "나이아신아마이드", noRule: true }]);
+  const p2 = ingredientUse(ctx, { ingredients: ["비타민C", "레티놀"] });
+  assertEquals([p2.ask, p2.pairs[0].act], ["pair", "같이 써도 돼요"]);
+  // 모르는 성분은 근거를 못 찾았다고 한다
+  const x = ingredientUse(ctx, { ingredients: ["알수없는성분"] }).items[0];
+  assertEquals(x.slot, null);
+  assert(x.when.includes("찾지 못했어요"));
+});
+
+Deno.test("josa: 받침에 맞는 조사", () => {
+  assertEquals([josa("살리실산", "은", "는"), josa("나이아신아마이드", "은", "는"), josa("비타민C", "은", "는"), josa("AHA", "을", "를")], [
+    "살리실산은",
+    "나이아신아마이드는",
+    "비타민C는",
+    "AHA를",
+  ]);
 });

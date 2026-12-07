@@ -1,12 +1,12 @@
 // 세 층 질문 분류: (1) 안전 규칙 (2) 의미 기반 예시 거리 (3) LLM. 1층은 뒤 층이 못 뒤집는다
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { z } from "zod";
-import { ASK_OPTIONS, concernsFromText } from "../_shared/core/mod.ts";
+import { ASK_OPTIONS, CARE, concernsFromText, cosmeticIngsForCare } from "../_shared/core/mod.ts";
 import type { CareState } from "../_shared/core/mod.ts";
 import type { Embedder } from "./lib/embed.ts";
 import { ROUTE_EXAMPLES as EXAMPLES } from "./data/route_examples.ts";
 import { wrapData } from "./prompts.ts";
-import { concernIdsOf } from "./tools.ts";
+import { concernIdsOf, ingredientsIn } from "./tools.ts";
 
 export type Route =
   | "evidence"
@@ -183,6 +183,91 @@ function earlierState(messages: { role: string; text: string }[]): CareState | n
     }
   }
   return null;
+}
+
+// ---- 성분을 언제 쓰나·같이 써도 되나(모델 없이 성분을 풀어 정해 둔 규칙으로 답한다) ----
+
+const USE_VERB = /써도|발라도|쓰면|바르면|사용해도|사용하면|써야|발라야|쓸까|바를까|쓸\s*수|바를\s*수|써\s*(도|요)?\s*[?？]|발라\s*[?？]|쓰는\s*(게|거)|바르는\s*(게|거)|써도\s*됨|돼\s*[?？]|되나|될까|괜찮/;
+const TIME_WORD = /아침|저녁|밤에|낮에|오전|오후|언제|자기\s*전|출근/;
+const PAIR_WORD = /같이|함께|섞어|겹쳐|동시에|한\s*번에/;
+const POINTER = /그거|그건|그걸|그게|이거|이건|이걸|이게|걔|그\s*(성분|약|제품)|이\s*(성분|약)/;
+
+export interface UseAsk {
+  ask: "time" | "pair";
+  /** 성분 이름(질문 + 지시어를 푼 것) */
+  ingredients: string[];
+  /** 지시어를 앞 대화로 풀었으면 무엇으로 풀었는지 */
+  from?: string;
+  /** 앞 처치 답의 처방약 안내 */
+  note?: string;
+}
+
+/** 처치 상태의 주 성분: 좁쌀·블랙헤드는 화장품·약국 약으로 잇는 성분(살리실산), 빨갛게 올라옴은 판정표가 권한 BPO */
+function careIngredients(state: CareState): string[] {
+  const cos = cosmeticIngsForCare(state).map((e) => e.name);
+  if (cos.length) return cos;
+  return CARE[state].asks.flatMap(([name]) => ingredientsIn(name).map((n) => n.name));
+}
+
+/** 처치 판정표가 권한 처방약(「처방이 필요한」). 지시어를 처치의 주 성분으로 풀 때 같이 알린다 */
+function careRxNote(state: CareState): string | undefined {
+  const rx = CARE[state].asks.filter(([, text]) => /처방이\s*필요/.test(text)).map(([name]) => name);
+  return rx.length ? `${rx.join(", ")}은 처방이 필요한 약이라, 언제 바를지는 처방한 피부과에 물어보면 돼요` : undefined;
+}
+
+/**
+ * 「살리실산 아침에 써도 돼?」, 「그거 아침에 써도 돼?」, 「나이아신아마이드랑 같이 써도 됨?」을 알아본다.
+ * 성분은 질문에서 먼저 찾고, 모자라면 앞 대화(처치 답이면 그 처치의 주 성분 → 앞 user 글 → 앞 답 글)에서 푼다.
+ * 지금 보는 제품이 있는데 질문에 성분 이름이 없으면(「이거 아침에 써도 돼?」) 제품 질문이라 null
+ */
+export function useAsk(messages: { role: string; text: string }[], opts: { onProduct?: boolean } = {}): UseAsk | null {
+  const users = messages.filter((m) => m.role === "user");
+  const last = users.at(-1)?.text.normalize("NFC") ?? "";
+  if (!last || !USE_VERB.test(last)) return null;
+  const ask = PAIR_WORD.test(last) ? "pair" : TIME_WORD.test(last) ? "time" : null;
+  if (!ask) return null;
+  const named = ingredientsIn(last).map((n) => n.name);
+  const need = ask === "pair" ? 2 : 1;
+  if (named.length >= need) return { ask, ingredients: named };
+  // 지시어(또는 「~랑 같이 써도 돼?」처럼 짝이 빠진 말)를 앞 대화로 푼다
+  let lastAt = -1;
+  messages.forEach((m, i) => {
+    if (m.role === "user") lastAt = i;
+  });
+  const before = messages.slice(0, lastAt);
+  if (!before.length || (opts.onProduct && !named.length)) return null;
+  // 「그 제품 아침에 써도 돼?」는 제품 질문이다(제품 루틴으로 답한다)
+  if (!named.length && /제품|토너|스킨|세럼|에센스|앰플|크림|로션|패드|선크림|마스크/.test(last)) return null;
+  if (!named.length && !POINTER.test(last) && !before.some((m) => m.role === "assistant")) return null;
+  const prevUsers = before.filter((m) => m.role === "user").reverse();
+  let from: string | undefined;
+  let note: string | undefined;
+  // 바로 앞 user 글에 성분이 있으면 그것 → 앞의 처치 상태면 그 처치의 주 성분 → 더 앞 user 글 → 바로 앞 답 글의 첫 성분
+  let ref: string[] = prevUsers[0] ? ingredientsIn(prevUsers[0].text).map((n) => n.name) : [];
+  if (ref.length) from = "바로 앞 질문의 성분";
+  const state = ref.length ? null : earlierState(messages);
+  if (state) {
+    ref = careIngredients(state);
+    if (ref.length) {
+      from = `앞 답의 처치(${CARE[state].t})에서 쓰는 성분`;
+      // 「그거」가 처방약을 가리켰을 수도 있으니 처방약은 피부과에 물어보라고 같이 알린다(성분을 말한 질문에는 붙이지 않는다)
+      if (!named.length) note = careRxNote(state);
+    }
+  }
+  if (!ref.length) {
+    for (const m of prevUsers.slice(1)) {
+      ref = ingredientsIn(m.text).map((n) => n.name);
+      if (ref.length) break;
+    }
+    if (!ref.length) {
+      const a = [...before].reverse().find((m) => m.role === "assistant");
+      ref = a ? ingredientsIn(a.text).map((n) => n.name).slice(0, 1) : [];
+    }
+    if (ref.length) from = "앞 대화에서 말한 성분";
+  }
+  const all = [...new Set([...ref.filter((r) => !named.includes(r)).slice(0, need - named.length), ...named])];
+  if (all.length < need) return null;
+  return { ask, ingredients: all, ...(from ? { from } : {}), ...(note ? { note } : {}) };
 }
 
 // 성분의 효과·근거를 묻는 말. 트러블 낱말이 있어도 「어성초가 여드름에 효과 있어?」는 처치 질문이 아니다
