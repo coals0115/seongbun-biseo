@@ -132,6 +132,8 @@ export interface ToolRow {
   level: Level;
   found: string[];
   url: string;
+  /** 고민으로 골랐을 때 이 제품에 든 고민 성분 */
+  match: string[];
 }
 
 const RULE_LABEL = new Map([...SAFETY, ...PRESET_RULES].map((r) => [r.id as string, r.label]));
@@ -164,6 +166,7 @@ function rowOf(x: unknown): ToolRow | null {
     level: level as Level,
     found: arr(r.found).filter((f): f is string => typeof f === "string"),
     url: str(r.url) ?? "",
+    match: arr(r.match).filter((f): f is string => typeof f === "string"),
   };
 }
 const rowsOf = (x: unknown): ToolRow[] => arr(x).map(rowOf).filter((r): r is ToolRow => r !== null);
@@ -180,6 +183,7 @@ function ToolRowCard({ r, onOpen, avoid }: { r: ToolRow; onOpen: () => void; avo
   // 근거 범위 밖 함량은 순위를 내리지 않고 * 만 붙인다
   const why = [
     ...found,
+    r.match.length ? `${r.match.slice(0, 3).join(", ")} 들어 있음` : null,
     r.amount ? r.amount + (r.outOfRange ? "*" : "") : null,
     r.perMl != null ? perMlText(r.perMl) : null,
   ].filter(Boolean).join(" · ") || "걸리는 성분 없음";
@@ -224,7 +228,11 @@ function Rows({ label, rows, onOpen, avoid = NO_AVOID }: { label: string; rows: 
 
 const MAX_ROWS = 5;
 const cap = (rows: ToolRow[]) => rows.slice(0, MAX_ROWS);
-const more = (rows: ToolRow[]) => (rows.length > MAX_ROWS ? ` (${rows.length}개 중 ${MAX_ROWS}개)` : "");
+/** 머리의 「○개 중 5개」. 전체 개수(total)는 도구가 준 값을 쓴다: 목록에는 12개까지만 실려서 줄 수로 세면 답의 글과 숫자가 달라진다 */
+const more = (rows: ToolRow[], total?: number | null) => {
+  const all = Math.max(total ?? 0, rows.length);
+  return all > MAX_ROWS ? ` (${all}개 중 ${MAX_ROWS}개)` : "";
+};
 /** 보인 줄 가운데 근거 범위 밖 함량이 있으면 * 설명 */
 const rangeNote = (shown: ToolRow[]) => (shown.some((r) => r.outOfRange) ? <p className="note">{OUT_OF_RANGE_NOTE}</p> : null);
 
@@ -284,7 +292,14 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
     const groups = arr(o.groups).flatMap((g) => {
       if (!g || typeof g !== "object") return [];
       const x = g as Record<string, unknown>;
-      return [{ cat: str(x.cat) ?? "", form: str(x.form), known: rowsOf(x.known), unknown: rowsOf(x.unknown) }];
+      return [{
+        cat: str(x.cat) ?? "",
+        form: str(x.form),
+        known: rowsOf(x.known),
+        unknown: rowsOf(x.unknown),
+        knownTotal: num(x.knownTotal),
+        unknownTotal: num(x.unknownTotal),
+      }];
     });
     const others = rowsOf(o.others);
     if (!groups.some((g) => g.known.length || g.unknown.length) && !others.length) {
@@ -296,11 +311,11 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
       <div className="tool-card">
         {groups.map((g, i) => (
           <div key={`${g.cat}-${g.form}-${i}`}>
-            <Rows label={`${g.cat}${g.form ? ` · ${g.form}` : ""}${more(g.known)}`} rows={cap(g.known)} onOpen={onOpen} avoid={avoid} />
-            <Rows label={`${g.cat} · 함량 모름${more(g.unknown)}`} rows={cap(g.unknown)} onOpen={onOpen} avoid={avoid} />
+            <Rows label={`${g.cat}${g.form ? ` · ${g.form}` : ""}${more(g.known, g.knownTotal)}`} rows={cap(g.known)} onOpen={onOpen} avoid={avoid} />
+            <Rows label={`${g.cat} · 함량 모름${more(g.unknown, g.unknownTotal)}`} rows={cap(g.unknown)} onOpen={onOpen} avoid={avoid} />
           </div>
         ))}
-        <Rows label={`이 성분이 든 제품${more(others)}`} rows={cap(others)} onOpen={onOpen} avoid={avoid} />
+        <Rows label={`이 성분이 든 제품${more(others, num(o.othersTotal))}`} rows={cap(others)} onOpen={onOpen} avoid={avoid} />
         {rangeNote(shown)}
       </div>
     );
@@ -312,12 +327,18 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
     const avoid = avoidOf(o.avoid);
     // 이번 질문에서 뺀 조건이 있으면 머리에 적는다(「토너 · 향료·착향제·에센셜오일 없음 · 통과」)
     const cond = arr(o.applied).filter((x): x is string => typeof x === "string" && x.length > 0);
-    const head = cond.length ? `${cat} · ${cond.join("·")} 없음` : cat;
+    // 고민으로 고른 목록이면 그 고민을 적는다(「얼굴에 바르는 제품 · 건조·붉은기 고민 성분」)
+    const concern = o.concern && typeof o.concern === "object"
+      ? arr((o.concern as Record<string, unknown>).names).filter((x): x is string => typeof x === "string")
+      : [];
+    const avoided = cond.filter((x) => !x.includes("고민에 쓰는 성분"));
+    const head = [cat, concern.length ? `${concern.join("·")} 고민 성분` : "", avoided.length ? `${avoided.join("·")} 없음` : ""]
+      .filter(Boolean).join(" · ");
     return (
       <div className="tool-card">
-        <Rows label={`${head} · 통과${more(pass)}`} rows={cap(pass)} onOpen={onOpen} avoid={avoid} />
-        <Rows label={`${cat} · 감점${more(cut)}`} rows={cap(cut)} onOpen={onOpen} avoid={avoid} />
-        <Rows label={`${cat} · 제외${more(out)}`} rows={cap(out)} onOpen={onOpen} avoid={avoid} />
+        <Rows label={`${head} · 통과${more(pass, num(o.passTotal))}`} rows={cap(pass)} onOpen={onOpen} avoid={avoid} />
+        <Rows label={`${cat} · 감점${more(cut, num(o.cutTotal))}`} rows={cap(cut)} onOpen={onOpen} avoid={avoid} />
+        <Rows label={`${cat} · 제외${more(out, num(o.outTotal))}`} rows={cap(out)} onOpen={onOpen} avoid={avoid} />
         {rangeNote([...cap(pass), ...cap(cut), ...cap(out)])}
       </div>
     );

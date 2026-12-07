@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   activeRules,
+  commonNameOf,
   customRuleId,
   formIndex,
   ING,
@@ -19,6 +20,7 @@ import { Sec, Toast, TopBar } from "../components/layout";
 import { ProductResults } from "../components/ProductResults";
 import { SAVE_FAIL } from "../components/pickers";
 import { GR, Grade } from "../components/verdict";
+import { glosser } from "../lib/words";
 
 export default function Ingredient() {
   const { name: rawName = "" } = useParams();
@@ -44,13 +46,66 @@ export default function Ingredient() {
   const save = (id: RuleId, on: boolean, done: string) =>
     void setRule(id, on).then(() => setToast(done), () => setToast(SAVE_FAIL));
 
+  const T = topicId ? TOPIC[topicId] : null;
+  // 화면마다 「살리실산」/「살리실릭애씨드」로 다르게 불러서, 제목에 흔한 이름을 같이 적는다
+  const common = commonNameOf(name);
+  const g = glosser();
+
+  const mineSec = (
+    <div>
+      <Sec label="내 기준" />
+      {hit
+        ? (
+          <p className="note" style={{ margin: 0 }}>
+            내 기준 <b style={{ color: `var(--${hit.kind})` }}>{hit.label}</b>에 걸리는 성분이에요.
+          </p>
+        )
+        : <p className="note" style={{ margin: 0 }}>내 기준에 걸리지 않는 성분이에요. 나한테 안 맞았다면 피할 성분으로 넣어 두세요.</p>}
+      {mine
+        ? (
+          <button type="button" className="btn-line" style={{ marginTop: 10 }} onClick={() => save(mine.id, false, "피할 성분에서 뺐어요")}>
+            피할 성분에서 빼기
+          </button>
+        )
+        : !hit
+        ? (
+          <button
+            type="button"
+            className="btn-line"
+            style={{ marginTop: 10 }}
+            onClick={() => save(customRuleId(name, "out"), true, "피할 성분에 넣었어요. 이 성분이 든 제품은 제외로 보여요")}
+          >
+            피할 성분에 넣기
+          </button>
+        )
+        : null}
+    </div>
+  );
+
   return (
     <>
       <TopBar title="성분" />
       <main className="screen">
         <div className="ihead">
-          <h2>{name}</h2>
+          <h2>{name}{common ? `(${common})` : ""}</h2>
           {info?.en ? <div className="alias">{info.en}</div> : null}
+          {/* 근거 정리가 있는 성분은 그 요약과 가는 길을 사전 설명보다 먼저 보인다 */}
+          {T
+            ? (
+              <>
+                <p style={{ color: "var(--t1)" }}>{g(T.line)}</p>
+                <p style={{ margin: "6px 0 0" }}><Grade n={T.home[0]} text={T.home[1]} /></p>
+                <button
+                  type="button"
+                  className="btn-line"
+                  style={{ margin: "14px 0 6px", background: "var(--accent)", color: "var(--on-accent)" }}
+                  onClick={() => navigate(`/topic/${topicId}`)}
+                >
+                  {T.act ? "근거와 가성비 비교 보기" : "근거 자세히 보기"}
+                </button>
+              </>
+            )
+            : null}
           {info?.purpose ? <p><b>하는 일</b> {info.purpose}</p> : null}
           {d
             ? (
@@ -67,42 +122,8 @@ export default function Ingredient() {
             : null}
         </div>
 
-        {topicId
-          ? (
-            <button type="button" className="addbtn" onClick={() => navigate(`/topic/${topicId}`)}>
-              {TOPIC[topicId].name} 근거와 가성비 비교 보기
-            </button>
-          )
-          : null}
-
-        <div>
-          <Sec label="내 기준" />
-          {hit
-            ? (
-              <p className="note" style={{ margin: 0 }}>
-                내 기준 <b style={{ color: `var(--${hit.kind})` }}>{hit.label}</b>에 걸리는 성분이에요.
-              </p>
-            )
-            : <p className="note" style={{ margin: 0 }}>내 기준에 걸리지 않는 성분이에요. 나한테 안 맞았다면 피할 성분으로 넣어 두세요.</p>}
-          {mine
-            ? (
-              <button type="button" className="btn-line" style={{ marginTop: 10 }} onClick={() => save(mine.id, false, "피할 성분에서 뺐어요")}>
-                피할 성분에서 빼기
-              </button>
-            )
-            : !hit
-            ? (
-              <button
-                type="button"
-                className="btn-line"
-                style={{ marginTop: 10 }}
-                onClick={() => save(customRuleId(name, "out"), true, "피할 성분에 넣었어요. 이 성분이 든 제품은 제외로 보여요")}
-              >
-                피할 성분에 넣기
-              </button>
-            )
-            : null}
-        </div>
+        {/* 근거 정리가 있는 성분은 고르는 길(제품 목록)이 먼저고, 피하기는 그 아래로 내린다 */}
+        {T ? null : mineSec}
 
         {error ? <p className="note">제품을 불러오지 못했어요. 새로고침해 주세요.</p> : null}
         {loading
@@ -110,10 +131,12 @@ export default function Ingredient() {
           : (
             <ProductResults
               hits={hits}
+              ings={[name]}
               label="이 성분이 든 제품"
               empty={<p className="note">이 성분이 든 제품이 아직 없어요.</p>}
             />
           )}
+        {T ? mineSec : null}
       </main>
       {toast ? <Toast msg={toast} onDone={clearToast} /> : null}
     </>

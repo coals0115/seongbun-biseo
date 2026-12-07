@@ -8,6 +8,7 @@ import { Sec, TopBar } from "../components/layout";
 import { ProductResults } from "../components/ProductResults";
 import { ValueCompare } from "../components/ValueCompare";
 import { GR, Grade } from "../components/verdict";
+import { glosser } from "../lib/words";
 
 export default function Topic() {
   const { id = "" } = useParams();
@@ -31,6 +32,8 @@ export default function Topic() {
       </>
     );
   }
+  // 어려운 낱말(병변·위약·대조군)은 이 화면에서 처음 나올 때 쉬운 말을 붙인다. 글이 나오는 순서대로 부른다
+  const g = glosser();
   return (
     <>
       <TopBar title="성분" />
@@ -38,7 +41,7 @@ export default function Topic() {
         <div className="ihead">
           <h2>{t.name}</h2>
           <div className="alias">{t.alias}</div>
-          <p>{t.line}</p>
+          <p>{g(t.line)}</p>
         </div>
         <div>
           <Sec label="어디에 근거가 있나요" />
@@ -48,7 +51,7 @@ export default function Topic() {
                 <span className="use">{use}</span>
                 <Grade n={n} text={GR[n]} />
                 <p>
-                  {d} <span className="cite">{s}</span>
+                  {g(d)} <span className="cite">{s}</span>
                 </p>
               </div>
             ))}
@@ -57,13 +60,13 @@ export default function Topic() {
         {t.range || t.caution
           ? (
             <div className="callout">
-              {t.range ? <span><b>연구로 확인된 농도</b> {t.range.min === t.range.max ? t.range.min : `${t.range.min}-${t.range.max}`}{t.range.unit} · {t.range.note}</span> : null}
-              {t.caution ? <span><b>쓸 때</b> {t.caution}</span> : null}
+              {t.range ? <span><b>연구로 확인된 농도</b> {t.range.min === t.range.max ? t.range.min : `${t.range.min}-${t.range.max}`}{t.range.unit} · {g(t.range.note)}</span> : null}
+              {t.caution ? <span><b>쓸 때</b> {g(t.caution)}</span> : null}
             </div>
           )
           : null}
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <p className="verdict-line">{t.sum}</p>
+          <p className="verdict-line">{g(t.sum)}</p>
           <HowLink onClick={() => setHow(true)} />
         </div>
         {error ? <p className="note">제품을 불러오지 못했어요. 새로고침해 주세요.</p> : null}
@@ -77,7 +80,7 @@ export default function Topic() {
             />
           )
           : (
-            <ProductResults hits={hits} label="이 성분이 든 제품" empty={<p className="note">이 성분이 든 제품이 아직 없어요.</p>} />
+            <ProductResults hits={hits} ings={t.inci} label="이 성분이 든 제품" empty={<p className="note">이 성분이 든 제품이 아직 없어요.</p>} />
           )}
       </main>
       {how ? <HowSheet topic={id} onClose={() => setHow(false)} /> : null}

@@ -23,16 +23,17 @@ describe("howSteps", () => {
       ],
     };
     const s = howSteps([{ step: "classify", route: "evidence", layer: 3 }], m);
+    // 근거 확인은 마지막 결과 한 줄만 보인다
     expect(s.map(([t, k]) => `${t}/${k}`)).toEqual([
-      "질문 분류/llm",
-      "근거 문서 검색(RAG)/rag",
-      "근거 검사/chk",
-      "근거 검사/chk",
+      "질문을 읽었어요/llm",
+      "논문·식약처 고시에서 근거를 찾았어요/rag",
+      "답을 출처와 맞춰 봤어요/chk",
     ]);
     expect(howSteps([{ step: "classify", route: "derm", layer: 1 }], undefined)[0][1]).toBe("db");
-    expect(s[1][2]).toBe("query: PDRN");
-    expect(s[2][2]).toContain("다시 씀");
-    expect(s[3][2]).toContain("다시 쓴 답");
+    expect(s[1][2]).toBe("찾은 말: PDRN");
+    expect(s[2][2]).toContain("고친 뒤");
+    // 개발 낱말과 도구 인자 이름이 화면 글에 없다
+    expect(JSON.stringify(s)).not.toMatch(/LLM|DB|RAG|CHECK|query|category|분류|검사/);
   });
 
   it("고정 글(키 없음 문장)의 검사 결과는 단계로 안 보인다", () => {

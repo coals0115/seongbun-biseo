@@ -1,7 +1,10 @@
 // 같이 쓸 때 지킬 것 카드 (프로토타입 comboHtml). 제품 화면과 화장대가 같이 쓴다
-import { ACTN, EV, type Combo, type Product } from "@core/mod.ts";
+import { ACTN, EV, type Combo, type Evidence, type Product } from "@core/mod.ts";
 
 export const SAFE = "같이 써도 돼요";
+
+// 배지는 카드의 「흔히 하는 말」에 근거가 있는지를 말한다. 「반증됨」만 떼어 놓으면 무엇이 틀렸다는 건지 알 수 없어 대상을 밝힌다
+const EV_TEXT: Record<Evidence, string> = { ...EV, refuted: "흔한 말은 틀림" };
 
 export function ComboCard(
   { c, keys, names, isNew }: {
@@ -20,7 +23,7 @@ export function ComboCard(
           {c.b ? `${ACTN[c.a]} + ${ACTN[c.b]}` : ACTN[c.a]}
           {isNew ? <span className="newtag">새로 생김</span> : null}
         </span>
-        <span className={`evi ${c.ev}`}>{EV[c.ev]}</span>
+        <span className={`evi ${c.ev}`}>{EV_TEXT[c.ev]}</span>
       </div>
       <span className="cba">{act}</span>
       <p className="cbc">흔히 하는 말: {c.claim}</p>

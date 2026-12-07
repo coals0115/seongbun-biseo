@@ -281,16 +281,16 @@ describe("AskSheet", () => {
     expect(card.textContent).toContain("향료·착향제");
   });
 
-  it("머리 문구: 기준이 없으면 「기준 없음 · 안전 규칙만」, 있으면 「내 기준 적용」", () => {
+  it("머리 문구: 기준이 없으면 문장으로 알린다(「내 기준 적용」·「홈」이라고 쓰지 않는다)", () => {
     const { t } = fakeTransport([[]]);
     renderSheet(t, undefined, fakeData());
-    expect(screen.getByText(/기준 없음 · 안전 규칙만/)).toBeInTheDocument();
-    expect(screen.queryByText(/내 기준 적용/)).toBeNull();
+    expect(screen.getByText(/내 기준을 아직 안 정했어요. 안전 규칙만 봐요/)).toBeInTheDocument();
+    expect(screen.queryByText(/내 기준 적용|홈 ·/)).toBeNull();
   });
-  it("머리 문구: 기준을 켰으면 「내 기준 적용」", () => {
+  it("머리 문구: 기준을 켰으면 몇 개로 보는지", () => {
     const { t } = fakeTransport([[]]);
     renderSheet(t, undefined, fakeData({ rules: new Set(["frag"] as const) }));
-    expect(screen.getByText(/내 기준 적용/)).toBeInTheDocument();
+    expect(screen.getByText(/내 기준 1개로 봐요/)).toBeInTheDocument();
   });
 
   it("기준 저장을 기다리는 동안 보내기는 바쁨, 그 사이 닫으면 보내지 않는다", async () => {

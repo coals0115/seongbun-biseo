@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useChat } from "@ai-sdk/react";
 import type { ChatTransport, UIMessage } from "ai";
-import { TOPIC } from "@core/mod.ts";
+import { judge, TOPIC } from "@core/mod.ts";
 import { Sheet } from "../components/layout";
 import { conversationStore, type ConversationSaver } from "../data/conversations";
 import { ensureSession } from "../lib/session";
@@ -60,8 +60,9 @@ export function errorText(e: Error): string {
 }
 
 /** 화면마다 추천 질문(프로토타입 suggestions 중 실제 함수로 답할 수 있는 것) */
-function suggestions(ctx: AskContext): string[] {
-  if (ctx.productId) return ["이거 왜 걸렸어?", "내 화장대 제품이랑 같이 써도 돼?"];
+function suggestions(ctx: AskContext, flagged: boolean): string[] {
+  // 통과한 제품에 「왜 걸렸어?」를 권하지 않는다
+  if (ctx.productId) return [flagged ? "이거 왜 걸렸어?" : "이거 성분 어때?", "내 화장대 제품이랑 같이 써도 돼?"];
   if (ctx.topic) return ctx.topic === "pdrn" ? ["바르는 PDRN은 진짜 효과 없어?", "그중 2만 원 이하로 통과한 거?"] : ["그중 2만 원 이하로 통과한 거?"];
   return ["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?", "하얘지고 싶어", "PDRN 진짜 효과 있어?"];
 }
@@ -176,11 +177,15 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
     setInput("");
   };
 
+  // 어느 화면에서 열었는지는 제품·주제를 볼 때만 적는다(검색 탭에서 열어도 「홈」이라고 나왔다)
   const ctxLabel = context.productId
     ? `${map.get(context.productId)?.displayName ?? "제품"} 보는 중`
     : context.topic && Object.hasOwn(TOPIC, context.topic)
     ? `${TOPIC[context.topic].name} 보는 중`
-    : "홈";
+    : "";
+  const rulesLabel = rules.size > 0 ? `내 기준 ${rules.size}개로 봐요` : "내 기준을 아직 안 정했어요. 안전 규칙만 봐요";
+  const shownProduct = context.productId ? map.get(context.productId) : undefined;
+  const flagged = shownProduct ? judge(shownProduct, rules).level !== "pass" : false;
 
   const lastAssistant = messages.findLastIndex((m) => m.role === "assistant");
   let userCount = 0;
@@ -205,14 +210,14 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
       }
     >
       {/* 기준을 하나도 안 켰으면 서버는 안전 규칙만 본다. 「내 기준 적용」이라고 하면 통과가 내 기준 통과처럼 읽힌다 */}
-      <span className="ctx">{ctxLabel} · {rules.size > 0 ? "내 기준 적용" : "기준 없음 · 안전 규칙만"}</span>
+      <span className="ctx">{[ctxLabel, rulesLabel].filter(Boolean).join(" · ")}</span>
       <div className="msg bot">
         <p>성분, 제품, 트러블 무엇이든 물어보세요. 답마다 출처를 달아 드려요.</p>
       </div>
       {messages.length === 0
         ? (
           <div className="sugg">
-            {suggestions(context).map((q) => <button key={q} type="button" onClick={() => send(q)}>{q}</button>)}
+            {suggestions(context, flagged).map((q) => <button key={q} type="button" onClick={() => send(q)}>{q}</button>)}
           </div>
         )
         : null}

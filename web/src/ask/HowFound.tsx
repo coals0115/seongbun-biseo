@@ -12,49 +12,58 @@ export type Progress =
 type Kind = "rag" | "db" | "llm" | "chk";
 type Step = [string, Kind, string];
 
+// 화면에 보이는 말은 성분을 모르는 사람이 읽는다. LLM·DB·RAG 같은 낱말과 도구 인자 이름(category: …)을 쓰지 않는다
+// (2026-12-07 시찰: 「LLM」, 「DB」, 「CHECK」, 「category: 클렌징폼」이 18줄 나왔다)
 const ROUTE: Record<string, string> = {
-  evidence: "성분 효과·근거 질문",
-  products: "성분이 든 제품 찾기",
-  category: "종류별 제품 찾기",
-  product: "제품 하나 보기",
-  routine: "루틴·같이 쓰기",
-  trouble: "트러블 처치",
-  mark: "자국·색소",
-  derm: "피부과 안내",
-  other: "화장품 밖 질문·인사 → 안내",
+  evidence: "성분의 효과와 근거를 묻는 질문으로 읽었어요",
+  products: "어떤 성분이 든 제품을 찾는 질문으로 읽었어요",
+  category: "제품을 골라 달라는 질문으로 읽었어요",
+  product: "제품 하나를 봐 달라는 질문으로 읽었어요",
+  routine: "같이 쓰기·바르는 때를 묻는 질문으로 읽었어요",
+  trouble: "지금 난 트러블을 어떻게 할지 묻는 질문으로 읽었어요",
+  mark: "자국·색소를 묻는 질문으로 읽었어요",
+  derm: "의사가 봐야 하는 질문이라 피부과를 안내했어요",
+  other: "화장품 밖의 질문이라 쓰는 법을 안내했어요",
 };
-const LAYER: Record<number, string> = { 0: "분류 실패", 1: "키워드 규칙", 2: "예시 문장과 비교(임베딩)", 3: "LLM 분류" };
 
 const TOOL: Record<string, [string, Kind]> = {
-  searchEvidence: ["근거 문서 검색(RAG)", "rag"],
-  concernIngredients: ["고민에 맞는 성분 찾기", "db"],
-  findProducts: ["성분이 든 제품 찾기 · 판정", "db"],
-  findCategory: ["종류별 제품 찾기 · 판정", "db"],
-  getProduct: ["제품 찾기 · 판정", "db"],
-  checkRoutine: ["루틴·같이 쓰기 규칙 검사", "db"],
-  checkIngredients: ["붙여 넣은 전성분 판정", "db"],
-  careFor: ["처치표 찾기", "db"],
+  searchEvidence: ["논문·식약처 고시에서 근거를 찾았어요", "rag"],
+  concernIngredients: ["그 고민에 쓰는 성분을 찾았어요", "db"],
+  findProducts: ["그 성분이 든 제품을 찾아 내 기준에 대어 봤어요", "db"],
+  findCategory: ["제품을 찾아 내 기준에 대어 봤어요", "db"],
+  getProduct: ["제품의 전성분을 내 기준에 대어 봤어요", "db"],
+  checkRoutine: ["아침·저녁 어디에 쓰는지, 같이 써도 되는지 봤어요", "db"],
+  checkIngredients: ["붙여 넣은 전성분을 내 기준에 대어 봤어요", "db"],
+  careFor: ["상태에 맞는 처치표를 찾았어요", "db"],
 };
 
-const KIND_LABEL: Record<Kind, string> = { rag: "RAG", db: "DB", llm: "LLM", chk: "CHECK" };
+const KIND_LABEL: Record<Kind, string> = { rag: "출처", db: "데이터", llm: "질문 읽기", chk: "확인" };
 
+/** 도구 입력에서 사람이 읽을 것만 한국어로: 무엇으로 찾았나 */
+const INPUT_LABEL: Record<string, string> = {
+  query: "찾은 말",
+  ingredient: "성분",
+  category: "종류",
+  concern: "고민",
+  maxPrice: "가격 상한",
+};
 const brief = (x: unknown) => {
   if (!x || typeof x !== "object") return "";
   return Object.entries(x as Record<string, unknown>)
-    .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : String(v)}`)
+    .filter(([k, v]) => k in INPUT_LABEL && v != null && v !== "")
+    .map(([k, v]) => `${INPUT_LABEL[k]}: ${k === "maxPrice" && typeof v === "number" ? `${v.toLocaleString("ko-KR")}원` : String(v)}`)
     .join(" · ");
 };
 
-/** 단계 목록. 순서는 분류 → 메시지 파트 순서 */
+/** 단계 목록. 순서는 질문 읽기 → 찾은 것(같은 일은 한 줄로) → 확인. 근거 확인은 마지막 결과 한 줄만 */
 export function howSteps(progress: Progress[], message: UIMessage | undefined): Step[] {
   const steps: Step[] = [];
   for (const p of progress) {
     if ("step" in p && p.step === "classify") {
-      // 1층은 낱말 규칙, 2층은 예시 문장 임베딩 비교, 3층은 LLM
       steps.push([
-        "질문 분류",
+        "질문을 읽었어요",
         p.layer === 3 ? "llm" : p.layer === 2 ? "rag" : "db",
-        p.error ? "분류하지 못해 근거 검색으로 넘어감" : `${ROUTE[p.route ?? ""] ?? p.route} (${LAYER[p.layer] ?? p.layer})`,
+        p.error ? "질문 종류를 가리지 못해 근거부터 찾았어요" : ROUTE[p.route ?? ""] ?? "",
       ]);
     }
   }
@@ -62,31 +71,37 @@ export function howSteps(progress: Progress[], message: UIMessage | undefined): 
   const fixed = new Set(
     (message?.parts ?? []).map(sealOf).filter((s) => s?.kind === "fixed").map((s) => s!.id),
   );
+  let check: Step | null = null;
   for (const part of message?.parts ?? []) {
     if (part.type === "dynamic-tool" || part.type.startsWith("tool-")) {
       const t = part as { toolName?: string; type: string; input?: unknown; state?: string };
       const name = t.toolName ?? t.type.slice(5);
-      const [label, kind] = TOOL[name] ?? [name, "db" as Kind];
-      steps.push([label, kind, brief(t.input) + (t.state === "output-error" ? " · 실패" : "")]);
+      const [label, kind] = TOOL[name] ?? ["필요한 자료를 찾았어요", "db" as Kind];
+      const d = brief(t.input) + (t.state === "output-error" ? " · 불러오지 못했어요" : "");
+      // 같은 일을 여러 번 했으면 한 줄로 모은다
+      const same = steps.find((x) => x[0] === label);
+      if (same) same[2] = [same[2], d].filter(Boolean).join(" / ");
+      else steps.push([label, kind, d]);
       continue;
     }
-    if (part.type === "data-ask") steps.push(["상태 되묻기", "llm", "상태마다 처치가 달라서 먼저 물어봄"]);
-    if (part.type === "data-care") steps.push(["처치표 찾기", "db", "고른 상태의 처치 순서와 하지 말 것"]);
+    if (part.type === "data-ask") steps.push(["상태를 먼저 물었어요", "llm", "상태마다 처치가 달라요"]);
+    if (part.type === "data-care") steps.push(["상태에 맞는 처치표를 찾았어요", "db", "처치 순서와 하지 말 것"]);
     const g = dataOf<GroundData>(part, "ground");
     if (!g || g.preamble || g.empty || g.fixed || fixed.has(g.draftId)) continue;
-    if (g.error) steps.push(["근거 검사", "chk", "오류가 나서 답을 숨김"]);
+    const title = "답을 출처와 맞춰 봤어요";
+    if (g.error) check = [title, "chk", "확인하다 문제가 생겨 답을 숨겼어요"];
     else if (g.pass && Array.isArray(g.scrubbed)) {
-      // scrubbed 가 빈 목록이면 지운 문장 없이 글만 바뀐 것이다(다시 쓴 답에서 답 문장이 빠져 「근거를 못 찾았어요」를 붙임)
       const how = g.fallback
-        ? "다시 쓴 답도 출처와 맞지 않아 기본 안내로 바꿈"
+        ? "출처로 확인되지 않는 내용이 많아 답을 내지 않았어요"
         : g.scrubbed.length
-        ? `출처와 맞지 않는 문장 ${g.scrubbed.length}개를 지움`
-        : "출처로 확인되지 않은 답 문장을 빼고 근거를 못 찾았다고 밝힘";
-      steps.push(["근거 검사", "chk", how]);
-    } else if (g.pass) steps.push(["근거 검사", "chk", g.replaces ? "다시 쓴 답을 출처와 대조 → 통과" : "문장마다 출처와 대조 → 통과"]);
-    else steps.push(["근거 검사", "chk", `출처와 맞지 않는 문장 ${g.unsupported?.length ?? 0}개 → 다시 씀`]);
+        ? `출처로 확인되지 않는 문장 ${g.scrubbed.length}개를 뺐어요`
+        : "출처로 확인되지 않는 답은 빼고 근거를 못 찾았다고 밝혔어요";
+      check = [title, "chk", how];
+    } else if (g.pass) check = [title, "chk", g.replaces ? "확인되지 않는 문장을 고친 뒤 다시 맞춰 봤어요" : "문장마다 출처와 맞았어요"];
+    else check = [title, "chk", "확인되지 않는 문장이 있어 고쳐 썼어요"];
   }
-  if (progress.some((p) => "step" in p && p.step === "error")) steps.push(["오류", "chk", "답을 끝까지 만들지 못함"]);
+  if (check) steps.push(check);
+  if (progress.some((p) => "step" in p && p.step === "error")) steps.push(["답을 끝까지 만들지 못했어요", "chk", ""]);
   return steps;
 }
 

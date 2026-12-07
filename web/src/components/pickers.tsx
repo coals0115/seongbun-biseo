@@ -1,6 +1,6 @@
 // 고민 고르기·피하고 싶은 것 (프로토타입 concernSeg·concernPicker·avoidPicker)
 import { useState, type CSSProperties } from "react";
-import { activeRules, AVOID, CONCERN, concernsFromText, type ConcernId } from "@core/mod.ts";
+import { activeRules, AVOID, CONCERN, concernsFromText, RULES, type ConcernId } from "@core/mod.ts";
 import { openAsk } from "../ask/open";
 import { useAppData, type AppData } from "../state";
 
@@ -35,16 +35,23 @@ const head = (t: string) => (t.length > 20 ? t.slice(0, 20) + "…" : t);
  */
 export function useConcernToggle() {
   const { concerns, rules, setConcerns, setRule, setRef } = useAppData();
-  return async (c: ConcernId, on: boolean, base: ConcernId[] = concerns) => {
+  /** 돌려주는 값: 이번에 같이 켠 판정 기준의 이름(없으면 null). 고민 칩이 내 기준을 말없이 바꾸지 않게 화면이 알린다 */
+  return async (c: ConcernId, on: boolean, base: ConcernId[] = concerns): Promise<string | null> => {
     const next = on ? [...new Set([...base, c])] : base.filter((x) => x !== c);
     const jobs: Promise<void>[] = [setConcerns(CONCERN_IDS.filter((x) => next.includes(x)))];
     if (!on) jobs.push(setRef(c, null));
-    if (c === "acne" && on && !rules.has("come")) jobs.push(setRule("come", true));
+    const addRule = c === "acne" && on && !rules.has("come");
+    if (addRule) jobs.push(setRule("come", true));
     await Promise.all(jobs);
+    return addRule ? COME_LABEL : null;
   };
 }
 
-export function ConcernSeg({ onError }: { onError?: () => void }) {
+const COME_LABEL = RULES.find((r) => r.id === "come")?.label ?? "모공 막는 성분 감점";
+/** 고민을 골라서 판정 기준이 같이 켜졌을 때 알리는 말 */
+export const ruleAddedText = (label: string) => `판정 기준에도 반영했어요(${label}). 내 기준 탭에서 끌 수 있어요.`;
+
+export function ConcernSeg({ onError, onRule }: { onError?: () => void; /** 고민과 함께 판정 기준이 켜졌을 때 */ onRule?: (label: string) => void }) {
   const { concerns } = useAppData();
   const toggle = useConcernToggle();
   return (
@@ -56,7 +63,7 @@ export function ConcernSeg({ onError }: { onError?: () => void }) {
             key={c}
             type="button"
             aria-pressed={on}
-            onClick={() => void toggle(c, !on).catch(() => onError?.())}
+            onClick={() => void toggle(c, !on).then((label) => label && onRule?.(label), () => onError?.())}
           >
             {CONCERN[c].t}
           </button>
@@ -76,7 +83,7 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
   const fail = () => setMsg(SAVE_FAIL);
   return (
     <div className="cpick" style={style}>
-      <ConcernSeg onError={fail} />
+      <ConcernSeg onError={fail} onRule={(label) => setMsg(ruleAddedText(label))} />
       {CONCERN_IDS.filter((c) => concerns.includes(c) && CONCERN[c].q).map((c) => {
         const C = CONCERN[c];
         return (
@@ -115,11 +122,12 @@ export function ConcernPicker({ style }: { style?: CSSProperties }) {
           for (const g of got) {
             if (g.ref) jobs.push(setRef(g.id, g.ref));
           }
-          if (ids.includes("acne") && !rules.has("come")) jobs.push(setRule("come", true));
+          const addRule = ids.includes("acne") && !rules.has("come");
+          if (addRule) jobs.push(setRule("come", true));
           // 이번 문장에서 읽은 갈래만 말한다(앞서 저장된 갈래를 지금 읽은 것처럼 보이지 않게).
           // 문장의 일부만 알아들었어도 무엇을 놓쳤는지는 알 수 없어, 더 있으면 따로 적어 달라고 한다
           const names = got.map((g) => CONCERN[g.id].t + (g.ref ? ` · ${g.ref}` : "")).join(", ");
-          setMsg(`${withRo(names)} 이해했어요. 다른 고민이 더 있으면 따로 적어 주세요.`);
+          setMsg(`${withRo(names)} 이해했어요. 다른 고민이 더 있으면 따로 적어 주세요.${addRule ? " " + ruleAddedText(COME_LABEL) : ""}`);
           setV("");
           Promise.all(jobs).catch(fail);
         }}

@@ -6,6 +6,7 @@ import {
   claimsOf,
   combosFor,
   compareValue,
+  CONCERN,
   formOf,
   ING,
   isKnown,
@@ -27,8 +28,8 @@ import { PendingArt } from "../components/PendingResults";
 import { usePending } from "../data/pending";
 import { ComboCard, SAFE } from "../components/ComboCard";
 import { ProductList } from "../components/ProductRow";
+import { CONCERN_IDS } from "../components/pickers";
 import { GR, Grade, ingKind, LV, perMlText, Stamp, won } from "../components/verdict";
-import { sortedByVerdict } from "./sorted";
 
 const CEV = { yes: "근거 있음", none: "근거 없음·약함", law: "화장품에 쓸 수 없는 표현" } as const;
 const SLOT = { am: "아침", pm: "저녁", both: "아침·저녁" } as const;
@@ -43,7 +44,7 @@ export default function Product() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const data = useAppData();
-  const { products, rules, shelf, loading, error } = data;
+  const { products, rules, shelf, concerns, loading, error } = data;
   const byId = useProductMap();
   const [ing, setIng] = useState<string | null>(null);
   const [how, setHow] = useState(false);
@@ -109,8 +110,18 @@ export default function Product() {
   const keep = cs.filter((c) => c.act !== SAFE).length;
   const fine = cs.filter((c) => c.act === SAFE).length;
 
-  // 같은 성분 더 싼 것: 같은 종류·형태, 함량 확인, 내 기준 통과, ml당 가격순 상위 3
-  const pa = primaryAct(p);
+  // 눈여겨볼 성분: 내 고민에 쓰는 성분이 이 제품에 있으면 고민별로 묶어 맨 앞에, 그 밖의 것(GOOD)은 뒤에.
+  // 전에는 GOOD 9개만 봐서 글리세린·소듐하이알루로네이트·살리실릭애씨드처럼 고민에 쓰는 성분이 있어도 구역이 비었다
+  const inInci = new Set(p.inci);
+  const byConcern = CONCERN_IDS.filter((c) => concerns.includes(c))
+    .map((c) => ({ c, have: CONCERN[c].ings.filter((i) => inInci.has(i)) }))
+    .filter((x) => x.have.length);
+  const mineIngs = new Set(byConcern.flatMap((x) => x.have));
+  const otherGood = [...new Set(j.good)].filter((i) => !mineIngs.has(i));
+
+  // 같은 성분 더 싼 것: 같은 종류·형태, 함량 확인, 내 기준 통과, ml당 가격순 상위 3.
+  // 제품 이름이 내세운 성분(p.pa)일 때만 한다. 전성분 어딘가에 비타민C 유도체가 든 토너까지 비타민C 가성비로 보내면 엉뚱한 화면이 된다
+  const pa = p.pa && formOf(p, p.pa) ? primaryAct(p) : null;
   let alt: ReactNode;
   if (pa && p.ml) {
     const f = formOf(p, pa)!;
@@ -128,8 +139,10 @@ export default function Product() {
       <div>
         <Sec
           label={me ? `같은 성분, 더 싼 ${p.cat}` : `같은 성분, 함량이 확인된 ${p.cat}`}
-          btn={["가성비 전체 보기", () =>
-            navigate(`/topic/${pa}?cat=${encodeURIComponent(p.cat)}&form=${encodeURIComponent(f.form)}`)]}
+          // 가 봐야 비교할 제품이 하나도 없으면(「조건에 맞는 제품이 없어요」) 길을 내지 않는다
+          btn={cmp.known.length + cmp.unknown.length
+            ? ["가성비 전체 보기", () => navigate(`/topic/${pa}?cat=${encodeURIComponent(p.cat)}&form=${encodeURIComponent(f.form)}`)]
+            : undefined}
         />
         <p className="fitline">
           {me
@@ -149,14 +162,28 @@ export default function Product() {
       </div>
     );
   } else {
-    const alts = sortedByVerdict(products.filter((x) => x.id !== p.id && x.cat === p.cat), rules)
-      .filter((r) => r.j.level === "pass").slice(0, 3);
+    // 같은 종류에서 ml당 더 싼 것. 절대 가격순이면 용량이 작은 것이 위로 와서 ml당으로는 더 비싼 것을 권하게 된다
+    const per = (x: P) => x.price / x.ml!;
+    const mine = p.ml ? per(p) : null;
+    const alts = products
+      .filter((x) => x.id !== p.id && x.cat === p.cat && x.ml && (mine == null || per(x) < mine) && judge(x, rules).level === "pass")
+      .sort((a, b) => per(a) - per(b) || (a.rank ?? 1e9) - (b.rank ?? 1e9))
+      .slice(0, 3);
+    const pool = rules.size ? `내 기준을 통과한 ${p.cat}` : p.cat;
     alt = (
       <div>
-        <Sec label={`내 기준을 통과한 다른 ${p.cat}`} />
+        <Sec
+          label={mine == null ? `ml당 싼 ${p.cat}` : `ml당 더 싼 ${p.cat}`}
+          btn={["더 보기", () => navigate(`/search?cat=${encodeURIComponent(p.cat)}&sort=perMl`)]}
+        />
+        {mine == null ? null : (
+          <p className="fitline">
+            이 제품 <b>{perMlText(Math.round(mine))}</b> · {pool} 중 ml당 싼 순서예요.
+          </p>
+        )}
         {alts.length
-          ? <ProductList products={alts.map((r) => r.p)} />
-          : <p className="note">통과한 같은 종류 제품이 아직 없어요.</p>}
+          ? <ProductList products={alts} />
+          : <p className="note">{mine == null ? `${pool} 중 용량을 아는 제품이 아직 없어요.` : `${pool} 중에서는 이 제품이 ml당 가장 싸요.`}</p>}
       </div>
     );
   }
@@ -191,7 +218,8 @@ export default function Product() {
               <button type="button" className="linkbtn" aria-label={`${p.brand} 제품 모두 보기`} onClick={() => navigate(`/search?q=${encodeURIComponent(p.brand)}`)}>
                 {p.brand}
               </button>
-              {p.ml ? ` · ${p.ml}ml · ${perMlText(Math.round(p.price / p.ml))}` : ""} <span className="ktag">{p.kind}</span>
+              {p.ml ? ` · ${p.ml}ml · ${perMlText(Math.round(p.price / p.ml))}` : ""} {/* 「화장품」은 모든 제품에 붙는 말이라 뜻이 없다. 기능성화장품·의약외품만 알린다 */}
+              {p.kind === "화장품" ? null : <span className="ktag">{p.kind}</span>}
             </p>
             <div className="pprice">
               {won(p.price)}{" "}
@@ -290,13 +318,30 @@ export default function Product() {
           )
           : null}
 
-        {j.good.length
+        {byConcern.length || otherGood.length
           ? (
             <div>
               <Sec label="눈여겨볼 성분" />
-              <div className="good-list">
-                {[...new Set(j.good)].map((i) => <span key={i}>{CHECK}{i}</span>)}
-              </div>
+              {byConcern.length
+                ? (
+                  <div className="cov" style={{ marginTop: -14 }}>
+                    {byConcern.map(({ c, have }) => (
+                      <div key={c}>
+                        <b>내 고민 {CONCERN[c].t}에 쓰는 성분</b>
+                        <div className="good-list">{have.map((i) => <span key={i}>{CHECK}{i}</span>)}</div>
+                      </div>
+                    ))}
+                    {otherGood.length
+                      ? (
+                        <div>
+                          <b>그 밖에</b>
+                          <div className="good-list">{otherGood.map((i) => <span key={i}>{CHECK}{i}</span>)}</div>
+                        </div>
+                      )
+                      : null}
+                  </div>
+                )
+                : <div className="good-list">{otherGood.map((i) => <span key={i}>{CHECK}{i}</span>)}</div>}
             </div>
           )
           : null}
@@ -308,7 +353,7 @@ export default function Product() {
           </div>
           <div className="inci">
             {p.inci.map((i, ix) => {
-              const k = ingKind(i, rules);
+              const k = ingKind(i, rules) || (mineIngs.has(i) ? "good" : "");
               const suffix = { out: ", 제외 기준", cut: ", 감점 기준", good: ", 눈여겨볼 성분", "": "" }[k];
               return (
                 <Fragment key={`${i}-${ix}`}>

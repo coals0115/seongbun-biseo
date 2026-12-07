@@ -1,10 +1,12 @@
 // 트러블 처치 (프로토타입 vCare): 지금 할 일, 하지 마세요, 약국·병원에서 물어볼 것. 집 처치 단계가 아니면 피부과 안내
 import { useState } from "react";
-import { useParams } from "react-router-dom";
-import { CARE, CARE_DRUG_NOTE, type CareState, drugsForCare } from "@core/mod.ts";
+import { useNavigate, useParams } from "react-router-dom";
+import { CARE, CARE_DRUG_NOTE, type CareState, cosmeticIngsForCare, drugsForCare, spellingVariants, TOPIC } from "@core/mod.ts";
 import { HowLink, HowSheet } from "../components/HowSheet";
 import { Sec, TopBar } from "../components/layout";
 import { useDrugs } from "../data/drugs";
+import { glosser, withIGa } from "../lib/words";
+import { useAppData } from "../state";
 
 /** 판정표가 고른 성분이 든 실제 약(식약처 허가정보). 목록도 이유도 없으면 아무것도 그리지 않는다 */
 function DrugList({ state }: { state: CareState }) {
@@ -35,6 +37,47 @@ function DrugList({ state }: { state: CareState }) {
         : null}
       {note ? <p className="note">{note}</p> : null}
       {list.length ? <p className="note">식약처 허가 정보에서 바르는 일반의약품만 골랐어요. 사기 전에 약사와 한 번 확인해 보세요.</p> : null}
+    </div>
+  );
+}
+
+/**
+ * 약 말고 화장품으로 이어 가는 길. 어떤 성분으로 이을지는 코어가 고민 표와 근거 정리에서 고른다(좁쌀 → 살리실산).
+ * 그 성분이 든 제품이 하나도 없거나 아직 못 읽었으면 그리지 않는다
+ */
+function CosmeticLink({ state }: { state: CareState }) {
+  const navigate = useNavigate();
+  const { products, loading } = useAppData();
+  if (loading) return null;
+  const g = glosser();
+  const list = cosmeticIngsForCare(state).map((x) => {
+    const want = new Set(spellingVariants(x.inci));
+    return { ...x, n: products.filter((p) => p.inci.some((i) => want.has(i))).length };
+  }).filter((x) => x.n > 0);
+  if (!list.length) return null;
+  return (
+    <div>
+      <Sec label="화장품으로 관리하려면" />
+      {list.map((x) => {
+        const r = TOPIC[x.topicId].range;
+        return (
+        <div key={x.inci}>
+          <p className="fitline">
+            <b>{x.name}</b> · {g(TOPIC[x.topicId].line)}
+            {r ? ` 연구로 확인된 농도는 ${r.min === r.max ? r.min : `${r.min}-${r.max}`}${r.unit}예요.` : ""}
+          </p>
+          <button
+            type="button"
+            className="btn-line"
+            style={{ background: "var(--accent)", color: "var(--on-accent)" }}
+            onClick={() => navigate(`/ing/${encodeURIComponent(x.inci)}`)}
+          >
+            {withIGa(x.name)} 든 화장품 {x.n}개 보기
+          </button>
+        </div>
+        );
+      })}
+      <p className="note" style={{ marginTop: 10 }}>화장품은 함량을 적지 않은 제품이 많아요. 목록에서 줄마다 함량을 아는지 같이 보여 드려요.</p>
     </div>
   );
 }
@@ -108,6 +151,7 @@ export default function Care() {
           )
           : null}
         <DrugList state={state as CareState} />
+        <CosmeticLink state={state as CareState} />
         <p className="note">진단을 대신하지는 않아요. 붉은기가 번지거나 2-3주가 지나도 그대로면 피부과에 가 보세요.</p>
         <HowLink onClick={() => setHow(true)} />
       </main>

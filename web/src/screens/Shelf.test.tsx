@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, within } from "@testing-library/react";
+import { fireEvent, waitFor, within } from "@testing-library/react";
 import Shelf from "./Shelf";
 import { fakeData, renderAt, TEST_PRODUCTS } from "./testkit";
 
@@ -147,6 +147,39 @@ describe("내 화장대 /shelf", () => {
     const b = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ setRule }));
     fireEvent.click(within(b.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
     expect(setRule).toHaveBeenCalledWith("come", true);
+  });
+
+  it("고민 칩이 판정 기준을 같이 켜면 그 순간 한 줄로 알린다(이미 켜져 있으면 알리지 않는다)", async () => {
+    const b = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
+    fireEvent.click(within(b.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
+    await waitFor(() =>
+      expect(b.container.querySelector(".live")?.textContent).toBe("판정 기준에도 반영했어요(모공 막는 성분 감점). 내 기준 탭에서 끌 수 있어요.")
+    );
+    b.unmount();
+    const a = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ rules: new Set(["come"]) }));
+    fireEvent.click(within(a.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
+    await Promise.resolve();
+    expect(a.container.querySelector(".live")).toBeNull();
+    a.unmount();
+    // 판정 기준을 건드리지 않는 고민은 알리지 않는다
+    const c = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
+    fireEvent.click(within(c.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "건조" }));
+    await Promise.resolve();
+    expect(c.container.querySelector(".live")).toBeNull();
+  });
+
+  it("담은 제품이 없어도 무엇을 하는 곳인지 먼저 말하고, 고른 고민의 채울 수 있는 성분을 보여 준다", () => {
+    const { getByText, getByRole, container } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ concerns: ["dry"] }));
+    getByText(/담아 둔 제품을 모아 보고 아침·저녁 루틴을 짜는 곳이에요. 아직 담은 제품이 없어서/);
+    expect(container.querySelector(".cov")!.textContent).toContain("채울 수 있는 성분");
+    getByRole("button", { name: "판테놀 든 제품 찾기" });
+  });
+
+  it("「같이 쓸 때」 카드의 배지는 무엇이 틀렸다는 것인지 밝힌다(「반증됨」이라고만 쓰지 않는다)", () => {
+    const { container } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelf: [RET] }));
+    const evi = container.querySelector('[data-combo="ret-sun"] .evi')!.textContent;
+    expect(evi).toBe("흔한 말은 틀림");
+    expect(container.textContent).not.toContain("반증됨");
   });
 
   it("못 알아들은 고민은 앞 20자만 되읽고, 물어보기로 그대로 넘기는 버튼을 붙인다", () => {

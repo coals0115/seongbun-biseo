@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { AppDataContext } from "../state";
 import Care from "./Care";
-import { fakeData, renderAt } from "./testkit";
+import { fakeData, renderAt, TEST_PRODUCTS } from "./testkit";
+
+function Where() {
+  const loc = useLocation();
+  return <output data-testid="where">{loc.pathname}</output>;
+}
 
 const drugState = vi.hoisted(() => ({ error: null as string | null }));
 vi.mock("../data/drugs", () => ({
@@ -58,6 +66,40 @@ describe("처치 /care/:state", () => {
     const { getByText } = renderAt("/care/deep", "/care/:state", <Care />, fakeData());
     getByText("피부과 진료를 받아 보세요");
     getByText(/병변 내 주사/);
+  });
+
+  it("좁쌀·블랙헤드: 화면 끝에 살리실산이 든 화장품으로 가는 버튼이 있고, 실제 개수를 적는다", () => {
+    const base = TEST_PRODUCTS[0];
+    const products = [
+      { ...base, id: "S1", inci: ["정제수", "살리실릭애씨드"] },
+      { ...base, id: "S2", inci: ["정제수", "글리세린", "살리실릭애씨드"] },
+      { ...base, id: "N1", inci: ["정제수"] },
+    ];
+    const { getByRole, getByText, getByTestId } = render(
+      <AppDataContext.Provider value={fakeData({ products })}>
+        <MemoryRouter initialEntries={["/care/white"]}>
+          <Routes>
+            <Route path="/care/:state" element={<Care />} />
+            <Route path="*" element={<Where />} />
+          </Routes>
+        </MemoryRouter>
+      </AppDataContext.Provider>,
+    );
+    getByText("화장품으로 관리하려면");
+    fireEvent.click(getByRole("button", { name: "살리실산이 든 화장품 2개 보기" }));
+    expect(getByTestId("where").textContent).toBe(`/ing/${encodeURIComponent("살리실릭애씨드")}`);
+  });
+
+  it("그 성분이 든 제품이 없거나, 화장품으로 잇지 않는 상태(빨갛게 올라옴·이미 짰음)에는 버튼이 없다", () => {
+    const none = renderAt("/care/white", "/care/:state", <Care />, fakeData({ products: [{ ...TEST_PRODUCTS[0], inci: ["정제수"] }] }));
+    expect(none.queryByText("화장품으로 관리하려면")).toBeNull();
+    none.unmount();
+    const withSal = fakeData({ products: [{ ...TEST_PRODUCTS[0], inci: ["살리실릭애씨드"] }] });
+    for (const s of ["red", "popped", "deep"]) {
+      const r = renderAt(`/care/${s}`, "/care/:state", <Care />, withSal);
+      expect(r.queryByText("화장품으로 관리하려면")).toBeNull();
+      r.unmount();
+    }
   });
 
   it("모르는 상태는 안내 문장", () => {

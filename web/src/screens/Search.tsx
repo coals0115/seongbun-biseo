@@ -68,6 +68,9 @@ export default function Search() {
     if (c) next.cat = c;
     // 종류만 보다가 「전체」를 누르면 빈 검색 화면이 아니라 전체 제품을 보여 준다
     else if (!raw) next.all = "1";
+    // 제품 화면의 「더 보기」로 받은 정렬(sort=perMl)은 종류를 바꿔도 잇는다
+    const sort = qs.get("sort");
+    if (sort) next.sort = sort;
     setQs(next, { replace: true });
   };
 
@@ -248,7 +251,7 @@ export default function Search() {
         {f.fixed.length
           ? <p className="note">{f.fixed.map(([from, to]) => `「${from}」 대신 「${to}」 검색 결과를 보여 드려요.`).join(" ")}</p>
           : null}
-        {f.concerns.map((id) => (
+        {f.concerns.map((id, ix) => (
           <div key={id}>
             <Sec label={`${CONCERN[id].t} 고민에 쓰는 성분`} />
             <div className="seg">
@@ -257,7 +260,8 @@ export default function Search() {
               ))}
             </div>
             <p className="note" style={{ marginTop: 10 }}>이 성분이 든 제품을 아래에 모았어요. 성분을 누르면 설명과 근거를 볼 수 있어요.</p>
-            {special
+            {/* 고민이 여럿이면 물어보기 버튼은 마지막 묶음에 한 번만 */}
+            {special || ix < f.concerns.length - 1
               ? null
               : (
                 <button type="button" className="btn-line" style={{ marginTop: 10, width: "100%" }} onClick={() => openAsk(raw)}>
@@ -300,7 +304,7 @@ export default function Search() {
           : f.hits.length
           ? (
             <>
-              <ProductResults hits={f.hits} cat={cat} onCat={setCat} empty={null} />
+              <ProductResults hits={f.hits} cat={cat} onCat={setCat} empty={null} concerns={f.concerns} />
               <PendingResults query={raw} />
             </>
           )

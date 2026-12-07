@@ -7,17 +7,21 @@ import { perMlText, Stamp, won } from "./verdict";
 
 export interface RowOpts {
   why?: string;
+  /** 판정 글 앞에 붙일 한마디(이 성분의 함량, 고민에 맞는 성분) */
+  lead?: string;
   dim?: boolean;
   /** 처치 화면: 통과 칩을 숨긴다 */
   care?: boolean;
 }
 
-export function ProductRow({ p, why, dim, care }: { p: Product } & RowOpts) {
+export function ProductRow({ p, why, lead, dim, care }: { p: Product } & RowOpts) {
   const { rules, markRecent } = useAppData();
   const navigate = useNavigate();
   const j = judge(p, rules);
   const noRules = rules.size === 0 && j.level === "pass";
-  const text = why ?? (noRules ? "내 기준을 정하면 판정해요" : (j.found.length ? j.found.map((f) => f.items.join("·")).join(" / ") : "걸리는 성분 없음"));
+  const hit = j.found.map((f) => f.items.join("·")).join(" / ");
+  // lead(함량·고민에 맞는 성분)가 있으면 그것을 앞에 쓰고, 걸린 성분이 있을 때만 뒤에 붙인다
+  const text = why ?? (lead ? (hit ? `${lead} · ${hit}` : lead) : noRules ? "내 기준을 정하면 판정해요" : hit || "걸리는 성분 없음");
   return (
     <button
       type="button"
@@ -45,9 +49,10 @@ export function ProductRow({ p, why, dim, care }: { p: Product } & RowOpts) {
 }
 
 export function ProductList(
-  { products, why, dim, care, label }: {
+  { products, why, lead, dim, care, label }: {
     products: Product[];
     why?: Record<string, string>;
+    lead?: Record<string, string>;
     dim?: boolean;
     care?: boolean;
     label?: string;
@@ -55,7 +60,7 @@ export function ProductList(
 ) {
   return (
     <div className="list" aria-label={label}>
-      {products.map((p) => <ProductRow key={p.id} p={p} why={why?.[p.id]} dim={dim} care={care} />)}
+      {products.map((p) => <ProductRow key={p.id} p={p} why={why?.[p.id]} lead={lead?.[p.id]} dim={dim} care={care} />)}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent } from "@testing-library/react";
-import type { RuleId } from "@core/mod.ts";
+import { judge, type RuleId } from "@core/mod.ts";
 import Criteria from "./Criteria";
 import { fakeData, renderAt, TEST_PRODUCTS } from "./testkit";
 
@@ -117,5 +117,59 @@ describe("내 기준 /criteria", () => {
     expect(order).toEqual(["setRule"]);
     expect(queryByText(/판정이 바뀐 제품/)).toBeNull();
     await findByText(/판정이 바뀐 제품이 \d+개 있어요/);
+  });
+
+  it("글자를 누르면 스위치는 그대로고 설명이 펼쳐진다. 스위치만 켜고 끈다", () => {
+    const setRule = vi.fn(async () => {});
+    const { getByRole, queryByText, getByText } = renderAt("/criteria", "/criteria", <Criteria />, fakeData({ setRule }));
+    const label = getByRole("button", { name: /^파라벤 감점/ });
+    expect(label).toHaveAttribute("aria-expanded", "false");
+    expect(queryByText(/이름이 「파라벤」으로 끝나는 성분을 찾아요/)).toBeNull();
+    fireEvent.click(label);
+    expect(setRule).not.toHaveBeenCalled();
+    expect(label).toHaveAttribute("aria-expanded", "true");
+    getByText(/이름이 「파라벤」으로 끝나는 성분을 찾아요/);
+    expect(getByRole("switch", { name: "파라벤 감점" })).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(getByRole("switch", { name: "파라벤 감점" }));
+    expect(setRule).toHaveBeenCalledWith("paraben", true);
+    // 다시 누르면 접힌다
+    fireEvent.click(label);
+    expect(queryByText(/이름이 「파라벤」으로 끝나는 성분을 찾아요/)).toBeNull();
+  });
+
+  it("골라 켜는 기준 8개는 이름을 되풀이하지 않고 무엇인지를 한 줄로 적는다(해롭다고 단정하지 않는다)", () => {
+    const { getAllByRole } = renderAt("/criteria", "/criteria", <Criteria />, fakeData());
+    const rows = getAllByRole("button", { expanded: false }).filter((b) => b.classList.contains("sw-txt")).slice(4);
+    expect(rows).toHaveLength(8);
+    for (const row of rows) {
+      const small = row.querySelector("small")!.textContent!;
+      expect(small).not.toMatch(/피하고 싶을 때$/);
+      expect(small).toMatch(/이에요|예요|넣어요/);
+      expect(small).not.toMatch(/해롭|해로운|유해|위험/);
+      fireEvent.click(row);
+      // 펼치면 누가 왜 피하는지가 나온다
+      expect(row.closest(".sw")!.parentElement!.querySelector("p.note")!.textContent).toMatch(/피해요|피하는 사람|켜요/);
+    }
+  });
+
+  it("「변성알코올」과 「에탄올」 스위치가 따로 있는 이유, 감점·제외의 차이, 내 기준이 무엇인지를 적어 둔다", () => {
+    const { getByText } = renderAt("/criteria", "/criteria", <Criteria />, fakeData());
+    getByText(/「변성알코올 감점」은 변성알코올만 보고, 여기 「에탄올 감점」은 에탄올·아이소프로필알코올까지 넓게 봐요/);
+    getByText(/「감점」은 .*주의 표시고, 「제외」는 .*더 센 표시예요/);
+    getByText(/내 기준은 피부 타입, 고민, 피할 성분 세 가지예요/);
+  });
+
+  it("판정이 바뀌면 알림의 「보기」로 바뀐 제품 목록을 볼 수 있다", async () => {
+    const hit = TEST_PRODUCTS.filter((p) => judge(p, new Set<RuleId>()).level !== judge(p, new Set<RuleId>(["frag"])).level);
+    expect(hit.length).toBeGreaterThan(5);
+    const { getByRole, findByRole, container, queryByText } = renderAt("/criteria", "/criteria", <Criteria />, fakeData());
+    expect(queryByText(/방금 판정이 바뀐 제품/)).toBeNull();
+    fireEvent.click(getByRole("switch", { name: /향이 들어간 건 피하고 싶어요/ }));
+    const view = await findByRole("button", { name: "보기" });
+    const list = container.querySelector('[aria-label="판정이 바뀐 제품"]')!;
+    expect(list.querySelectorAll(".row").length).toBe(Math.min(5, hit.length));
+    expect(list.closest("div[tabindex]")!.textContent).toContain(`방금 판정이 바뀐 제품 ${hit.length}`);
+    fireEvent.click(view);
+    expect(document.activeElement).toBe(list.closest("div[tabindex]"));
   });
 });
