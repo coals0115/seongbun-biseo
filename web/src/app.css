@@ -351,7 +351,7 @@ h1.hello{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.03em;m
 .addone[aria-pressed="true"]{background-color:var(--fill);color:var(--t2)}
 .live{font-size:13.5px;color:var(--t2);background:var(--fill);border-radius:12px;padding:12px 14px;margin:0;line-height:1.55}
 .live b{color:var(--t1)}
-.toast{position:absolute;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));background:#333D4B;color:#fff;border-radius:14px;padding:0 16px;min-height:52px;font-size:14.5px;font-weight:500;display:flex;align-items:center;gap:12px;z-index:7;box-shadow:var(--shadow);animation:up .28s cubic-bezier(.2,.9,.25,1)}
+.toast{position:absolute;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));background:#333D4B;color:#fff;border-radius:14px;padding:6px 16px;min-height:52px;font-size:14.5px;font-weight:500;display:flex;align-items:center;gap:12px;z-index:7;box-shadow:var(--shadow);animation:up .28s cubic-bezier(.2,.9,.25,1)}
 .toast span{flex:1}.toast button{border:0;background:none;color:#fff;text-decoration:underline;text-underline-offset:3px;font-weight:600;min-height:44px;padding:0 4px}
 
 /* 데모 메뉴: 앱 화면 밖(넓은 화면 오른쪽 위). 좁은 화면에서는 로고를 세 번 누르면 열린다 */

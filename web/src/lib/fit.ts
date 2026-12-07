@@ -232,6 +232,7 @@ export function fitOf(input: FitInput): Fit {
 
   // ── 걸리는 점
   const bad: FitPoint[] = [];
+  const good: FitPoint[] = [];
   for (const f of [...j.found].sort((a, b) => Number(b.rule.kind === "out") - Number(a.rule.kind === "out"))) {
     const first = f.items[0];
     bad.push({
@@ -263,11 +264,13 @@ export function fitOf(input: FitInput): Fit {
   }
   // 없다는 것도 정보다: 기준을 골랐는데 걸린 성분이 없으면 한 줄로 적는다
   if (!j.found.length && hasRules) {
-    bad.unshift({ kind: "good", text: "걸리는 성분이 없어요", sub: `내가 고른 것 ${rules.size}개와 안전 규칙으로 확인했어요` });
+    const noHit: FitPoint = { kind: "good", text: "걸리는 성분이 없어요", sub: `내가 고른 것 ${rules.size}개와 안전 규칙으로 확인했어요` };
+    // 다른 걸리는 점(근거 약한 문구 등)이 있으면 좋은 소식과 섞이지 않게 「맞는 점」 맨 앞에 둔다
+    if (bad.length) good.unshift(noHit);
+    else bad.unshift(noHit);
   }
 
   // ── 맞는 점
-  const good: FitPoint[] = [];
   const unknown: FitPoint[] = [];
   const noAmount: string[] = [];
   for (const c of matchedConcerns(m, concerns)) {
