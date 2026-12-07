@@ -153,8 +153,10 @@ export default function Product() {
           <div>
             <p className="pname">{p.displayName}</p>
             <p className="psub">
-              {p.brand}
-              {p.ml ? ` · ${p.ml}ml` : ""} <span className="ktag">{p.kind}</span>
+              <button type="button" className="linkbtn" aria-label={`${p.brand} 제품 모두 보기`} onClick={() => navigate(`/search?q=${encodeURIComponent(p.brand)}`)}>
+                {p.brand}
+              </button>
+              {p.ml ? ` · ${p.ml}ml · ${perMlText(Math.round(p.price / p.ml))}` : ""} <span className="ktag">{p.kind}</span>
             </p>
             <div className="pprice">
               {won(p.price)}{" "}
@@ -294,6 +296,25 @@ export default function Product() {
 
         <button type="button" className="btn-line" onClick={add}>
           {inShelf ? "화장대에서 보기" : "내 화장대에 담기"}
+        </button>
+        <button
+          type="button"
+          className="btn-line"
+          style={{ background: "var(--card)", color: "var(--t1)" }}
+          onClick={async () => {
+            const url = `${location.origin}/product/${p.id}`;
+            try {
+              if (navigator.share) await navigator.share({ title: p.displayName, url });
+              else {
+                await navigator.clipboard.writeText(url);
+                setToast({ msg: "링크를 복사했어요" });
+              }
+            } catch {
+              // 공유 창을 닫았거나 복사가 막힌 경우는 아무것도 하지 않는다
+            }
+          }}
+        >
+          이 판정 공유하기
         </button>
       </main>
       {ing ? <IngredientSheet name={ing} onClose={() => setIng(null)} /> : null}

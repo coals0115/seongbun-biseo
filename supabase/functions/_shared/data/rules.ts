@@ -19,9 +19,18 @@ export interface Rule {
   locked: boolean;
 }
 
+// 제품 수천 개 × 전성분 수십 개를 판정하므로 이름 목록은 Set 으로 한 번만 만든다
+const hitSets = new WeakMap<Rule, Set<string>>();
+
 /** 이 성분 이름이 이 기준에 걸리나 */
-export const ruleMatches = (rule: Rule, ing: string): boolean =>
-  rule.hits.includes(ing) || (rule.pattern ? rule.pattern.test(ing) : false);
+export function ruleMatches(rule: Rule, ing: string): boolean {
+  let set = hitSets.get(rule);
+  if (!set) {
+    set = new Set(rule.hits);
+    hitSets.set(rule, set);
+  }
+  return set.has(ing) || (rule.pattern ? rule.pattern.test(ing) : false);
+}
 
 type RawRule = Omit<Rule, "locked"> & { on?: boolean };
 

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { judge, type Product } from "@core/mod.ts";
 import { useAppData } from "../state";
 import { Art } from "./Art";
-import { Stamp, won } from "./verdict";
+import { perMlText, Stamp, won } from "./verdict";
 
 export interface RowOpts {
   why?: string;
@@ -35,7 +35,10 @@ export function ProductRow({ p, why, dim, care }: { p: Product } & RowOpts) {
           <span>{text}</span>
         </span>
       </span>
-      <span className="pr">{won(p.price)}</span>
+      <span className="pr">
+        {won(p.price)}
+        {p.ml ? <small>{p.ml}ml · {perMlText(Math.round(p.price / p.ml))}</small> : null}
+      </span>
     </button>
   );
 }

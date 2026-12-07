@@ -45,7 +45,9 @@ export function Sec({ label, btn }: { label: string; btn?: [string, () => void] 
   );
 }
 
-export function SearchBox({ value, onQuery }: { value?: string; onQuery: (q: string) => void }) {
+export function SearchBox(
+  { value, onQuery, onType }: { value?: string; onQuery: (q: string) => void; /** 치는 중인 글(바로 가기용) */ onType?: (v: string) => void },
+) {
   const [v, setV] = useState(value ?? "");
   useEffect(() => setV(value ?? ""), [value]);
   return (
@@ -64,8 +66,28 @@ export function SearchBox({ value, onQuery }: { value?: string; onQuery: (q: str
         placeholder="제품, 성분, 올리브영 링크, 고민"
         aria-label="검색"
         value={v}
-        onChange={(e) => setV(e.target.value)}
+        autoComplete="off"
+        enterKeyHint="search"
+        onChange={(e) => {
+          setV(e.target.value);
+          onType?.(e.target.value);
+        }}
       />
+      {v
+        ? (
+          <button
+            type="button"
+            className="clear"
+            aria-label="검색어 지우기"
+            onClick={() => {
+              setV("");
+              onType?.("");
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        )
+        : null}
       <button type="submit">찾기</button>
     </form>
   );

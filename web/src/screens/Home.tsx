@@ -1,11 +1,12 @@
 // 홈 (프로토타입 vHome)
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CONCERN, isCustomRuleId, judge, PRESET_RULES, TOPIC, type Product } from "@core/mod.ts";
 import { openAsk } from "../ask/open";
 import { useAppData, useProductMap } from "../state";
 import { SearchBox, Sec, TopBar } from "../components/layout";
 import { ProductList } from "../components/ProductRow";
+import { SearchSuggest } from "../components/SearchSuggest";
 import { Grade } from "../components/verdict";
 
 export default function Home() {
@@ -17,6 +18,7 @@ export default function Home() {
     return [...m].sort((a, b) => b[1] - a[1]);
   }, [products]);
   const byId = useProductMap();
+  const [typing, setTyping] = useState("");
   const rulesKey = [...rules].sort().join("|");
   // 올리브영 인기순 앞에서부터, 내 기준을 통과한 제품 다섯 개(종류가 겹치지 않게 종류마다 하나씩)
   const popular = useMemo(() => {
@@ -44,7 +46,8 @@ export default function Home() {
         <h1 className="hello">
           사기 전에, 이 성분<br />나한테 괜찮은지부터
         </h1>
-        <SearchBox onQuery={(q) => navigate(`/search?q=${encodeURIComponent(q)}`)} />
+        <SearchBox onQuery={(q) => navigate(`/search?q=${encodeURIComponent(q)}`)} onType={setTyping} />
+        <SearchSuggest text={typing} />
         <div className="chiprow">
           <button type="button" onClick={() => navigate(`/search?q=${encodeURIComponent("트러블")}`)}>트러블 났을 때</button>
           {/* 자국 처치 화면이 아직 없어 물어보기로 보낸다(프로토타입 물어보기 예시 문구) */}

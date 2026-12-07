@@ -1,13 +1,15 @@
 // 검색. 제품 전체를 이미 읽어 두므로 이름·브랜드·종류·전성분을 브라우저에서 바로 찾는다
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { TOPIC } from "@core/mod.ts";
 import { ASK_EVENT, MARK, openAsk } from "../ask/open";
 import { ingIndex, suggestIngredients } from "../data/ingIndex";
 import { goodsNoOf } from "../data/products";
+import { addSearch, clearSearches, readSearches } from "../data/recentSearch";
 import { searchProducts } from "../data/search";
 import { useAppData } from "../state";
 import { SearchBox, Sec, TopBar } from "../components/layout";
+import { SearchSuggest } from "../components/SearchSuggest";
 import { ProductResults } from "../components/ProductResults";
 import { StateList } from "../components/StateList";
 import { Grade } from "../components/verdict";
@@ -46,6 +48,8 @@ export default function Search() {
   const [qs, setQs] = useSearchParams();
   const navigate = useNavigate();
   const { products, loading, error, markRecent } = useAppData();
+  const [typing, setTyping] = useState("");
+  const [recentQs, setRecentQs] = useState(readSearches);
   const raw = qs.get("q") ?? "";
   const cat = qs.get("cat") ?? "";
   const q = raw.toLowerCase();
@@ -84,9 +88,46 @@ export default function Search() {
     return raw ? searchProducts(products, raw) : { hits: products.map((p) => ({ p, byName: true })), ingredients: [] };
   }, [special, loading, products, raw]);
 
+  const cats = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of products) m.set(p.cat, (m.get(p.cat) ?? 0) + 1);
+    return [...m].sort((a, b) => b[1] - a[1]);
+  }, [products]);
+
   const body = () => {
     if (special === "empty") {
       return (
+        <>
+          {recentQs.length
+            ? (
+              <div>
+                <Sec
+                  label="최근 검색"
+                  btn={["지우기", () => {
+                    clearSearches();
+                    setRecentQs([]);
+                  }]}
+                />
+                <div className="seg">
+                  {recentQs.map((v) => <button key={v} type="button" onClick={() => setQ(v)}>{v}</button>)}
+                </div>
+              </div>
+            )
+            : null}
+          {cats.length
+            ? (
+              <div>
+                <Sec label="종류로 둘러보기" />
+                <div className="seg">
+                  {cats.map(([c, n]) => (
+                    <button key={c} type="button" onClick={() => setQs({ cat: c })}>
+                      {c} <span style={{ color: "var(--t4)" }}>{n}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
+            : null}
         <div>
           <Sec label="이렇게 검색해 보세요" />
           <div className="sugg">
@@ -97,6 +138,7 @@ export default function Search() {
             ))}
           </div>
         </div>
+        </>
       );
     }
     if (loading) return <p className="note">제품을 불러오는 중이에요.</p>;
@@ -193,7 +235,16 @@ export default function Search() {
     <>
       <TopBar />
       <main className="screen">
-        <SearchBox value={raw} onQuery={setQ} />
+        <SearchBox
+          value={raw}
+          onQuery={(v) => {
+            setTyping("");
+            setRecentQs(addSearch(v));
+            setQ(v);
+          }}
+          onType={setTyping}
+        />
+        {typing.trim() && typing.trim() !== raw ? <SearchSuggest text={typing} onPick={() => setTyping("")} /> : null}
         {body()}
       </main>
     </>
