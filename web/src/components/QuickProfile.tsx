@@ -12,9 +12,10 @@ export function resetQuickProfile() {
 }
 
 export function QuickProfile() {
-  const { rules, concerns } = useAppData();
+  const { rules, concerns, profileReady } = useAppData();
   const [msg, setMsg] = useState("");
-  const blank = rules.size === 0 && concerns.length === 0;
+  // 내 피부를 아직 읽는 중이면 「기준도 고민도 없는 사람」으로 보지 않는다
+  const blank = profileReady !== false && rules.size === 0 && concerns.length === 0;
   if (blank) keep = true;
   if (!blank && !keep) return null;
   return (

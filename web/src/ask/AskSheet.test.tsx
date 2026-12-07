@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { APICallError, type ChatTransport, type UIMessage, type UIMessageChunk } from "ai";
@@ -6,7 +6,8 @@ import { AppDataContext } from "../state";
 import { judge } from "@core/mod.ts";
 import type { AppData } from "../state";
 import { fakeData, TEST_PRODUCTS } from "../screens/testkit";
-import { AskSheet, SessionError } from "./AskSheet";
+import { AskSheet, forgetAsk, SessionError } from "./AskSheet";
+import type { AskContext } from "./transport";
 import { UNCONFIRMED_TEXT } from "./ground";
 import { TOOL_BROKEN, ToolBoundary } from "./parts";
 
@@ -63,18 +64,20 @@ const askReply: UIMessageChunk[] = [
   { type: "finish" },
 ];
 
-function renderSheet(t: ChatTransport<UIMessage>, save = vi.fn(async () => {}), data: AppData = fakeData()) {
-  render(
+function renderSheet(t: ChatTransport<UIMessage>, save = vi.fn(async () => {}), data: AppData = fakeData(), context: AskContext = { topic: "nia" }) {
+  const r = render(
     <AppDataContext.Provider value={data}>
       <MemoryRouter>
         <div className="phone">
-          <AskSheet context={{ topic: "nia" }} onClose={() => {}} transport={t} saver={{ save }} />
+          <AskSheet context={context} onClose={() => {}} transport={t} saver={{ save }} />
         </div>
       </MemoryRouter>
     </AppDataContext.Provider>,
   );
-  return save;
+  return Object.assign(save, { unmount: r.unmount });
 }
+
+const sugg = () => [...document.querySelectorAll(".sugg button")].map((b) => b.textContent);
 
 function ask(text: string) {
   fireEvent.change(screen.getByLabelText("질문"), { target: { value: text } });
@@ -87,6 +90,108 @@ const lastUserText = (c: Call) => {
 };
 
 describe("AskSheet", () => {
+  // 시트는 닫았다 열어도 대화를 이어 간다. 시험끼리는 섞이지 않게 지운다
+  beforeEach(() => forgetAsk());
+
+  it("예시 질문: 제품 화면에서 열면 그 제품을 두고 묻는 3개(걸리는 것이 없으면 「왜 피하나요」를 빼고 2개)", () => {
+    const frag = new Set(["frag"] as const);
+    const p = TEST_PRODUCTS.find((x) => judge(x, frag).level === "out")!;
+    const { t } = fakeTransport([[]]);
+    const a = renderSheet(t, undefined, fakeData({ rules: new Set(frag) }), { productId: p.id });
+    expect(sugg()).toEqual([
+      "이 제품, 지금 쓰는 것과 같이 써도 돼요?",
+      "이 제품에서 걸리는 성분은 왜 피하나요?",
+      "같은 성분인데 더 싼 제품이 있나요?",
+    ]);
+    a.unmount();
+    const clean = TEST_PRODUCTS.find((x) => judge(x, new Set()).level === "pass")!;
+    renderSheet(t, undefined, fakeData(), { productId: clean.id });
+    expect(sugg()).toEqual(["이 제품, 지금 쓰는 것과 같이 써도 돼요?", "같은 성분인데 더 싼 제품이 있나요?"]);
+  });
+
+  it("예시 질문: 성분 화면에서 열면 그 성분 이름을 넣은 3개, 누르면 주제 맥락과 함께 보낸다", async () => {
+    const { t, calls } = fakeTransport([[{ type: "start" }, { type: "finish" }]]);
+    renderSheet(t, undefined, fakeData(), { topic: "vc" });
+    expect(sugg()).toEqual([
+      "비타민C는 아침에 써도 되나요?",
+      "비타민C는 얼마나 들어야 효과가 있나요?",
+      "비타민C와 같이 쓰면 안 되는 성분이 있나요?",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "비타민C는 아침에 써도 되나요?" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].body).toEqual({ context: { topic: "vc" } });
+    expect(lastUserText(calls[0])).toBe("비타민C는 아침에 써도 되나요?");
+  });
+
+  it("예시 질문: 받침에 맞춰 조사를 고른다(레티놀은·레티놀과, PDRN은·PDRN과)", () => {
+    const { t } = fakeTransport([[]]);
+    const a = renderSheet(t, undefined, fakeData(), { topic: "ret" });
+    expect(sugg()[0]).toBe("레티놀은 아침에 써도 되나요?");
+    expect(sugg()[2]).toBe("레티놀과 같이 쓰면 안 되는 성분이 있나요?");
+    a.unmount();
+    renderSheet(t, undefined, fakeData(), { topic: "pdrn" });
+    expect(sugg()[0]).toBe("PDRN은 아침에 써도 되나요?");
+    expect(sugg()[2]).toBe("PDRN과 같이 쓰면 안 되는 성분이 있나요?");
+  });
+
+  it("예시 질문: 그 밖의 화면(없는 주제 포함)에서는 두루 묻는 4개", () => {
+    const { t } = fakeTransport([[]]);
+    const a = renderSheet(t, undefined, fakeData(), {});
+    expect(sugg()).toEqual(["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?", "하얘지고 싶어", "PDRN 진짜 효과 있어?"]);
+    a.unmount();
+    renderSheet(t, undefined, fakeData(), { topic: "constructor" });
+    expect(sugg()).toHaveLength(4);
+  });
+
+  it("닫았다 다시 열면 앞 대화가 그대로 보이고 이어서 물을 수 있다. 「새 대화」를 누르면 비운다", async () => {
+    const { t, calls } = fakeTransport([
+      [{ type: "start" }, ...fixedText("fixed-1", "첫 답이에요."), { type: "finish" }],
+      [{ type: "start" }, ...fixedText("fixed-2", "둘째 답이에요."), { type: "finish" }],
+    ]);
+    const a = renderSheet(t);
+    ask("첫 질문");
+    await screen.findByText("첫 답이에요.");
+    await waitFor(() => expect(screen.getByRole("button", { name: "보내기" })).not.toBeDisabled());
+    a.unmount();
+    expect(screen.queryByText("첫 답이에요.")).toBeNull();
+
+    const b = renderSheet(t);
+    screen.getByText("첫 질문");
+    screen.getByText("첫 답이에요.");
+    // 대화가 있으면 예시 질문은 보이지 않는다
+    expect(sugg()).toHaveLength(0);
+    ask("둘째 질문");
+    await screen.findByText("둘째 답이에요.");
+    // 서버에는 앞 대화까지 같이 간다
+    expect(calls[1].messages.filter((m) => m.role === "user")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "새 대화" }));
+    await waitFor(() => expect(screen.queryByText("첫 질문")).toBeNull());
+    expect(sugg().length).toBeGreaterThan(0);
+    b.unmount();
+    renderSheet(t);
+    expect(screen.queryByText("첫 질문")).toBeNull();
+  });
+
+  it("답을 받는 중에 닫은 질문은 남기지 않는다", async () => {
+    let release!: () => void;
+    const flush = vi.fn(() => new Promise<void>((r) => (release = r)));
+    const { t } = fakeTransport([askReply]);
+    const a = renderSheet(t, undefined, fakeData({ flush }));
+    ask("보내다 만 질문");
+    a.unmount();
+    release();
+    renderSheet(t);
+    expect(screen.queryByText("보내다 만 질문")).toBeNull();
+  });
+
+  it("첫 말과 입력 칸 안내", () => {
+    const { t } = fakeTransport([[]]);
+    renderSheet(t);
+    screen.getByText("성분, 제품, 트러블 무엇이든 물어보세요. 성분 효과를 말할 때는 출처를 달아요.");
+    expect(screen.getByLabelText("질문").getAttribute("placeholder")).toBe("궁금한 걸 물어보세요");
+  });
+
   it("data-ask 선택지 5개를 버튼으로 보이고, 누르면 그 라벨 글 그대로 보낸다", async () => {
     const { t, calls } = fakeTransport([askReply, [{ type: "start" }, { type: "finish" }]]);
     renderSheet(t);
@@ -173,7 +278,7 @@ describe("AskSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "새 대화" }));
     await waitFor(() => expect(screen.queryByText("아주 긴 질문")).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("button", { name: "그중 2만 원 이하로 통과한 거?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "나이아신아마이드는 아침에 써도 되나요?" })).toBeInTheDocument();
   });
 
   it("세션 준비 실패는 연결 준비 문장", async () => {
@@ -281,16 +386,20 @@ describe("AskSheet", () => {
     expect(card.textContent).toContain("향료·착향제");
   });
 
-  it("머리 문구: 기준이 없으면 문장으로 알린다(「내 기준 적용」·「홈」이라고 쓰지 않는다)", () => {
+  it("머리 문구: 고민도 피하는 것도 없으면 문장으로 알린다(「내 기준 적용」·「홈」이라고 쓰지 않는다)", () => {
     const { t } = fakeTransport([[]]);
-    renderSheet(t, undefined, fakeData());
-    expect(screen.getByText(/내 기준을 아직 안 정했어요. 안전 규칙만 확인해요/)).toBeInTheDocument();
+    renderSheet(t, undefined, fakeData(), {});
+    expect(document.querySelector(".ctx")!.textContent).toBe("내 피부를 아직 안 정했어요. 안전 규칙만 확인해요");
     expect(screen.queryByText(/내 기준 적용|홈 ·/)).toBeNull();
   });
-  it("머리 문구: 기준을 켰으면 몇 개로 보는지", () => {
+  it("머리 문구: 고른 고민과 피하는 것이 몇 개인지, 제품 화면이면 그 제품 이름도", () => {
     const { t } = fakeTransport([[]]);
+    const p = TEST_PRODUCTS[0];
+    const a = renderSheet(t, undefined, fakeData({ rules: new Set(["frag"] as const), concerns: ["acne", "dry"] }), { productId: p.id });
+    expect(document.querySelector(".ctx")!.textContent).toBe(`${p.displayName} 보는 중 · 내 고민 2개, 피하는 것 1개로 확인해요`);
+    a.unmount();
     renderSheet(t, undefined, fakeData({ rules: new Set(["frag"] as const) }));
-    expect(screen.getByText(/내 기준 1개로 확인해요/)).toBeInTheDocument();
+    expect(document.querySelector(".ctx")!.textContent).toBe("나이아신아마이드 보는 중 · 피하는 것 1개로 확인해요");
   });
 
   it("기준 저장을 기다리는 동안 보내기는 바쁨, 그 사이 닫으면 보내지 않는다", async () => {

@@ -11,7 +11,7 @@ import { supabase } from "../lib/supabase";
 import { useAppData, useProductMap } from "../state";
 import { dataOf, sealOf, visibleText } from "./ground";
 import { HowFound, type Progress } from "./HowFound";
-import { AskPart, CarePart, TextBubble, ToolPart, type AskData, type CareData } from "./parts";
+import { AskPart, CarePart, suggestions, TextBubble, ToolPart, type AskData, type CareData } from "./parts";
 import { forStorage, makeTransport, type AskContext } from "./transport";
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? "http://127.0.0.1:54321";
@@ -71,12 +71,22 @@ export function errorText(e: Error): string {
   return "답을 받지 못했어요. 잠시 뒤 다시 보내 주세요.";
 }
 
-/** 화면마다 추천 질문(프로토타입 suggestions 중 실제 함수로 답할 수 있는 것) */
-function suggestions(ctx: AskContext, flagged: boolean): string[] {
-  // 통과한 제품에 「왜 걸렸어?」를 권하지 않는다
-  if (ctx.productId) return [flagged ? "이거 왜 걸렸어?" : "이거 성분 어때?", "내 화장대 제품이랑 같이 써도 돼?"];
-  if (ctx.topic) return ctx.topic === "pdrn" ? ["바르는 PDRN은 진짜 효과 없어?", "그중 2만 원 이하로 통과한 거?"] : ["그중 2만 원 이하로 통과한 거?"];
-  return ["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?", "하얘지고 싶어", "PDRN 진짜 효과 있어?"];
+/**
+ * 이번 방문 동안 이어 가는 대화. 시트는 닫으면 화면에서 사라지므로(AskHost), 답을 다 받은 대화를 여기에 남겨 두고
+ * 다시 열 때 그대로 보인다. 새로고침하면 비고, 「새 대화」를 누르면 지운다
+ */
+interface Kept {
+  messages: UIMessage[];
+  /** 질문 차례마다 모은 「이 결과를 어떻게 찾았나」 */
+  progress: Map<number, Progress[]>;
+  turn: number;
+  /** 같은 대화 행에 이어서 저장한다 */
+  store: ConversationSaver | null;
+}
+let kept: Kept | null = null;
+/** 남겨 둔 대화를 지운다(시험용) */
+export function forgetAsk(): void {
+  kept = null;
 }
 
 export interface AskSheetProps {
@@ -90,23 +100,25 @@ export interface AskSheetProps {
 
 export function AskSheet({ context, initialText, onClose, transport, saver }: AskSheetProps) {
   const map = useProductMap();
-  const { flush, rules } = useAppData();
+  const { flush, rules, concerns } = useAppData();
   const t = useMemo(() => transport ?? defaultTransport(), [transport]);
-  // 「새 대화」를 누르면 저장소도 새로 만든다(대화 행이 새로 생긴다)
+  // 닫았다 다시 연 대화는 앞에서 쓰던 저장소를 이어 쓴다. 「새 대화」를 누르면 저장소도 새로 만든다(대화 행이 새로 생긴다)
+  const [first] = useState(() => kept);
   const [chatNo, setChatNo] = useState(0);
-  const store = useMemo(() => saver ?? conversationStore(), [saver, chatNo]);
+  const store = useMemo(() => saver ?? (chatNo === 0 ? first?.store : null) ?? conversationStore(), [saver, chatNo, first]);
   const storeRef = useRef(store);
   storeRef.current = store;
   const ctxRef = useRef(context);
   ctxRef.current = context;
   // data-progress 는 메시지에 안 남는다. 질문 차례(몇 번째 user 글인가)마다 모은다
-  const progress = useRef(new Map<number, Progress[]>());
-  const turn = useRef(0);
+  const progress = useRef(first?.progress ?? new Map<number, Progress[]>());
+  const turn = useRef(first?.turn ?? 0);
   const [, bump] = useState(0);
   const [saveFailed, setSaveFailed] = useState(false);
 
   const { messages, sendMessage, regenerate, setMessages, clearError, status, error } = useChat({
     transport: t,
+    messages: first?.messages,
     onData: (part) => {
       if (part.type !== "data-progress") return;
       const d = (part.data as { data?: Progress } | undefined)?.data;
@@ -158,11 +170,18 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
     void regenerate({ body: { context: ctxRef.current } });
   };
 
+  // 답을 다 받은 대화만 남긴다. 답을 받는 중에 닫으면 그 질문은 남기지 않는다(끊긴 답을 다시 보이지 않게)
+  useEffect(() => {
+    if (status !== "ready" || error) return;
+    kept = messages.length ? { messages, progress: progress.current, turn: turn.current, store: saver ? null : store } : null;
+  }, [messages, status, error, store, saver]);
+
   const newChat = () => {
     clearError();
     setMessages([]);
     progress.current = new Map();
     turn.current = 0;
+    kept = null;
     setSaveFailed(false);
     setChatNo((n) => n + 1);
   };
@@ -189,13 +208,15 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
     setInput("");
   };
 
-  // 어느 화면에서 열었는지는 제품·주제를 볼 때만 적는다(검색 탭에서 열어도 「홈」이라고 나왔다)
+  // 어느 화면에서 열었는지는 제품·성분을 볼 때만 적는다(검색 탭에서 열어도 「홈」이라고 나왔다)
   const ctxLabel = context.productId
     ? `${map.get(context.productId)?.displayName ?? "제품"} 보는 중`
     : context.topic && Object.hasOwn(TOPIC, context.topic)
     ? `${TOPIC[context.topic].name} 보는 중`
     : "";
-  const rulesLabel = rules.size > 0 ? `내 기준 ${rules.size}개로 확인해요` : "내 기준을 아직 안 정했어요. 안전 규칙만 확인해요";
+  // 내 기준으로 켠 것(피하고 싶은 것·더 골라서 피하기·내가 고른 성분)이 하나도 없으면 서버는 안전 규칙만 본다
+  const mine = [concerns.length ? `내 고민 ${concerns.length}개` : "", rules.size ? `피하는 것 ${rules.size}개` : ""].filter(Boolean);
+  const rulesLabel = mine.length ? `${mine.join(", ")}로 확인해요` : "내 피부를 아직 안 정했어요. 안전 규칙만 확인해요";
   const shownProduct = context.productId ? map.get(context.productId) : undefined;
   const flagged = shownProduct ? judge(shownProduct, rules).level !== "pass" : false;
 
@@ -221,10 +242,13 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
         </form>
       }
     >
-      {/* 기준을 하나도 안 켰으면 서버는 안전 규칙만 본다. 「내 기준 적용」이라고 하면 통과가 내 기준 통과처럼 읽힌다 */}
-      <span className="ctx">{[ctxLabel, rulesLabel].filter(Boolean).join(" · ")}</span>
+      <div className="ask-top">
+        <span className="ctx">{[ctxLabel, rulesLabel].filter(Boolean).join(" · ")}</span>
+        {/* 닫았다 열어도 대화가 이어지므로, 처음부터 다시 묻는 길을 늘 둔다 */}
+        {messages.length && !tooLong ? <button type="button" className="ask-new" disabled={busy} onClick={newChat}>새 대화</button> : null}
+      </div>
       <div className="msg bot">
-        <p>성분, 제품, 트러블 무엇이든 물어보세요. 성분 효과를 말할 때는 출처를 달아 드려요.</p>
+        <p>성분, 제품, 트러블 무엇이든 물어보세요. 성분 효과를 말할 때는 출처를 달아요.</p>
       </div>
       {messages.length === 0
         ? (

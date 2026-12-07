@@ -2,15 +2,59 @@
 // (LLM 글 속 제품 이름은 카드로 만들지 않는다)
 import { Component, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { customRule, isRuleId, judge, PRESET_RULES, SAFETY, type Combo, type RuleId } from "@core/mod.ts";
+import { customRule, isRuleId, judge, PRESET_RULES, SAFETY, TOPIC, type Combo, type RuleId } from "@core/mod.ts";
 import { useAppData, useProductMap } from "../state";
 import { Art } from "../components/Art";
 import { ComboCard } from "../components/ComboCard";
 import { perMlText, Stamp, won, type Level } from "../components/verdict";
 import type { ShownText } from "./ground";
+import type { AskContext } from "./transport";
+
+/** 받침에 맞춰 조사를 고른다. 한글로 끝나지 않는 이름(PDRN, 비타민C)은 소리 나는 대로 정해 둔다 */
+const NO_JONG_END = /[aeiouyc]$/i; // 비타민C(씨)처럼 받침 없이 읽는 끝 글자
+const NASAL_END = /[lmn]$/i; // PDRN(엔)처럼 받침으로 읽는 끝 글자
+function hasJong(word: string): boolean {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  if (code >= 0 && code <= 11171) return code % 28 !== 0;
+  if (NASAL_END.test(word)) return true;
+  return !NO_JONG_END.test(word);
+}
+const eun = (w: string) => w + (hasJong(w) ? "은" : "는");
+const gwa = (w: string) => w + (hasJong(w) ? "과" : "와");
 
 /**
- * 모델 글 한 줄을 그린다. `**굵게**` 는 굵은 글씨로, https 주소는 새 창 링크로 바꾸고,
+ * 시트를 처음 열었을 때의 예시 질문(설계서 4.9). 서버 맥락이 있는 두 화면(제품·성분)만 그 화면의 질문을 보인다.
+ * flagged: 지금 보는 제품에 걸리는 성분이 있나(없는 제품에 「왜 피하나요」를 권하지 않는다)
+ */
+export function suggestions(ctx: AskContext, flagged: boolean): string[] {
+  if (ctx.productId) {
+    return [
+      "이 제품, 지금 쓰는 것과 같이 써도 돼요?",
+      ...(flagged ? ["이 제품에서 걸리는 성분은 왜 피하나요?"] : []),
+      "같은 성분인데 더 싼 제품이 있나요?",
+    ];
+  }
+  if (ctx.topic && Object.hasOwn(TOPIC, ctx.topic)) {
+    const name = TOPIC[ctx.topic].name;
+    return [`${eun(name)} 아침에 써도 되나요?`, `${eun(name)} 얼마나 들어야 효과가 있나요?`, `${gwa(name)} 같이 쓰면 안 되는 성분이 있나요?`];
+  }
+  return ["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?", "하얘지고 싶어", "PDRN 진짜 효과 있어?"];
+}
+
+/** 서버가 근거 정리의 출처로 주는 우리 서비스 주소(운영 주소 또는 지금 열린 주소) */
+const OWN_HOST = /^seongbun-biseo[.-]/;
+/** 출처 링크에 보일 글자: 주소 전체 대신 사이트 이름(pubmed.ncbi.nlm.nih.gov). 우리 서비스의 근거 정리는 「성분 비서에서 보기」 */
+function linkLabel(url: string): string {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    return OWN_HOST.test(host) || host === window.location.hostname ? "성분 비서에서 보기" : host;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * 모델 글 한 줄을 그린다. `**굵게**` 는 굵은 글씨로, https 주소는 사이트 이름만 보이는 새 창 링크로 바꾸고,
  * 줄 머리의 `#` 제목 기호는 뗀다. 나머지는 글자 그대로(HTML 로 해석하지 않는다).
  */
 export function InlineText({ line }: { line: string }) {
@@ -24,7 +68,12 @@ export function InlineText({ line }: { line: string }) {
     if (m[1] !== undefined) out.push(<strong key={i}>{m[1]}</strong>);
     else {
       const url = m[2].replace(/[.,]+$/, "");
-      out.push(<a key={i} href={url} target="_blank" rel="noopener noreferrer">{url}</a>);
+      const label = linkLabel(url);
+      out.push(
+        <a key={i} className="src" href={url} target="_blank" rel="noopener noreferrer" title={url} aria-label={`${label}, 새 창에서 열기`}>
+          {label}
+        </a>,
+      );
       if (url.length < m[2].length) out.push(m[2].slice(url.length));
     }
     last = i + m[0].length;
@@ -346,7 +395,7 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
     );
   }
   if (name === "getProduct") {
-    if (o.notFound) return <p className="note">그 제품은 아직 성분 비서에 없어요. 전성분을 붙여 넣으면 바로 확인해 드려요.</p>;
+    if (o.notFound) return <p className="note">그 제품은 아직 성분 비서에 없어요. 전성분을 붙여 넣으면 바로 확인해요.</p>;
     const p = rowOf(o.product);
     if (!p) return <p className="note">{TOOL_BROKEN}</p>;
     return (
@@ -360,7 +409,7 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
   const am = arr(o.am).map(itemOf).filter((x): x is RoutineItem => x !== null);
   const pm = arr(o.pm).map(itemOf).filter((x): x is RoutineItem => x !== null);
   const combos = arr(o.combos).filter(isCombo);
-  if (!am.length && !pm.length) return <p className="note">내 화장대에 제품을 담으면 루틴을 짜 드려요.</p>;
+  if (!am.length && !pm.length) return <p className="note">내 루틴에 제품을 담으면 아침·저녁 순서를 짜 줘요.</p>;
   return (
     <div className="tool-card">
       <table className="rt-table">

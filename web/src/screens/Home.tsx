@@ -1,42 +1,54 @@
-// 홈 (프로토타입 vHome)
+// 홈(설계서 4.1): 내 고민에 맞는 제품으로 들어가는 문.
+// 고민이 없으면 질문 하나(「요즘 어떤 피부 고민이 있나요」)로 시작하고, 고민이 있으면 고민별 제품 묶음을 보인다
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CONCERN, isCustomRuleId, judge, PRESET_RULES, TOPIC, type ConcernId, type Product } from "@core/mod.ts";
-import { openAsk } from "../ask/open";
+import { ACTN, CONCERN, routine, TOPIC, weekPlan, judge, type ConcernId, type Product } from "@core/mod.ts";
+import { goodsNoOf } from "../data/products";
+import { sortHits } from "../data/search";
+import { inciOfTopic } from "../lib/concernEvidence";
+import { rowFit } from "../lib/fit";
 import { useAppData, useProductMap } from "../state";
 import { SearchBox, Sec, TopBar } from "../components/layout";
+import { CONCERN_IDS, ConcernChips, concernName, ruleAddedText, SAVE_FAIL } from "../components/pickers";
 import { ProductList } from "../components/ProductRow";
 import { SearchSuggest } from "../components/SearchSuggest";
 import { Grade } from "../components/verdict";
 
-/**
- * 고민 칩을 눌렀을 때 넣는 검색어. 검색이 그 고민으로 알아듣는 짧은 말이다(「트러블」은 상태 고르기로 간다).
- * 자국·톤은 「트러블 났을 때」 화면이 아직 없어 물어보기로 보낸다(프로토타입 물어보기 예시 문구)
- */
-const CONCERN_Q: Record<Exclude<ConcernId, "tone">, string> = {
-  acne: "트러블",
-  dry: "건조",
-  sens: "민감",
-  oil: "유분",
-  red: "붉은기",
-  pore: "모공",
-  wrinkle: "주름",
-};
-const CONCERN_IDS = Object.keys(CONCERN) as ConcernId[];
+/** 묶음으로 보이는 고민 수. 그 뒤의 고민은 칩으로만 둔다 */
+const BUNDLES = 2;
+
+/** 기기 시각이 04-15시면 아침, 그 밖은 저녁 */
+export const slotNow = (d = new Date()): "am" | "pm" => (d.getHours() >= 4 && d.getHours() < 15 ? "am" : "pm");
+/** 요일표(월요일부터)의 오늘 칸 */
+const dayIndex = (d = new Date()) => (d.getDay() + 6) % 7;
+
+interface Bundle {
+  id: ConcernId;
+  /** 이 고민에 쓰는 성분이 든 제품 수(고민 화면의 목록과 같은 수) */
+  n: number;
+  /** 추천순 앞의 3개. 제외는 뺀다 */
+  top: Product[];
+}
 
 export default function Home() {
   const navigate = useNavigate();
-  const { rules, concerns, recent, products, skin } = useAppData();
-  const cats = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const p of products) m.set(p.cat, (m.get(p.cat) ?? 0) + 1);
-    return [...m].sort((a, b) => b[1] - a[1]);
-  }, [products]);
+  const { rules, concerns, refs, recent, products, shelf, shelfReady, profileReady, loading, error, markRecent } = useAppData();
   const byId = useProductMap();
   const [typing, setTyping] = useState("");
+  // 이 화면에서 칩을 누르기 시작했으면, 고민이 생겨도 「다음」을 누를 때까지 질문을 그대로 둔다
+  const [picking, setPicking] = useState(false);
+  const [msg, setMsg] = useState("");
+  // 내 피부를 아직 읽는 중이면 질문을 보여 주지 않는다(고민이 있는 사람에게 질문이 잠깐 떴다 사라진다)
+  const asking = profileReady !== false && (!concerns.length || picking);
+  // rules 는 그릴 때마다 새 Set 이라 내용(글자)으로 비교한다
   const rulesKey = [...rules].sort().join("|");
-  // 올리브영 인기순 앞에서부터, 내 기준을 통과한 제품 다섯 개(종류가 겹치지 않게 종류마다 하나씩)
+  const mine = CONCERN_IDS.filter((c) => concerns.includes(c));
+  const shown = mine.slice(0, BUNDLES);
+  const shownKey = shown.join("|");
+
+  // 올리브영 인기순 앞에서부터 3개(종류가 겹치지 않게 종류마다 하나씩, 제외·감점은 뺀다)
   const popular = useMemo(() => {
+    if (!asking) return [];
     const ranked = products.filter((p) => p.rank != null).sort((a, b) => a.rank! - b.rank!);
     const out: Product[] = [];
     const seen = new Set<string>();
@@ -44,117 +56,176 @@ export default function Home() {
       if (seen.has(p.cat) || judge(p, rules).level !== "pass") continue;
       seen.add(p.cat);
       out.push(p);
-      if (out.length >= 5) break;
+      if (out.length >= 3) break;
     }
     return out;
-    // rules 는 그릴 때마다 새 Set 이라 내용(글자)으로 비교한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products, rulesKey]);
+  }, [products, rulesKey, asking]);
+
+  const bundles = useMemo<Bundle[]>(() => {
+    if (asking) return [];
+    return shown.map((id) => {
+      const rows = products
+        .map((p) => ({ p, byName: false, ...rowFit(p, rules, [id]) }))
+        .filter((r) => r.concernIngs.length > 0);
+      const top = sortHits(rows, "best").filter((r) => r.level !== "out").slice(0, 3).map((r) => r.p);
+      return { id, n: rows.length, top };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products, rulesKey, shownKey, asking]);
+
   const recentPs = recent.map((id) => byId.get(id)).filter((p): p is Product => !!p).slice(0, 3);
-  const head = [skin ? `${skin} 피부` : "", ...concerns.map((c) => CONCERN[c].t)].filter(Boolean).join(" · ");
-  const on = PRESET_RULES.filter((r) => rules.has(r.id));
-  const mine = [...rules].filter(isCustomRuleId).length;
-  /** 기준을 아직 하나도 안 정했다 */
-  const blank = !head && !on.length && !mine;
-  // 내가 고른 고민을 앞에
-  const chips = [...CONCERN_IDS.filter((c) => concerns.includes(c)), ...CONCERN_IDS.filter((c) => !concerns.includes(c))];
+  const shelfPs = shelf.map((id) => byId.get(id)).filter((p): p is Product => !!p);
+
+  const submit = (q: string) => {
+    // 올리브영 링크면 검색 화면을 거치지 않고 제품으로 바로 간다
+    const no = goodsNoOf(q);
+    const linked = no ? products.find((p) => p.id.toUpperCase() === no.toUpperCase()) : undefined;
+    if (linked) {
+      markRecent(linked.id);
+      navigate(`/product/${linked.id}`);
+      return;
+    }
+    navigate(`/search?q=${encodeURIComponent(q)}`);
+  };
+
+  const meLine = [...mine.map((c) => concernName(c, refs)), rules.size ? `피하는 것 ${rules.size}개` : ""].filter(Boolean).join(" · ");
+
   return (
     <>
       <TopBar home />
       <main className="screen">
-        <h1 className="hello">
-          사기 전에, 이 성분<br />나한테 괜찮은지부터
-        </h1>
-        <SearchBox onQuery={(q) => navigate(`/search?q=${encodeURIComponent(q)}`)} onType={setTyping} />
+        <SearchBox placeholder="제품 이름, 올리브영 링크" onQuery={submit} onType={setTyping} />
         <SearchSuggest text={typing} />
-        {blank
+        {asking
           ? (
-            <div>
-              <Sec label="내 기준" />
-              <div className="crit">
-                <span>기준을 정하면 내 피부에 맞춰 확인해요. 지금은 안전 규칙(스테로이드가 들었는지)만 확인해요.</span>
+            <section className="home-ask" aria-labelledby="home-ask-h">
+              <h1 className="hello" id="home-ask-h">
+                요즘 어떤 피부{" "}<br />고민이 있나요
+              </h1>
+              <p className="note">여러 개 골라도 돼요</p>
+              <div
+                className="home-chips"
+                onClickCapture={() => {
+                  setPicking(true);
+                  setMsg("");
+                }}
+              >
+                <ConcernChips onError={() => setMsg(SAVE_FAIL)} onRule={(label) => setMsg(ruleAddedText(label))} />
               </div>
-              <button type="button" className="btn-line" style={{ marginTop: 12, background: "var(--accent)", color: "var(--on-accent)" }} onClick={() => navigate("/me")}>
-                30초 만에 내 기준 정하기
+              <button type="button" className="btn-line" disabled={!concerns.length} onClick={() => navigate("/start")}>
+                다음
               </button>
-            </div>
+              {/* 버튼 아래 한 줄: 꺼져 있는 이유, 같이 켠 기준, 저장 실패. 자리를 늘 두어서 칩을 눌러도 버튼이 움직이지 않는다 */}
+              <p className="note home-hint" aria-live="polite">{msg || (concerns.length ? "" : "고민을 1개 이상 골라 주세요")}</p>
+              <button type="button" className="textbtn home-go" onClick={() => navigate("/search?all=1")}>
+                고민 없이 둘러보기
+              </button>
+            </section>
           )
-          : null}
-        <div className="chiprow" role="group" aria-label="고민으로 찾기" style={{ flexWrap: "wrap" }}>
-          {chips.map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-label={`${CONCERN[c].t} 고민`}
-              onClick={() => (c === "tone" ? openAsk("여드름 자국 지울 수 있어?") : navigate(`/search?q=${encodeURIComponent(CONCERN_Q[c])}`))}
-            >
-              {CONCERN[c].t}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="addbtn" onClick={() => navigate("/check")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          전성분으로 확인하기
-        </button>
-        <p className="note" style={{ margin: 0 }}>전성분은 상자에 적힌 성분 전체 목록이에요.</p>
-        {cats.length
+          : (
+            <>
+              <h1 className="home-sr">성분 비서 홈</h1>
+              <p className="home-me">
+                <span>{meLine}</span>
+                <button type="button" onClick={() => navigate("/me")}>바꾸기</button>
+              </p>
+              {loading && !products.length ? <p className="note">제품을 불러오는 중이에요.</p> : null}
+              {error && !products.length ? <p className="note">제품을 불러오지 못했어요. 새로고침해 주세요.</p> : null}
+              {products.length
+                ? bundles.map((b) => {
+                  const name = CONCERN[b.id].t;
+                  return (
+                    <div key={b.id}>
+                      <Sec
+                        label={`${name}에 맞는 제품`}
+                        btn={b.n ? [`${b.n.toLocaleString("ko-KR")}개 보기`, () => navigate(`/concern/${b.id}`)] : undefined}
+                      />
+                      {b.top.length
+                        ? <ProductList products={b.top} concerns={[b.id]} label={`${name}에 맞는 제품`} />
+                        : (
+                          <p className="note home-none">
+                            {name}에 쓰는 성분이 든 제품 중에 내 기준에 맞는 것이 아직 없어요.{" "}
+                            <button type="button" className="linkbtn" onClick={() => navigate("/me")}>피하고 싶은 것 바꾸기</button>
+                          </p>
+                        )}
+                    </div>
+                  );
+                })
+                : null}
+              {mine.length > BUNDLES
+                ? (
+                  <div className="chiprow home-more" role="group" aria-label="다른 내 고민">
+                    {mine.slice(BUNDLES).map((c) => (
+                      <button key={c} type="button" onClick={() => navigate(`/concern/${c}`)}>
+                        {CONCERN[c].t}에 맞는 제품
+                      </button>
+                    ))}
+                  </div>
+                )
+                : null}
+              {shelfReady ? <RoutineLine shelf={shelfPs} onOpen={() => navigate("/shelf")} /> : null}
+              {recentPs.length
+                ? (
+                  <div>
+                    <Sec label="최근 본 제품" />
+                    <ProductList products={recentPs} label="최근 본 제품" />
+                  </div>
+                )
+                : null}
+            </>
+          )}
+        {asking && popular.length
           ? (
             <div>
-              <Sec label={`제품 ${products.length.toLocaleString("ko-KR")}`} />
-              <div className="seg">
-                {cats.map(([c, n]) => (
-                  <button key={c} type="button" onClick={() => navigate(`/search?cat=${encodeURIComponent(c)}`)}>
-                    {c} <span style={{ color: "var(--t3)" }}>{n}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )
-          : null}
-        {popular.length
-          ? (
-            <div>
-              <Sec label={rules.size ? "내 기준을 통과한 인기 제품" : "지금 인기 있는 제품"} btn={["더 보기", () => navigate("/search?cat=" + encodeURIComponent(popular[0].cat))]} />
-              <ProductList products={popular} label="인기 제품" />
-            </div>
-          )
-          : null}
-        {!blank
-          ? (
-            <div>
-              <Sec label="내 기준" btn={["바꾸기", () => navigate("/me")]} />
-              <div className="crit">
-                {head ? <b>{head}</b> : null}
-                {on.map((r) => <i key={r.id}>{r.label}</i>)}
-                {mine ? <i>내가 넣은 피할 성분 {mine}개</i> : null}
-              </div>
+              <Sec label="지금 인기 있는 제품" />
+              <ProductList products={popular} label="지금 인기 있는 제품" />
             </div>
           )
           : null}
         <div>
-          <Sec label="요즘 많이 묻는 성분" />
+          <Sec label="많이 묻는 성분" />
           <div className="rail">
-            {Object.entries(TOPIC).map(([k, x]) => (
-              <button key={k} type="button" className="tcard" onClick={() => navigate(`/topic/${k}`)}>
-                <span className="nm">{x.name}</span>
-                <span className="q">{x.q}</span>
-                <Grade n={x.home[0]} text={x.home[1]} />
-              </button>
-            ))}
+            {Object.entries(TOPIC).map(([k, x]) => {
+              const inci = inciOfTopic(k);
+              return (
+                <button key={k} type="button" className="tcard" onClick={() => navigate(inci ? `/ing/${encodeURIComponent(inci)}` : `/topic/${k}`)}>
+                  <span className="nm">{x.name}</span>
+                  <span className="q">{x.q}</span>
+                  <Grade n={x.home[0]} text={x.home[1]} />
+                </button>
+              );
+            })}
           </div>
         </div>
-        {recentPs.length
-          ? (
-            <div>
-              <Sec label="최근 본 제품" />
-              <ProductList products={recentPs} />
-            </div>
-          )
-          : null}
         <p className="note privacy-link">
           <Link to="/privacy">개인정보 처리 안내</Link>
         </p>
       </main>
     </>
+  );
+}
+
+/** 내 루틴 한 줄: 담은 제품이 있으면 지금 시간대의 단계 수와 요일표의 오늘 칸, 없으면 안내 */
+function RoutineLine({ shelf, onOpen }: { shelf: Product[]; onOpen: () => void }) {
+  const slot = slotNow();
+  const steps = shelf.length ? routine(shelf, slot).length : 0;
+  const w = shelf.length ? weekPlan(shelf) : null;
+  let day = "";
+  if (w) {
+    const today = w[dayIndex()];
+    const planned = [...new Set(w.filter((x) => x !== ""))].map((a) => ACTN[a as keyof typeof ACTN]).join("·");
+    // 요일표는 저녁 것이라, 아침에는 저녁 이야기라고 밝힌다
+    day = (slot === "am" ? "오늘 저녁은 " : "") + (today ? `${ACTN[today]} 바르는 날이에요` : `${planned} 쉬는 날이에요`);
+  }
+  const text = !shelf.length ? "쓰는 제품을 담으면 아침·저녁 순서를 짜 줘요" : !steps ? "이 시간대에 쓸 제품이 없어요." : day;
+  return (
+    <button type="button" className="home-rt" onClick={onOpen}>
+      <span className="home-rt-h">
+        <b>내 루틴</b>
+        <span>{steps ? `오늘 ${slot === "am" ? "아침" : "저녁"} ${steps}단계` : ""}</span>
+      </span>
+      {text ? <span className="home-rt-b">{text}</span> : null}
+    </button>
   );
 }

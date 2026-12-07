@@ -4,9 +4,15 @@ import { useNavigate } from "react-router-dom";
 import { TOPIC } from "@core/mod.ts";
 import { ingIndex, suggestIngredients } from "../data/ingIndex";
 import { searchProducts, storeOf } from "../data/search";
+import { inciOfTopic } from "../lib/concernEvidence";
 import { useAppData } from "../state";
 
 const squash = (s: string) => s.normalize("NFC").replace(/\s+/g, "").toLowerCase();
+/** 근거 정리는 성분 화면에 들어 있다(옛 `/topic/:id` 는 넘기기만 한다) */
+const topicTo = (id: string) => {
+  const inci = inciOfTopic(id);
+  return inci ? `/ing/${encodeURIComponent(inci)}` : `/topic/${id}`;
+};
 
 export function SearchSuggest({ text, onPick }: { text: string; onPick?: () => void }) {
   const navigate = useNavigate();
@@ -22,7 +28,9 @@ export function SearchSuggest({ text, onPick }: { text: string; onPick?: () => v
       if (b && squash(b).includes(k)) brands.set(b, (brands.get(b) ?? 0) + 1);
     }
     const topics = Object.entries(TOPIC).filter(([id, t]) => squash(t.name).includes(k) || id === k || squash(t.alias).includes(k)).slice(0, 2);
-    const ings = suggestIngredients(ingIndex(products), q, 3);
+    // 근거 정리 줄과 같은 성분 화면으로 가는 성분 줄은 한 번만 보인다
+    const topicIngs = new Set(topics.map(([id]) => inciOfTopic(id)));
+    const ings = suggestIngredients(ingIndex(products), q, 3).filter((e) => !topicIngs.has(e.name));
     const rank = (r?: number | null) => r ?? 1e9;
     // 치는 동안에는 오타 고치기를 하지 않는다(글자마다 낱말 전체를 견주면 느리다)
     const prods = searchProducts(products, q, { noFix: true }).hits.filter((h) => h.byName)
@@ -42,7 +50,7 @@ export function SearchSuggest({ text, onPick }: { text: string; onPick?: () => v
         </button>
       ))}
       {found.topics.map(([id, t]) => (
-        <button key={"t" + id} type="button" role="option" aria-selected="false" onClick={() => go(`/topic/${id}`)}>
+        <button key={"t" + id} type="button" role="option" aria-selected="false" onClick={() => go(topicTo(id))}>
           <small>성분 근거</small><span>{t.name}</span><small>{t.home[1]}</small>
         </button>
       ))}

@@ -287,6 +287,12 @@ function tokOf(t: string, vocab: Vocab): Tok {
   return { t, store: STORES.has(t), cats: cats.size ? cats : null, alias: normalizeIngredient(t).map((a) => a.toLowerCase()), cho: IS_CHO.test(t) };
 }
 
+/** 종류를 가리키는 낱말인가(「크림」, 「스킨」, 「앰플」). 검색 화면이 「건조 크림」을 고민 화면으로 넘기지 않으려고 본다 */
+export function isCatWord(products: Product[], word: string): boolean {
+  const w = squash(word);
+  return !!CAT_WORDS[w] || vocabOf(products).cats.has(w);
+}
+
 const MISS = 9;
 
 /** 낱말 하나가 제품 하나에 얼마나 바로 맞나. [tier(못 찾으면 MISS), 이름에서 맞았나] */

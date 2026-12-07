@@ -1,10 +1,13 @@
 // 트러블 났을 때 (프로토타입 vCare): 지금 할 일, 하지 마세요, 약국·병원에서 물어볼 것. 집에서 다룰 단계가 아니면 피부과 안내
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { CARE, CARE_DRUG_NOTE, type CareState, cosmeticIngsForCare, drugsForCare, spellingVariants, TOPIC } from "@core/mod.ts";
+import { CARE, CARE_DRUG_NOTE, type CareState, CONCERN, type ConcernId, cosmeticIngsForCare, drugsForCare, TOPIC } from "@core/mod.ts";
 import { HowLink, HowSheet } from "../components/HowSheet";
 import { Sec, TopBar } from "../components/layout";
+import { ProductList } from "../components/ProductRow";
 import { useDrugs } from "../data/drugs";
+import { sortHits } from "../data/search";
+import { findIng, rowFit } from "../lib/fit";
 import { glosser, withIGa } from "../lib/words";
 import { useAppData } from "../state";
 
@@ -41,18 +44,39 @@ function DrugList({ state }: { state: CareState }) {
   );
 }
 
+const GO = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m9 5 7 7-7 7" />
+  </svg>
+);
+
+/** 화장품으로 잇는 고민. 코어의 처치 → 화장품 길(cosmeticIngsForCare)이 여드름·트러블 고민 표에서 성분을 고른다 */
+const CARE_CONCERN: ConcernId = "acne";
+const TOP = 3;
+
 /**
- * 약 말고 화장품으로 이어 가는 길. 어떤 성분으로 이을지는 코어가 고민 표와 근거 정리에서 고른다(좁쌀 → 살리실산).
+ * 약 말고 화장품으로 이어 가는 길(설계서 4.5). 어떤 성분으로 이을지는 코어가 고민 표와 근거 정리에서 고른다(좁쌀 → 살리실산).
+ * 성분을 주는 상태는 그 성분이 든 제품 3개를 추천순으로 바로 보이고, 성분을 주지 않는 상태는 제품을 권하지 않고 고민 화면으로 가는 한 줄만 둔다.
  * 그 성분이 든 제품이 하나도 없거나 아직 못 읽었으면 그리지 않는다
  */
 function CosmeticLink({ state }: { state: CareState }) {
   const navigate = useNavigate();
-  const { products, loading } = useAppData();
+  const { products, loading, rules } = useAppData();
+  const ings = cosmeticIngsForCare(state);
+  if (!ings.length) {
+    return (
+      <button type="button" className="carelink" onClick={() => navigate(`/concern/${CARE_CONCERN}`)}>
+        <span>가라앉은 뒤의 관리는 {CONCERN[CARE_CONCERN].t} 고민에서 볼 수 있어요</span>
+        {GO}
+      </button>
+    );
+  }
   if (loading) return null;
   const g = glosser();
-  const list = cosmeticIngsForCare(state).map((x) => {
-    const want = new Set(spellingVariants(x.inci));
-    return { ...x, n: products.filter((p) => p.inci.some((i) => want.has(i))).length };
+  const list = ings.map((x) => {
+    const has = products.filter((p) => findIng(p.inci, x.inci));
+    const top = sortHits(has.map((p) => ({ p, byName: false, ...rowFit(p, rules, [CARE_CONCERN]) })), "best").slice(0, TOP).map((r) => r.p);
+    return { ...x, n: has.length, top };
   }).filter((x) => x.n > 0);
   if (!list.length) return null;
   return (
@@ -61,29 +85,30 @@ function CosmeticLink({ state }: { state: CareState }) {
       {list.map((x) => {
         const r = TOPIC[x.topicId].range;
         return (
-        <div key={x.inci}>
-          <p className="fitline">
-            <b>{x.name}</b> · {g(TOPIC[x.topicId].line)}
-            {r ? ` 연구로 확인된 함량은 ${r.min === r.max ? r.min : `${r.min}-${r.max}`}${r.unit}예요.` : ""}
-          </p>
-          <button
-            type="button"
-            className="btn-line"
-            style={{ background: "var(--accent)", color: "var(--on-accent)" }}
-            onClick={() => navigate(`/ing/${encodeURIComponent(x.inci)}`)}
-          >
-            {withIGa(x.name)} 든 화장품 {x.n}개 보기
-          </button>
-        </div>
+          <div className="carecos" key={x.inci}>
+            <p className="fitline">
+              <b>{x.name}</b> · {g(TOPIC[x.topicId].line)}
+              {r ? ` 연구로 확인된 함량은 ${r.min === r.max ? r.min : `${r.min}-${r.max}`}${r.unit}예요.` : ""}
+            </p>
+            <ProductList products={x.top} concerns={[CARE_CONCERN]} amountOf={[x.inci]} label={`${withIGa(x.name)} 든 화장품`} />
+            {x.n > x.top.length
+              ? (
+                <button type="button" className="btn-line" onClick={() => navigate(`/concern/${CARE_CONCERN}?ing=${encodeURIComponent(x.inci)}`)}>
+                  {x.n}개 모두 보기
+                </button>
+              )
+              : null}
+          </div>
         );
       })}
-      <p className="note" style={{ marginTop: 10 }}>화장품은 함량을 적지 않은 제품이 많아요. 목록에서 줄마다 함량을 아는지 같이 보여 드려요.</p>
+      <p className="note listhint carecos-note">추천순으로 {TOP}개만 골랐어요. 화장품은 함량을 적지 않은 제품이 많아서, 줄마다 함량을 아는지 같이 적었어요.</p>
     </div>
   );
 }
 
 export default function Care() {
   const { state = "" } = useParams();
+  const navigate = useNavigate();
   const [how, setHow] = useState(false);
   const c = Object.hasOwn(CARE, state) ? CARE[state as CareState] : undefined;
   if (!c) {
@@ -91,7 +116,8 @@ export default function Care() {
       <>
         <TopBar title="트러블 났을 때" />
         <main className="screen">
-          <p className="note">이 상태는 아직 안내가 없어요. 검색에서 상태를 다시 골라 주세요.</p>
+          <p className="note">이 상태는 아직 안내가 없어요. {CONCERN[CARE_CONCERN].t} 고민에서 상태를 다시 골라 주세요.</p>
+          <button type="button" className="btn-line" onClick={() => navigate(`/concern/${CARE_CONCERN}`)}>상태 다시 고르기</button>
         </main>
       </>
     );

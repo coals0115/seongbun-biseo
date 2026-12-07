@@ -2,3 +2,36 @@
    공용 모양(.row, .fit, .tap, .fold, .bar, .seg …)은 app.css 에 있고 묶음 A 만 고친다.
    색과 글꼴은 app.css 의 토큰(--bg, --card, --fill, --t1-4, --accent, --pass·--cut·--out)만 쓴다.
    main.tsx 가 app.css 다음에 이 파일을 불러오므로 화면에서 따로 import 하지 않아도 된다. */
+
+/* 홈의 질문: 카드에 넣지 않고 바탕 위에 바로 둔다(이 화면에서 가장 먼저 읽는 것) */
+.screen>.home-ask{background:none;border-radius:0;padding:0;display:flex;flex-direction:column}
+.home-ask h1.hello{margin:12px 4px 2px}
+.home-ask>.note{margin-bottom:14px}
+/* 바탕이 회색이라 칩은 흰 바탕으로 둔다(카드 안의 칩은 회색 바탕) */
+.home-chips .seg{gap:0 8px}
+.home-chips .seg button{background-color:var(--card);color:var(--t1);padding:0 16px;font-size:15px}
+.home-chips .seg button[aria-pressed="true"]{background-color:var(--accent);color:var(--on-accent)}
+.screen .home-ask .btn-line{background:var(--accent);color:var(--on-accent);margin-top:18px}
+/* 「다음」이 켜져도 아래 글자 버튼이 움직이지 않게 한 줄 자리를 둔다 */
+.home-ask>.note.home-hint{margin:8px 4px 0;min-height:20px;text-align:center}
+.home-go::after,.home-rt-h>span::after{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin-left:4px;vertical-align:1px}
+
+/* 화면 낭독만 읽는 제목(고민이 있을 때의 홈에는 보이는 큰 제목이 없다) */
+.home-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* 내 피부 한 줄 */
+.home-me{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 4px;font-size:13px;line-height:1.5;color:var(--t2)}
+.home-me>span{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home-me>button{flex:none;border:0;background:none;color:var(--t1);font-size:13px;font-weight:600;min-height:44px;margin:-8px 0;padding:0 0 0 12px}
+
+.home-none{margin:0}
+/* 세 번째 고민부터: 칩으로만 */
+.screen>.chiprow.home-more{flex-wrap:wrap;gap:8px}
+.home-more button::after{content:"";display:inline-block;width:6px;height:6px;border:solid var(--t3);border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin-left:6px;vertical-align:1px}
+
+/* 내 루틴 한 줄: 카드 전체가 누르는 칸 */
+.home-rt{border:0;background:var(--card);border-radius:20px;padding:20px;text-align:left;display:flex;flex-direction:column;gap:6px;width:100%;min-height:64px;justify-content:center}
+.home-rt-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.home-rt-h>b{font-size:17px;font-weight:700;letter-spacing:-.02em}
+.home-rt-h>span{flex:none;font-size:14px;font-weight:500;color:var(--t3);white-space:nowrap}
+.home-rt-b{font-size:14px;line-height:1.5;color:var(--t2)}

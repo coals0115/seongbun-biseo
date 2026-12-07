@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import type { RuleId } from "@core/mod.ts";
 import { AppDataContext } from "../state";
 import Care from "./Care";
 import { fakeData, renderAt, TEST_PRODUCTS } from "./testkit";
 
 function Where() {
   const loc = useLocation();
-  return <output data-testid="where">{loc.pathname}</output>;
+  return <output data-testid="where">{decodeURIComponent(loc.pathname + loc.search)}</output>;
 }
 
 const drugState = vi.hoisted(() => ({ error: null as string | null }));
@@ -68,16 +69,19 @@ describe("트러블 났을 때 /care/:state", () => {
     getByText(/병변 내 주사/);
   });
 
-  it("좁쌀·블랙헤드: 화면 끝에 살리실산이 든 화장품으로 가는 버튼이 있고, 실제 개수를 적는다", () => {
-    const base = TEST_PRODUCTS[0];
-    const products = [
-      { ...base, id: "S1", inci: ["정제수", "살리실릭애씨드"] },
-      { ...base, id: "S2", inci: ["정제수", "글리세린", "살리실릭애씨드"] },
-      { ...base, id: "N1", inci: ["정제수"] },
-    ];
-    const { getByRole, getByText, getByTestId } = render(
-      <AppDataContext.Provider value={fakeData({ products })}>
-        <MemoryRouter initialEntries={["/care/white"]}>
+  const base = TEST_PRODUCTS[0];
+  /** 살리실릭애씨드가 든 제품 4개(인기 순서 S1 → S4, S3 은 향료가 들었다)와 안 든 제품 1개 */
+  const SAL = [
+    { ...base, id: "S1", displayName: "살리 하나", rank: 1, inci: ["정제수", "살리실릭애씨드"] },
+    { ...base, id: "S2", displayName: "살리 둘", rank: 2, inci: ["정제수", "글리세린", "살리실릭애씨드"] },
+    { ...base, id: "S3", displayName: "살리 셋", rank: 3, inci: ["정제수", "살리실릭애씨드", "향료"] },
+    { ...base, id: "S4", displayName: "살리 넷", rank: 4, inci: ["정제수", "살리실릭애씨드"] },
+    { ...base, id: "N1", displayName: "맹물", rank: 5, inci: ["정제수"] },
+  ];
+  const renderCare = (state: string, data = fakeData({ products: SAL })) =>
+    render(
+      <AppDataContext.Provider value={data}>
+        <MemoryRouter initialEntries={[`/care/${state}`]}>
           <Routes>
             <Route path="/care/:state" element={<Care />} />
             <Route path="*" element={<Where />} />
@@ -85,25 +89,48 @@ describe("트러블 났을 때 /care/:state", () => {
         </MemoryRouter>
       </AppDataContext.Provider>,
     );
+  const rowNames = (c: HTMLElement) => [...c.querySelectorAll(".row .nm")].map((n) => n.textContent);
+
+  it("좁쌀·블랙헤드: 살리실산이 든 제품 3개가 추천순으로 바로 보이고, 「N개 모두 보기」는 그 성분으로 좁힌 고민 화면으로 간다", () => {
+    const { getByRole, getByText, getByTestId, container } = renderCare("white");
     getByText("화장품으로 관리하려면");
-    fireEvent.click(getByRole("button", { name: "살리실산이 든 화장품 2개 보기" }));
-    expect(getByTestId("where").textContent).toBe(`/ing/${encodeURIComponent("살리실릭애씨드")}`);
+    expect(rowNames(container)).toEqual(["살리 하나", "살리 둘", "살리 셋"]);
+    // 줄마다 그 성분의 함량을 아는지 적는다
+    expect(container.querySelector(".row")!.textContent).toContain("함량 모름");
+    fireEvent.click(getByRole("button", { name: "4개 모두 보기" }));
+    expect(getByTestId("where").textContent).toBe("/concern/acne?ing=살리실릭애씨드");
   });
 
-  it("그 성분이 든 제품이 없거나, 화장품으로 잇지 않는 상태(빨갛게 올라옴·이미 짰음)에는 버튼이 없다", () => {
-    const none = renderAt("/care/white", "/care/:state", <Care />, fakeData({ products: [{ ...TEST_PRODUCTS[0], inci: ["정제수"] }] }));
+  it("좁쌀·블랙헤드: 내가 피하는 성분이 든 제품은 3개 안에서 뒤로 밀린다", () => {
+    const { container } = renderCare("white", fakeData({ products: SAL, rules: new Set<RuleId>(["frag"]) }));
+    expect(rowNames(container)).toEqual(["살리 하나", "살리 둘", "살리 넷"]);
+  });
+
+  it("좁쌀·블랙헤드: 제품이 3개 이하면 「모두 보기」를 두지 않고, 하나도 없으면 구역을 그리지 않는다", () => {
+    const few = renderCare("white", fakeData({ products: SAL.slice(0, 2) }));
+    expect(rowNames(few.container)).toHaveLength(2);
+    expect(few.queryByRole("button", { name: /모두 보기/ })).toBeNull();
+    few.unmount();
+    const none = renderCare("white", fakeData({ products: [{ ...base, inci: ["정제수"] }] }));
     expect(none.queryByText("화장품으로 관리하려면")).toBeNull();
-    none.unmount();
-    const withSal = fakeData({ products: [{ ...TEST_PRODUCTS[0], inci: ["살리실릭애씨드"] }] });
-    for (const s of ["red", "popped", "deep"]) {
-      const r = renderAt(`/care/${s}`, "/care/:state", <Care />, withSal);
+    expect(none.container.querySelector(".row")).toBeNull();
+  });
+
+  it("화장품으로 잇지 않는 상태(빨갛게 올라옴·고름·깊고 아픔·이미 짰음)는 제품을 권하지 않고 고민 화면으로 가는 한 줄만 둔다", () => {
+    for (const s of ["red", "pus", "deep", "popped"]) {
+      const r = renderCare(s);
       expect(r.queryByText("화장품으로 관리하려면")).toBeNull();
+      expect(r.container.querySelector(".row")).toBeNull();
+      fireEvent.click(r.getByRole("button", { name: "가라앉은 뒤의 관리는 여드름·트러블 고민에서 볼 수 있어요" }));
+      expect(r.getByTestId("where").textContent).toBe("/concern/acne");
       r.unmount();
     }
   });
 
-  it("모르는 상태는 안내 문장", () => {
-    const { getByText } = renderAt("/care/zzz", "/care/:state", <Care />, fakeData());
+  it("모르는 상태는 안내 문장과, 상태를 다시 고르러 가는 버튼", () => {
+    const { getByText, getByRole, getByTestId } = renderCare("zzz");
     getByText(/아직 안내가 없어요/);
+    fireEvent.click(getByRole("button", { name: "상태 다시 고르기" }));
+    expect(getByTestId("where").textContent).toBe("/concern/acne");
   });
 });

@@ -52,8 +52,10 @@ export function bestNote(o: { named: boolean; concern: "mine" | "screen" | null;
 }
 
 export function ProductResults(
-  { hits, label = "제품", cat: catProp, onCat, empty, ings, concerns }: {
+  { hits, label = "제품", cat: catProp, onCat, empty, ings, concerns, head }: {
     hits: Hit[];
+    /** 구역 제목 바로 아래, 종류 칩 위에 놓을 것(고민 화면의 「성분으로 좁히기」 칩) */
+    head?: ReactNode;
     /** 성분 화면, 성분으로 좁힌 고민 화면: 줄마다 이 성분의 함량(모르면 「함량 모름」)과 전성분 자리를 적는다 */
     ings?: readonly string[];
     /** 고민 화면: 줄의 「맞는 점」과 추천순을 이 고민으로 센다. 안 주면 저장한 내 고민 */
@@ -144,6 +146,7 @@ export function ProductResults(
   return (
     <div ref={root}>
       <Sec label={`${cat || label} ${inCat.length}`} />
+      {head}
       {judged.length
         ? (
           <>

@@ -1,7 +1,7 @@
 // 「저장해 두기」: 이 브라우저의 익명 기록을 구글 계정에 묶는다(linkIdentity).
 // 기록은 서버에 익명 계정으로 저장돼 있고, 그 계정에 들어가는 열쇠가 이 브라우저에만 있다.
 // 이미 구글 계정에 저장해 둔 사람은 다른 기기·새 브라우저에서 「구글로 로그인」으로 이어 쓴다(signInWithOAuth).
-// 화면 맨 아래에 놓이는 줄이라 개인정보 처리 안내 링크도 여기에 둔다(화장대·내 기준 화면이 같이 쓴다)
+// 화면 맨 아래에 놓이는 줄이라 개인정보 처리 안내 링크도 여기에 둔다(내 루틴·내 피부 화면이 같이 쓴다)
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAccountLink } from "../lib/link";
@@ -44,7 +44,7 @@ export function SaveAccount() {
                 ? (
                   <div className="signin-ask" role="group" aria-label="구글로 로그인">
                     <p className="note">
-                      지금 이 브라우저에 담아 둔 것은 구글 계정의 기록으로 바뀌어요. 여기서 담은 제품과 내 기준은 다시 볼 수 없어요.
+                      지금 이 브라우저에 담아 둔 것은 구글 계정의 기록으로 바뀌어요. 여기서 담은 제품과 고른 고민, 피하고 싶은 것은 다시 볼 수 없어요.
                     </p>
                     <div className="mine-btns">
                       <button type="button" disabled={busy} onClick={() => void signIn()}>

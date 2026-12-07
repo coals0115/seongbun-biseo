@@ -68,6 +68,32 @@ describe("성분 설명 시트", () => {
     r.getByText(/레시틴을 수소 첨가한 것이다/);
   });
 
+  it("근거 정리가 있는 성분: 제목에 흔한 이름을 먼저 적고, 쉬운 한 줄 아래에 근거 정리의 한 줄과 근거 세기를 붙인다", () => {
+    dict.info.info = info({ name: "살리실릭애씨드", purpose: "각질제거제", definition: "이 원료는 방향족 산이다." });
+    const r = open("살리실릭애씨드");
+    r.getByRole("dialog", { name: "살리실산(살리실릭애씨드)" });
+    r.getByText("묵은 각질을 떼어 내려고 넣어요");
+    r.getByText("여드름 병변(피부에 이상이 생긴 자리)을 줄이는 데 근거가 있지만 근거의 질은 높지 않아요.");
+    r.getByText("근거 있음");
+    r.getByRole("button", { name: "근거와 이 성분이 든 제품 보기" });
+  });
+
+  it("성분 설명이 근거 세기까지 말한 성분(나이아신아마이드)은 근거 정리의 한 줄을 되풀이하지 않는다", () => {
+    const r = open("나이아신아마이드");
+    r.getByText(/2-5%에서 피지와 붉은기를 줄인다는 게 임상시험으로 확인됐어요/);
+    expect(r.queryByText("피지와 붉은기를 줄이는 데 근거가 있는 성분이에요.")).toBeNull();
+  });
+
+  it("내 기준에 걸리는 성분은 걸린 기준을 내 말로 적는다(제외는 피하기로 한, 감점은 피하고 싶은)", () => {
+    const at = (name: string, rules: string[]) =>
+      renderAt("/", "/", <IngredientSheet name={name} onClose={() => {}} />, fakeData({ rules: new Set(rules) as never }));
+    const out = at("향료", ["frag"]);
+    out.getByText("내가 피하기로 한 성분이에요(향료·착향제·에센셜오일 제외)");
+    out.getByRole("button", { name: "이 성분이 든 제품 보기" });
+    out.unmount();
+    at("변성알코올", ["alc"]).getByText("내가 피하고 싶은 성분이에요(변성알코올 감점)");
+  });
+
   it("사전에 없는 성분은 「자세히」가 없고, 사전에 없다고 적는다", () => {
     const r = open("아무도모르는성분");
     r.getByText("성분 사전에 아직 설명이 없는 성분이에요.");
@@ -93,20 +119,19 @@ describe("성분 구성", () => {
   const show = (onPick = (_: string) => {}) =>
     renderAt("/", "/", <PurposeSummary inci={["글리세린", "판테놀", "알란토인", "잔탄검", "카보머", "살리실릭애씨드"]} onPick={onPick} />, fakeData());
 
-  it("기본은 접혀 있고 쉬운 묶음 이름으로 한 줄 요약만 보여 준다(사전 이름·머리카락용 기능은 안 보인다)", () => {
+  // 묶음 D 가 성분 구성을 전성분 구역(이미 펼친 곳) 안으로 옮기면서 따로 접지 않게 바꿨다
+  it("쉬운 묶음 이름의 칩으로 보여 준다(사전 이름·머리카락용 기능 이름은 안 보인다)", () => {
     set();
     const r = show();
-    r.getByText("촉촉하게 3개 · 질감 잡기 2개 · 냄새 가리기 1개 등");
+    r.getByRole("group", { name: "하는 일별 성분 수" });
     expect(r.queryByText(/피부컨디셔닝제|헤어컨디셔닝제|대전방지제/)).toBeNull();
-    expect(r.queryByRole("group", { name: "하는 일별 성분 수" })).toBeNull();
-    expect(r.getByRole("button", { name: "펼치기" })).toHaveAttribute("aria-expanded", "false");
+    r.getByText("전성분 6개 중 성분 사전에서 하는 일을 찾은 6개를 셌어요. 한 성분이 여러 일을 하면 각각 세요.");
   });
 
-  it("펼치면 묶음 칩이 나오고, 머리카락용 기능은 「그 밖에」로 모인다. 칩을 누르면 쉬운 설명과 성분이 나온다", () => {
+  it("머리카락용 기능은 「그 밖에」로 모인다. 칩을 누르면 쉬운 설명과 성분이 나온다", () => {
     set();
     const picked: string[] = [];
     const r = show((n) => picked.push(n));
-    fireEvent.click(r.getByRole("button", { name: "펼치기" }));
     expect(r.getByRole("button", { name: "촉촉하게 3" })).toBeTruthy();
     expect(r.getByRole("button", { name: "그 밖에 2" })).toBeTruthy();
     expect(r.queryByRole("button", { name: /헤어|머릿결|정전기/ })).toBeNull();

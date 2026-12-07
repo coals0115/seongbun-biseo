@@ -1,9 +1,9 @@
-// 내 피부(옛 「내 기준」, 프로토타입 vCrit). 스위치를 바꾸면 같은 화면의 결과(통과·감점·제외)가 그 자리에서 바뀐다
+// 내 피부 `/me`(설계서 4.7): 내 고민 → 피하고 싶은 것 → 더 골라서 피하기(접어 둠) → 내가 고른 성분 → 항상 보는 안전 규칙
+// → 판정 보는 법 → 저장해 두기 → 방금 판정이 바뀐 제품. 스위치를 바꾸면 판정이 바뀐 제품 수를 바로 알린다
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AVOID,
-  CONCERN,
   customRule,
   customRuleId,
   EXTRA_RULES,
@@ -17,14 +17,13 @@ import {
 } from "@core/mod.ts";
 import { ingIndex, ingKey, suggestIngredients } from "../data/ingIndex";
 import { useAppData, useProductMap } from "../state";
-import { Sec, Toast, TopBar } from "../components/layout";
+import { Fold, Sec, Toast, TopBar } from "../components/layout";
 import { SaveAccount } from "../components/SaveAccount";
-import { CONCERN_IDS, SAVE_FAIL, useConcernToggle } from "../components/pickers";
+import { CONCERN_IDS, ConcernPicker, SAVE_FAIL } from "../components/pickers";
 import { ProductList } from "../components/ProductRow";
 import { Grade, Stamp } from "../components/verdict";
 
-const SKINS = ["건성", "중성", "복합성", "지성"];
-/** 「방금 결과가 바뀐 제품」에 보여 주는 수 */
+/** 「방금 판정이 바뀐 제품」에 보여 주는 수 */
 const CHANGED_TOP = 5;
 const AVOID_TEXT = new Map(AVOID.map((a) => [a.rule, a.text]));
 
@@ -58,7 +57,9 @@ function splitSub(sub: string): [string, string] {
   return i < 0 ? [sub, ""] : [sub.slice(0, i + 1), sub.slice(i + 2)];
 }
 
-/** 결과가 바뀐 제품 수 알림. 「바뀐 제품 보기」를 누르면 그 제품 목록으로 간다(layout 의 Toast 는 되돌리기 버튼만 있어서 따로 둔다) */
+const sameSet = (a: ReadonlySet<RuleId>, b: ReadonlySet<RuleId>) => a.size === b.size && [...a].every((x) => b.has(x));
+
+/** 판정이 바뀐 제품 수 알림. 「보기」를 누르면 그 제품 목록으로 간다(layout 의 Toast 는 되돌리기 버튼만 있어서 따로 둔다) */
 function DiffToast({ msg, onView, onDone }: { msg: string; onView: () => void; onDone: () => void }) {
   const [host] = useState(() => document.querySelector(".phone") ?? document.body);
   const [hold, setHold] = useState(false);
@@ -84,7 +85,7 @@ function DiffToast({ msg, onView, onDone }: { msg: string; onView: () => void; o
           onView();
         }}
       >
-        바뀐 제품 보기
+        보기
       </button>
     </div>,
     host,
@@ -92,12 +93,11 @@ function DiffToast({ msg, onView, onDone }: { msg: string; onView: () => void; o
 }
 
 export default function Me() {
-  const { products, rules, setRule, setConcerns, concerns, skin, setSkin, recent } = useAppData();
+  const { products, rules, setRule, setConcerns, concerns } = useAppData();
   const byId = useProductMap();
-  const toggleConcern = useConcernToggle();
   const [toast, setToast] = useState<string | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
-  /** 방금 바꾼 기준 때문에 결과가 달라진 제품 */
+  /** 방금 바꾼 기준 때문에 판정이 달라진 제품 */
   const [changed, setChanged] = useState<string[]>([]);
   const [diffToast, setDiffToast] = useState<string | null>(null);
   const clearDiff = useCallback(() => setDiffToast(null), []);
@@ -105,28 +105,48 @@ export default function Me() {
   /** 설명을 펼친 기준 */
   const [openId, setOpenId] = useState<string | null>(null);
 
+  /** 기준이 바뀌기 앞뒤로 판정이 달라진 제품을 세어 알린다 */
+  const report = (before: ReadonlySet<RuleId>, next: ReadonlySet<RuleId>) => {
+    const ids = products.filter((p) => judge(p, before).level !== judge(p, next).level).map((p) => p.id);
+    setChanged(ids);
+    if (ids.length) {
+      setToast(null);
+      setDiffToast(`판정이 바뀐 제품이 ${ids.length}개 있어요`);
+    } else {
+      setDiffToast(null);
+      setToast("판정이 바뀐 제품은 없어요");
+    }
+  };
+  /** 이 화면의 스위치·버튼이 기준을 바꾸는 중인 수. 그동안은 아래 효과가 같은 변화를 두 번 알리지 않는다 */
+  const own = useRef(0);
   /**
-   * 프로토타입 withDiff: 바꾼 뒤 판정이 달라진 제품 수를 알린다.
    * 제품 전체를 두 번 판정하는 일이라, 스위치가 먼저 움직이게 저장을 먼저 부르고 세는 일은 다음 틱으로 미룬다
    */
   const withDiff = (next: ReadonlySet<RuleId>, run: () => Promise<unknown>) => {
     const before = rules;
+    own.current += 1;
     run().then(
       () =>
         setTimeout(() => {
-          const ids = products.filter((p) => judge(p, before).level !== judge(p, next).level).map((p) => p.id);
-          setChanged(ids);
-          if (ids.length) {
-            setToast(null);
-            setDiffToast(`결과가 바뀐 제품이 ${ids.length}개 있어요`);
-          } else {
-            setDiffToast(null);
-            setToast("결과가 바뀐 제품은 없어요");
-          }
+          own.current -= 1;
+          report(before, next);
         }, 0),
-      () => setToast(SAVE_FAIL),
+      () => {
+        own.current -= 1;
+        setToast(SAVE_FAIL);
+      },
     );
   };
+  // 스위치 밖에서 기준이 바뀐 때(고민 칩이 「모공 막는 성분 감점」을 같이 켰을 때)도 바뀐 제품을 알린다
+  const prevRules = useRef(rules);
+  useEffect(() => {
+    const before = prevRules.current;
+    prevRules.current = rules;
+    if (own.current > 0 || sameSet(before, rules)) return;
+    report(before, rules);
+    // 기준이 바뀐 때만 본다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rules]);
   const toggled = (id: RuleId, on: boolean) => {
     const s = new Set(rules);
     if (on) s.add(id);
@@ -171,7 +191,7 @@ export default function Me() {
         </div>
         {open
           ? (
-            <p className="note" style={{ margin: "0 0 10px" }}>
+            <p className="note flat sw-more">
               {[who ? who.replace(/\.?$/, ".") : "", MORE[x.id]].filter(Boolean).join(" ")}
             </p>
           )
@@ -180,7 +200,7 @@ export default function Me() {
     );
   };
 
-  // 내가 넣은 피할 성분
+  // 내가 고른 성분
   const mine = [...rules].filter(isCustomRuleId).map((id) => customRule(id)!).filter(Boolean);
   const sugg = suggestIngredients(ingIndex(products), ingQ).filter((e) => !mine.some((m) => m.hits.includes(e.name)));
   const addMine = (name: string, kind: "out" | "cut") => {
@@ -210,7 +230,6 @@ export default function Me() {
     withDiff(s, () => setRule(r.id, false).then(() => setRule(next, true)));
   };
 
-  const recentPs = recent.slice(0, 3).map((id) => byId.get(id)).filter((p): p is Product => !!p);
   // 인기 순위가 있는 제품을 앞에
   const changedPs = changed.map((id) => byId.get(id)).filter((p): p is Product => !!p)
     .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
@@ -219,89 +238,38 @@ export default function Me() {
     changedRef.current?.focus({ preventScroll: true });
   };
 
+  const extraOn = EXTRA_RULES.filter((x) => rules.has(x.id)).length;
+
   return (
     <>
       <TopBar />
       <main className="screen">
-        <h1 className="hello">내 기준</h1>
-        <p className="note">
-          내 기준은 피부 타입, 고민, 피할 성분 세 가지예요. 통과·감점·제외는 피할 성분으로만 정해요. 바꾸면 모든 화면에 바로 반영돼요.
-        </p>
-        <p className="note">
-          「감점」은 피할 성분이 들었다는 주의 표시고, 「제외」는 내 기준에 안 맞는다는 더 센 표시예요.
-        </p>
+        <h1 className="hello">내 피부</h1>
+        <p className="note">여기서 고른 대로 모든 화면의 제품을 다시 판정해요</p>
 
-        <div>
-          <Sec label="피부 타입" />
-          <div className="seg">
-            {SKINS.map((t) => (
-              <button key={t} type="button" aria-pressed={skin === t} onClick={() => void setSkin(skin === t ? null : t).catch(() => setToast(SAVE_FAIL))}>{t}</button>
-            ))}
-          </div>
+        <div data-sec="concerns">
+          <Sec label="내 고민" />
+          <ConcernPicker />
         </div>
 
-        <div>
-          <Sec label="고민" />
-          <div className="seg">
-            <button
-              type="button"
-              aria-pressed={acne}
-              onClick={() => withDiff(toggled("come", !acne), () => toggleConcern("acne", !acne))}
-            >
-              {CONCERN.acne.t}
-            </button>
-            {CONCERN_IDS.filter((c) => c !== "acne").map((c) => {
-              const on = concerns.includes(c);
-              return (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => void toggleConcern(c, !on).catch(() => setToast(SAVE_FAIL))}
-                >
-                  {CONCERN[c].t}
-                </button>
-              );
-            })}
-          </div>
-          <p className="note" style={{ marginTop: 8 }}>
-            여드름·트러블을 고르면 모공 막는 성분 감점도 같이 켜져요. 고른 고민은 내 화장대에서 맞는 성분을 찾을 때도 써요.
+        <div data-sec="avoid">
+          <Sec label="피하고 싶은 것" />
+          <div className="sw-list">{RULES.map((x) => sw(x))}</div>
+        </div>
+
+        <Fold title={`더 골라서 피하기 · ${extraOn}개 켬`}>
+          <p className="note flat">
+            해로운 성분이라는 뜻이 아니에요. 피하고 싶은 사람만 켜면 그 성분이 든 제품을 감점으로 보여 줘요.
           </p>
-        </div>
-
-        <div>
-          <Sec label="피할 성분 묶음" />
-          <div className="sw-list">
-            {RULES.map((x) => sw(x))}
-            {SAFETY.map((x) => (
-              <div className="sw locked" key={x.id}>
-                <span>
-                  {x.label}
-                  <small>항상 켜져 있어요 · {x.sub}</small>
-                </span>
-                <svg className="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-                  <rect x="5" y="11" width="14" height="9" rx="2" />
-                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                </svg>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <Sec label="더 골라서 피하기" />
-          <p className="note" style={{ marginBottom: 8 }}>
-            해로운 성분이라는 뜻이 아니에요. 피하고 싶은 사람만 켜면, 그 성분이 든 제품을 감점으로 보여 줘요. 이름을 누르면 누가 왜 피하는지 볼 수 있어요.
-          </p>
-          <p className="note" style={{ marginBottom: 8 }}>
+          <p className="note flat">
             위의 「변성알코올 감점」은 변성알코올만 보고, 여기 「에탄올 감점」은 에탄올·아이소프로필알코올까지 넓게 봐요.
           </p>
           <div className="sw-list">{EXTRA_RULES.map((x) => sw(x))}</div>
-        </div>
+        </Fold>
 
-        <div>
-          <Sec label={`내가 넣은 피할 성분 ${mine.length}`} />
-          <p className="note" style={{ marginBottom: 8 }}>
+        <div data-sec="mine">
+          <Sec label={`내가 고른 성분 ${mine.length}`} />
+          <p className="note flat gap">
             나한테 안 맞았던 성분을 직접 넣어 두면, 그 성분이 든 제품을 알려 줘요.
           </p>
           <form
@@ -322,22 +290,22 @@ export default function Me() {
           </form>
           {ingQ.trim()
             ? (
-              <div className="sugg" style={{ marginTop: 8 }}>
+              <div className="sugg typed">
                 {sugg.map((e) => (
                   <button key={e.name} type="button" onClick={() => addMine(e.name, "out")}>
-                    {e.name} · <span style={{ color: "var(--t3)" }}>제품 {e.n}개</span>
+                    {e.name} · <span className="n">제품 {e.n}개</span>
                   </button>
                 ))}
-                {!sugg.length ? <p className="note">제품 전성분에서 못 찾은 이름이에요. 그래도 「넣기」를 누르면 넣어 둘게요.</p> : null}
+                {!sugg.length ? <p className="note flat">제품 전성분에서 못 찾은 이름이에요. 그래도 「넣기」를 누르면 넣어 둘게요.</p> : null}
                 {sugg.length && !typedIsExact
-                  ? <p className="note">「넣기」를 누르면 입력한 이름 그대로 넣어요. 위에서 고르면 그 성분을 넣어요.</p>
+                  ? <p className="note flat">「넣기」를 누르면 입력한 이름 그대로 넣어요. 위에서 고르면 그 성분을 넣어요.</p>
                   : null}
               </div>
             )
             : null}
           {mine.length
             ? (
-              <div className="sw-list" style={{ marginTop: 10 }}>
+              <div className="sw-list mine-list">
                 {mine.map((r) => (
                   <div className="sw mine" key={r.id}>
                     <span>
@@ -355,35 +323,44 @@ export default function Me() {
             : null}
         </div>
 
-        <div>
-          <Sec label="결과 보는 법" />
-          <div className="legend2">
-            <div><Stamp level="pass" /><span>내 기준에 걸리는 성분이 없어요</span></div>
-            <div><Stamp level="cut" /><span>감점 기준에 걸린 성분이 있어요</span></div>
-            <div><Stamp level="out" /><span>제외 기준이나 안전 규칙에 걸렸어요</span></div>
-            <div><Grade n={3} text="" /><span>칸이 많을수록 연구 근거가 탄탄해요</span></div>
+        <div data-sec="safety">
+          <Sec label="항상 보는 안전 규칙" />
+          <div className="sw-list">
+            {SAFETY.map((x) => (
+              <div className="sw locked" key={x.id}>
+                <span>
+                  {x.label}
+                  <small>항상 켜져 있어요 · {x.sub}</small>
+                </span>
+                <svg className="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="5" y="11" width="14" height="9" rx="2" />
+                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                </svg>
+              </div>
+            ))}
           </div>
+        </div>
+
+        <div data-sec="legend">
+          <Sec label="판정 보는 법" />
+          <dl className="howread">
+            <div><dt><span className="stamp pass">걸리는 성분 없음</span></dt><dd>내가 피하는 성분이 없어요</dd></div>
+            <div><dt><Stamp level="cut" /></dt><dd>피하고 싶은 성분이 들었어요</dd></div>
+            <div><dt><Stamp level="out" /></dt><dd>피하기로 한 성분이나 안전 규칙에 걸렸어요</dd></div>
+            <div><dt><Grade n={3} text="" /></dt><dd>칸이 많을수록 연구 근거가 탄탄해요</dd></div>
+          </dl>
         </div>
 
         <SaveAccount />
 
         {changedPs.length
           ? (
-            <div ref={changedRef} tabIndex={-1}>
-              <Sec label={`방금 결과가 바뀐 제품 ${changed.length}`} />
-              <ProductList products={changedPs.slice(0, CHANGED_TOP)} label="결과가 바뀐 제품" />
+            <div ref={changedRef} tabIndex={-1} data-sec="changed">
+              <Sec label={`방금 판정이 바뀐 제품 ${changed.length}`} />
+              <ProductList products={changedPs.slice(0, CHANGED_TOP)} label="판정이 바뀐 제품" />
               {changedPs.length > CHANGED_TOP
-                ? <p className="note" style={{ marginTop: 10 }}>인기 있는 순서로 {CHANGED_TOP}개만 보여 줘요. 나머지 {changedPs.length - CHANGED_TOP}개도 검색에서 바뀐 결과로 나와요.</p>
+                ? <p className="note flat gap-top">인기 있는 순서로 {CHANGED_TOP}개만 보여 줘요. 나머지 {changedPs.length - CHANGED_TOP}개도 검색에서 바뀐 판정으로 나와요.</p>
                 : null}
-            </div>
-          )
-          : null}
-
-        {recentPs.length
-          ? (
-            <div>
-              <Sec label="바뀐 기준으로 본 최근 제품" />
-              <ProductList products={recentPs} label="최근 제품" />
             </div>
           )
           : null}

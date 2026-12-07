@@ -1,5 +1,5 @@
-// 첫 진입 2단계 `/start`(설계서 3절). 묶음 A 가 만든 빈 틀이고, 묶음 B 가 이 파일을 채운다.
-// 지금은 피하고 싶은 것을 고르고 떨어지는 곳(고민 1개면 그 고민 화면, 아니면 홈)으로 넘기는 것만 한다
+// 첫 진입 2단계 `/start`(설계서 3절): 피하고 싶은 것을 내 말투 문구로 고른다. 안 골라도 된다.
+// 끝나면 고민이 1개면 그 고민 화면, 아니면 홈으로 `replace` 한다(뒤로 가기가 여기로 돌아오지 않게)
 import { useNavigate } from "react-router-dom";
 import { AvoidList } from "../components/pickers";
 import { TopBar } from "../components/layout";

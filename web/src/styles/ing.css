@@ -2,3 +2,52 @@
    공용 모양(.row, .fit, .tap, .fold, .bar, .seg …)은 app.css 에 있고 묶음 A 만 고친다.
    색과 글꼴은 app.css 의 토큰(--bg, --card, --fill, --t1-4, --accent, --pass·--cut·--out)만 쓴다.
    main.tsx 가 app.css 다음에 이 파일을 불러오므로 화면에서 따로 import 하지 않아도 된다. */
+
+/* 머리: 한 줄 요약은 본문보다 진하게, 근거 세기와 출처는 한 줄에 */
+.ihead h2{text-wrap:balance;overflow-wrap:anywhere}
+.ihead .ihead-line{color:var(--t1);line-height:1.55;text-wrap:pretty}
+.ihead .ihead-grade{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px}
+
+/* 나와의 관계: 한 문장 + 오른쪽 아래 글자 버튼 */
+.irel{display:flex;flex-direction:column}
+.irel-line{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 10px;margin:0;font-size:15px;font-weight:600;line-height:1.45;color:var(--t1)}
+.irel-line>.mark{margin-top:2px}
+.irel-line>span:only-child{grid-column:1 / -1}
+.irel-line small{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px;font-size:13px;font-weight:400;color:var(--t3)}
+.irel>.textbtn{align-self:flex-end;margin:4px -16px -12px 0}
+.irel-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;margin:4px -16px -12px 0}
+.irel-acts .textbtn:first-child{color:var(--t1);font-weight:600}
+
+/* 근거 표 아래: 같은 근거 정리에 묶인 다른 표기 */
+.isib{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.isib .note{margin:0}
+
+/* 정리 한 문장 + 연구로 확인된 함량 · 쓸 때 */
+.isum{display:flex;flex-direction:column;gap:12px}
+.isum .verdict-line{line-height:1.45;text-wrap:pretty}
+.isum dl{display:flex;flex-direction:column;gap:10px;margin:0}
+.isum dt{font-size:13px;font-weight:600;color:var(--t3)}
+.isum dd{margin:2px 0 0;font-size:14px;line-height:1.6;color:var(--t2)}
+.isum dd b{font-weight:600;color:var(--t1)}
+.isum .how{margin:-6px 0 -12px}
+
+/* 성분 사전(접어 둠) */
+.idict{margin:0;font-size:14px;line-height:1.6;color:var(--t2)}
+.idict b{display:block;font-size:13px;font-weight:600;color:var(--t3)}
+.idict-src{white-space:normal}
+
+/* 가성비 비교: 고르는 줄 사이 간격 */
+.seg.vc-seg{margin-bottom:5px}
+.note.vc-note{margin:0 0 8px}
+.note.vc-after{margin:8px 0 0}
+.vc-unknown{margin-top:20px}
+.screen div .btn-line.vc-more{margin-top:12px}
+.vc-seg+.fitline{margin-top:10px}
+
+/* 성분 설명 시트 */
+.ing-big{margin:0;font-size:17px;font-weight:600;line-height:1.45;text-wrap:pretty}
+.ing-small{margin:0;font-size:14px;color:var(--t2)}
+.ing-plain{margin:0;font-size:15px}
+.ing-src{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.sheet .callout .grade{align-self:flex-start;margin-top:4px}
+.sheet .btn-line.ing-go{background:var(--fill);color:var(--t1)}

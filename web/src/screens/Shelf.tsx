@@ -1,4 +1,5 @@
-// 내 화장대 (프로토타입 vShelf): 고민 → 맞는 성분, 아침·저녁 루틴, 요일표, 같이 쓸 때 지킬 것, 담아 둔 제품
+// 내 루틴 `/shelf`(설계서 4.6): 오늘 루틴(아침·저녁, 요일표) → 같이 쓸 때 지킬 것 → 걱정 안 해도 되는 것 → 겹치는 성분
+// → 내 고민에 더 채울 수 있는 성분 → 담은 제품. 담은 제품이 없으면 담기 버튼 하나와 최근 본 제품만 보인다
 import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { actsOf, ACTN, commonNameOf, CONCERN, combosFor, DAYS, isSun, routine, weekPlan, type Product } from "@core/mod.ts";
@@ -9,8 +10,10 @@ import { ComboCard, SAFE } from "../components/ComboCard";
 import { HowLink, HowSheet } from "../components/HowSheet";
 import { focusScreen, Sec, Toast, TopBar } from "../components/layout";
 import { SaveAccount } from "../components/SaveAccount";
-import { AvoidPicker, CONCERN_IDS, ConcernPicker, concernName } from "../components/pickers";
-import { ProductRow } from "../components/ProductRow";
+import { CONCERN_IDS, concernName } from "../components/pickers";
+import { ProductList, ProductRow } from "../components/ProductRow";
+import { FitMark } from "../components/verdict";
+import { findIng } from "../lib/fit";
 import { ingLabel } from "../lib/words";
 
 export const PLUS = (
@@ -22,17 +25,17 @@ export const PLUS = (
 const someNames = (ps: Product[]) =>
   ps.slice(0, 3).map((p) => p.displayName).join(", ") + (ps.length > 3 ? ` 외 ${ps.length - 3}개` : "");
 
-const CHECK = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="m5 12.5 4.5 4.5L19 7.5" />
-  </svg>
-);
+/** 처음 열 때의 시간대: 기기 시각이 04-15시면 아침, 그 밖은 저녁(홈과 같은 규칙) */
+export const slotNow = (d: Date = new Date()): "am" | "pm" => (d.getHours() >= 4 && d.getHours() < 15 ? "am" : "pm");
+
+/** 빈 화면에서 권하는 최근 본 제품 수 */
+const RECENT_TOP = 3;
 
 export default function Shelf() {
   const navigate = useNavigate();
-  const { products, shelf: ids, shelfReady, shelfError, concerns, refs, loading, removeFromShelf, addToShelf } = useAppData();
+  const { products, shelf: ids, shelfReady, shelfError, concerns, refs, recent, loading, removeFromShelf, addToShelf } = useAppData();
   const byId = useProductMap();
-  const [rt, setRt] = useState<"am" | "pm">("am");
+  const [rt, setRt] = useState<"am" | "pm">(slotNow);
   const [edit, setEdit] = useState(false);
   const [adding, setAdding] = useState(false);
   const [how, setHow] = useState(false);
@@ -57,13 +60,13 @@ export default function Shelf() {
   const toastEl = toast ? <Toast msg={toast.msg} undo={toast.undo} onDone={clearToast} /> : null;
 
   if (shelfError) {
-    // 못 읽은 채로 빈 화장대 안내를 보이면 담아 둔 제품이 사라진 것처럼 보인다
+    // 못 읽은 채로 빈 화면 안내를 보이면 담아 둔 제품이 사라진 것처럼 보인다
     return (
       <>
         <TopBar />
         <main className="screen">
-          <h1 className="hello">내 화장대</h1>
-          <p className="note">내 화장대를 불러오지 못했어요. 위의 「다시 시도」를 눌러 주세요.</p>
+          <h1 className="hello">내 루틴</h1>
+          <p className="note">내 루틴을 불러오지 못했어요. 위의 다시 시도를 눌러 주세요.</p>
         </main>
       </>
     );
@@ -74,74 +77,49 @@ export default function Shelf() {
       <>
         <TopBar />
         <main className="screen">
-          <h1 className="hello">내 화장대</h1>
-          <p className="note">내 화장대를 불러오는 중이에요.</p>
+          <h1 className="hello">내 루틴</h1>
+          <p className="note">내 루틴을 불러오는 중이에요.</p>
         </main>
       </>
     );
   }
 
-  // 1. 내 고민 → 맞는 성분이 화장대에 있나. 담은 제품이 없어도 채울 수 있는 성분은 보여 준다
-  const mc = CONCERN_IDS.filter((c) => concerns.includes(c));
-  const sun = shelf.some(isSun);
-  const cover = !mc.length ? null : (
-    <div className="cov">
-      {mc.map((c) => {
-        const C = CONCERN[c];
-        const have = C.ings.filter((i) => shelf.some((p) => p.inci.includes(i)));
-        const lack = C.ings.filter((i) => !have.includes(i) && products.some((p) => p.inci.includes(i))).slice(0, 3);
-        const fills = [
-          ...(C.sun && !sun
-            ? [<button key="sun" type="button" onClick={() => navigate(`/search?q=${encodeURIComponent("선크림")}`)}>{PLUS}선크림</button>]
-            : []),
-          ...lack.map((i) => (
-            <button key={i} type="button" aria-label={i + " 든 제품 찾기"} onClick={() => navigate(`/search?q=${encodeURIComponent(i)}`)}>
-              {PLUS}
-              {ingLabel(i, commonNameOf(i))}
-            </button>
-          )),
-        ];
-        return (
-          <div key={c}>
-            <b>{concernName(c, refs)}</b>
-            {have.length
-              ? <div className="good-list">{have.map((i) => <span key={i}>{CHECK}{ingLabel(i, commonNameOf(i))}</span>)}</div>
-              : <p className="miss">맞는 성분이 화장대에 아직 없어요.</p>}
-            {C.sun && !sun ? <p className="miss">선크림이 없어요. 이 고민은 선크림이 먼저예요.</p> : null}
-            {fills.length
-              ? (
-                <div className="fill">
-                  <span>{have.length ? "더 채울 수 있는 성분" : "채울 수 있는 성분"}</span>
-                  {fills}
-                </div>
-              )
-              : null}
-          </div>
-        );
-      })}
-    </div>
-  );
-
   if (!shelf.length) {
+    const recentPs = recent.map((id) => byId.get(id)).filter((p): p is Product => !!p).slice(0, RECENT_TOP);
+    const addRecent = async (p: Product) => {
+      try {
+        await addToShelf(p.id);
+      } catch {
+        setToast({ msg: "담지 못했어요. 다시 눌러 주세요." });
+        return;
+      }
+      // 담는 순간 화면이 루틴으로 바뀌어 누른 버튼이 사라진다
+      setTimeout(focusScreen, 0);
+      setToast({ msg: `내 루틴에 담았어요 · ${p.displayName}`, undo: () => void removeFromShelf(p.id).catch(() => {}) });
+    };
     return (
       <>
         <TopBar />
         <main className="screen">
-          <h1 className="hello">내 화장대</h1>
-          {/* 탭 이름만 보면 담아 둔 제품 목록을 기대한다. 무엇을 하는 곳이고 왜 비었는지 먼저 말한다 */}
-          <p className="note">담아 둔 제품을 모아 보고 아침·저녁 루틴을 짜는 곳이에요. 아직 담은 제품이 없어서, 고민과 쓰는 제품부터 물어봐요.</p>
-          <div className="empty">
-            <b>내 루틴 짜 보기</b>
-            <p>고민과 지금 쓰는 제품을 알려 주면 아침·저녁 루틴을 짜 드려요.</p>
-            <div className="stepn"><span>1</span>고민 (여러 개 골라도 돼요)</div>
-            <ConcernPicker />
-            {cover}
-            <div className="stepn"><span>2</span>피할 성분 묶음 (여러 개 골라도 돼요)</div>
-            <AvoidPicker />
-            <div className="stepn"><span>3</span>지금 쓰는 제품 담기</div>
-            <button type="button" className="addbtn" onClick={() => setAdding(true)}>{PLUS}제품 담기</button>
-          </div>
-          <p className="note">제품 화면에서도 바로 담을 수 있어요.</p>
+          <h1 className="hello">내 루틴</h1>
+          <p className="note">쓰는 제품을 담으면 아침·저녁 순서와 같이 쓸 때 지킬 것을 알려 줘요</p>
+          <button type="button" className="btn-line" onClick={() => setAdding(true)}>쓰는 제품 담기</button>
+          {recentPs.length
+            ? (
+              <div>
+                <Sec label="최근 본 제품에서 담기" />
+                <ProductList
+                  products={recentPs}
+                  label="최근 본 제품"
+                  action={(p) => (
+                    <button type="button" className="addone" aria-label={"담기: " + p.displayName} onClick={() => void addRecent(p)}>
+                      담기
+                    </button>
+                  )}
+                />
+              </div>
+            )
+            : null}
         </main>
         {sheet}
         {toastEl}
@@ -149,7 +127,7 @@ export default function Shelf() {
     );
   }
 
-  // 2. 루틴
+  // 오늘 루틴
   const steps = routine(shelf, rt);
   const w = weekPlan(shelf);
   // 얼굴 루틴에 안 맞는 종류(바디·헤어·메이크업)는 아침·저녁 어느 쪽에도 없다
@@ -157,13 +135,23 @@ export default function Shelf() {
   const skipped = shelf.filter((p) => !inAny.has(p.id)).length;
   const hasRet = !!w?.includes("ret");
   const hasAha = !!w?.includes("aha");
-  // 3. 지킬 것 / 걱정 안 해도 되는 것
+  // 지킬 것 / 걱정 안 해도 되는 것
   const cs = combosFor(shelf);
   const need = cs.filter((c) => c.act !== SAFE);
   const ok = cs.filter((c) => c.act === SAFE);
   // 전성분에 이름만 있는 제품이 아니라, 그 성분을 주로 쓰는 제품끼리만 겹침을 알린다
   const nia = shelf.filter((p) => actsOf(p).includes("nia"));
   const rets = shelf.filter((p) => actsOf(p).includes("ret"));
+
+  // 내 고민에 더 채울 수 있는 성분: 고민마다 담은 제품에 없는 성분을 3개까지. 누르면 그 고민 화면이 그 성분으로 좁혀져 열린다
+  const mc = CONCERN_IDS.filter((c) => concerns.includes(c));
+  const sun = shelf.some(isSun);
+  const cover = mc.map((c) => {
+    const C = CONCERN[c];
+    const have = C.ings.filter((i) => shelf.some((p) => findIng(p.inci, i)));
+    const lack = C.ings.filter((i) => !have.includes(i) && products.some((p) => findIng(p.inci, i))).slice(0, 3);
+    return { c, have, lack, needSun: !!C.sun && !sun };
+  });
 
   const remove = async (p: Product) => {
     const left = ids.length - 1;
@@ -182,28 +170,21 @@ export default function Shelf() {
       if (btns?.length) btns[Math.min(at, btns.length - 1)].focus();
       else focusScreen();
     }, 0);
-    setToast({ msg: `내 화장대에서 뺐어요 · ${p.displayName}`, undo: () => void addToShelf(p.id).catch(() => {}) });
+    setToast({ msg: `내 루틴에서 뺐어요 · ${p.displayName}`, undo: () => void addToShelf(p.id).catch(() => {}) });
   };
 
   return (
     <>
       <TopBar />
       <main className="screen">
-        <h1 className="hello">내 화장대</h1>
-        <p className="note">담은 제품으로 아침·저녁 루틴을 짜고, 고민에 맞는 성분이 있는지 봐요.</p>
+        <h1 className="hello">내 루틴</h1>
         <button type="button" className="addbtn" onClick={() => setAdding(true)}>
           {PLUS}제품 담기 (지금 {shelf.length}개)
         </button>
 
-        <div>
-          <Sec label="내 고민에 맞는 성분" />
-          <ConcernPicker style={{ marginBottom: 10 }} />
-          {cover ?? <p className="note">고민을 고르면 화장대에 맞는 성분이 있는지 알려 드려요.</p>}
-        </div>
-
-        <div>
-          <Sec label="내 루틴" />
-          <div className="seg" style={{ marginBottom: 7 }}>
+        <div data-sec="routine">
+          <Sec label="오늘 루틴" />
+          <div className="seg slot" role="group" aria-label="시간대">
             {([["am", "아침"], ["pm", "저녁"]] as const).map(([v, t]) => (
               <button key={v} type="button" aria-pressed={rt === v} onClick={() => setRt(v)}>{t}</button>
             ))}
@@ -226,9 +207,9 @@ export default function Shelf() {
                 ))}
               </ol>
             )
-            : <p className="note">이 시간대에 쓸 제품이 없어요.</p>}
+            : <p className="note flat">이 시간대에 쓸 제품이 없어요.</p>}
           {skipped
-            ? <p className="note" style={{ marginTop: 8 }}>루틴에 넣지 않은 제품 {skipped}개(바디·헤어·메이크업)</p>
+            ? <p className="note flat after">루틴에 넣지 않은 제품 {skipped}개(바디·헤어·메이크업)</p>
             : null}
           {rt === "pm" && w
             ? (
@@ -241,7 +222,7 @@ export default function Shelf() {
                     </div>
                   ))}
                 </div>
-                <p className="note" style={{ marginTop: 8 }}>
+                <p className="note">
                   {hasRet && hasAha
                     ? "레티놀과 AHA는 다른 날 저녁에 나눠요."
                     : hasRet
@@ -254,7 +235,7 @@ export default function Shelf() {
             : null}
         </div>
 
-        <div>
+        <div data-sec="need">
           <Sec label={`같이 쓸 때 지킬 것 ${need.length}`} />
           {need.length
             ? (
@@ -262,11 +243,11 @@ export default function Shelf() {
                 {need.map((c) => <ComboCard key={c.id} c={c} keys={shelf} names={byId} isNew={newc.has(c.id)} />)}
               </div>
             )
-            : <p className="note">지킬 것이 없어요.</p>}
+            : <p className="note flat">지킬 것이 없어요.</p>}
         </div>
         {ok.length
           ? (
-            <div>
+            <div data-sec="ok">
               <Sec label={`걱정 안 해도 되는 것 ${ok.length}`} />
               <div className="combos">
                 {ok.map((c) => <ComboCard key={c.id} c={c} keys={shelf} names={byId} isNew={newc.has(c.id)} />)}
@@ -275,24 +256,83 @@ export default function Shelf() {
           )
           : null}
         <p className="note">‘같이 쓰면 안 된다’는 말마다 연구를 찾아 근거가 있는지 표시했어요. 한 제품 안에 함께 든 성분은 따지지 않아요.</p>
-        {nia.length > 1
+
+        {nia.length > 1 || rets.length > 1
           ? (
-            <div className="callout">
-              <b>나이아신아마이드가 {nia.length}개 제품에 겹쳐요.</b>{" "}
-              {someNames(nia)}. 한 단계로 충분하면 하나는 빼도 돼요.
-            </div>
-          )
-          : null}
-        {rets.length > 1
-          ? (
-            <div className="callout">
-              <b>레티놀 제품이 {rets.length}개예요.</b>{" "}
-              {someNames(rets)}. 같은 날에는 하나만 쓰세요.
+            <div data-sec="overlap">
+              <Sec label="겹치는 성분" />
+              <div className="overlaps">
+                {nia.length > 1
+                  ? (
+                    <p>
+                      <b>나이아신아마이드가 {nia.length}개 제품에 겹쳐요.</b>{" "}
+                      {someNames(nia)}. 한 단계로 충분하면 하나는 빼도 돼요.
+                    </p>
+                  )
+                  : null}
+                {rets.length > 1
+                  ? (
+                    <p>
+                      <b>레티놀 제품이 {rets.length}개예요.</b>{" "}
+                      {someNames(rets)}. 같은 날에는 하나만 쓰세요.
+                    </p>
+                  )
+                  : null}
+              </div>
             </div>
           )
           : null}
 
-        <div>
+        <div data-sec="fill">
+          <Sec label="내 고민에 더 채울 수 있는 성분" />
+          {cover.length
+            ? (
+              <div className="cov">
+                {cover.map(({ c, have, lack, needSun }) => (
+                  <div key={c}>
+                    <b>{concernName(c, refs)}</b>
+                    {have.length
+                      ? (
+                        <p className="cov-have">
+                          <FitMark kind="good" />
+                          <span>담은 제품에 있어요: {have.map((i) => ingLabel(i, commonNameOf(i))).join(", ")}</span>
+                        </p>
+                      )
+                      : <p className="miss">이 고민에 쓰는 성분이 담은 제품에 아직 없어요.</p>}
+                    {needSun ? <p className="miss">선크림이 없어요. 이 고민은 선크림이 먼저예요.</p> : null}
+                    {lack.length || needSun
+                      ? (
+                        <div className="fill">
+                          {needSun
+                            ? <button type="button" aria-label="선크림 찾기" onClick={() => navigate(`/search?q=${encodeURIComponent("선크림")}`)}>{PLUS}선크림</button>
+                            : null}
+                          {lack.map((i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              aria-label={i + " 든 제품 보기"}
+                              onClick={() => navigate(`/concern/${c}?ing=${encodeURIComponent(i)}`)}
+                            >
+                              {PLUS}
+                              {ingLabel(i, commonNameOf(i))}
+                            </button>
+                          ))}
+                        </div>
+                      )
+                      : null}
+                  </div>
+                ))}
+              </div>
+            )
+            : (
+              <p className="note flat">
+                고민을 고르면 빠진 성분을 알려 줘요{" "}
+                <button type="button" className="linkbtn" onClick={() => navigate("/me")}>고민 고르기</button>
+              </p>
+            )}
+        </div>
+
+        <div data-sec="items">
           <Sec label={`담은 제품 ${shelf.length}`} btn={[edit ? "빼기 끝내기" : "빼기", () => setEdit(!edit)]} />
           <div className="list" aria-label="담은 제품" ref={listRef}>
             {shelf.map((p) =>
@@ -300,7 +340,7 @@ export default function Shelf() {
                 ? (
                   <div className="erow" key={p.id}>
                     <ProductRow p={p} />
-                    <button type="button" className="rm" aria-label={"내 화장대에서 빼기: " + p.displayName} onClick={() => void remove(p)}>
+                    <button type="button" className="rm" aria-label={"내 루틴에서 빼기: " + p.displayName} onClick={() => void remove(p)}>
                       빼기
                     </button>
                   </div>

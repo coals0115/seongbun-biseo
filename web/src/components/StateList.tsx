@@ -1,4 +1,5 @@
 // 트러블 상태 고르기 (프로토타입 stateList·skin). 누르면 처치 화면 /care/:state
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CARE, type CareState } from "@core/mod.ts";
 
@@ -27,11 +28,16 @@ export function Skin({ state }: { state: CareState }) {
   );
 }
 
-export function StateList() {
+/** `fold`: 처음에 이 수만큼만 보이고 나머지는 「더 보기」로 펼친다(고민 화면). 안 주면 다 보인다 */
+export function StateList({ fold }: { fold?: number }) {
   const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const all = Object.keys(CARE) as CareState[];
+  const shown = fold && !open ? all.slice(0, fold) : all;
+  const rest = all.length - shown.length;
   return (
     <div className="states">
-      {(Object.keys(CARE) as CareState[]).map((k) => (
+      {shown.map((k) => (
         <button key={k} type="button" className="state" onClick={() => navigate(`/care/${k}`)}>
           <Skin state={k} />
           <b>{CARE[k].t}</b>
@@ -43,6 +49,9 @@ export function StateList() {
           <small>{CARE[k].d}</small>
         </button>
       ))}
+      {rest > 0
+        ? <button type="button" className="textbtn states-more" onClick={() => setOpen(true)}>상태 {rest}개 더 보기</button>
+        : null}
     </div>
   );
 }

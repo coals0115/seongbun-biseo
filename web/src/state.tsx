@@ -10,6 +10,8 @@ import { useShelf } from "./data/shelf";
 import { useSession } from "./lib/session";
 
 export interface AppData {
+  /** 내 피부(고민·기준)를 서버에서 다 읽었는지. 읽기 전에 「고민이 없다」고 단정하지 않으려고 쓴다 */
+  profileReady?: boolean;
   products: Product[];
   loading: boolean;
   error: string | null;
@@ -106,6 +108,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     flush: profile.flush,
     shelf: shelf.ids,
     shelfReady: shelf.ready,
+    profileReady: profile.ready,
     shelfError: shelf.error,
     sessionReady: !!session.session,
     loadError,

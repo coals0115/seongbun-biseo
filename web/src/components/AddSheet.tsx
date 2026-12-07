@@ -1,4 +1,4 @@
-// 내 화장대에 담기 시트 (프로토타입 openAdd). 여러 개를 연달아 담고, 담을 때마다 지킬 것을 바로 알려 준다
+// 내 루틴에 담기 시트 (프로토타입 openAdd). 여러 개를 연달아 담고, 담을 때마다 지킬 것을 바로 알려 준다
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { combosFor, judge } from "@core/mod.ts";
 import { goodsNoOf } from "../data/products";
@@ -52,13 +52,15 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
         {linked ? <p className="note" style={{ margin: "4px 0 0" }}>링크에서 찾은 제품</p> : null}
         {ks.map((p) => {
           const inS = shelf.includes(p.id);
+          const level = judge(p, rules).level;
           return (
             <div className="pickrow" key={p.id}>
               <Art p={p} />
               <span className="tx">
                 <b>{p.displayName}</b>
                 <small>
-                  <Stamp level={judge(p, rules).level} />
+                  {/* 목록 줄과 같이, 걸리는 것이 있을 때만 배지를 그린다 */}
+                  {level === "pass" ? null : <Stamp level={level} />}
                   <span>{p.brand}</span>
                 </small>
               </span>
@@ -82,11 +84,11 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
                         <b>담았어요 · {p.displayName}</b>
                         {j.level === "pass" ? null : (
                           <>
-                            <br />내 기준 {LV[j.level][0]} · {j.found.flatMap((f) => f.items).join("·")}
+                            <br />{LV[j.level][0]} · 걸리는 성분 {j.found.flatMap((f) => f.items).join(", ")}
                           </>
                         )}
                         <br />
-                        {n.length ? `같이 쓸 때 지킬 것: ${n.map((c) => c.act).join(" / ")}` : "내 화장대 제품과 같이 써도 괜찮아요."}
+                        {n.length ? `같이 쓸 때 지킬 것: ${n.map((c) => c.act).join(" / ")}` : "내 루틴 제품과 같이 써도 괜찮아요."}
                       </>,
                     );
                   } catch {
@@ -106,7 +108,7 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
 
   return (
     <Sheet
-      title="내 화장대에 담기"
+      title="내 루틴에 담기"
       onClose={close}
       footer={
         <div className="sfoot">

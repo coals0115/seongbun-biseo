@@ -1,4 +1,4 @@
-// 같이 쓸 때 지킬 것 카드 (프로토타입 comboHtml). 제품 화면과 화장대가 같이 쓴다
+// 같이 쓸 때 지킬 것 카드 (프로토타입 comboHtml). 제품 화면, 내 루틴, 물어보기 답이 같이 쓴다
 import { ACTN, EV, type Combo, type Evidence, type Product } from "@core/mod.ts";
 import { glosser } from "../lib/words";
 

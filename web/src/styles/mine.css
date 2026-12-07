@@ -2,3 +2,43 @@
    공용 모양(.row, .fit, .tap, .fold, .bar, .seg …)은 app.css 에 있고 묶음 A 만 고친다.
    색과 글꼴은 app.css 의 토큰(--bg, --card, --fill, --t1-4, --accent, --pass·--cut·--out)만 쓴다.
    main.tsx 가 app.css 다음에 이 파일을 불러오므로 화면에서 따로 import 하지 않아도 된다. */
+
+/* 카드 안의 안내 글: 카드 안쪽 여백이 이미 있어 옆 여백을 뺀다 */
+.note.flat{margin:0}
+.note.flat.after{margin-top:8px}
+.note.flat.gap{margin-bottom:10px}
+.note.flat.gap-top{margin-top:10px}
+.note.flat.sw-more{margin-bottom:10px}
+
+/* 내 루틴 */
+.seg.slot{margin-bottom:6px}
+.overlaps{display:flex;flex-direction:column;gap:12px}
+.overlaps p{margin:0;font-size:14px;line-height:1.55;color:var(--t2)}
+.overlaps b{color:var(--t1);font-weight:600}
+.cov-have{display:flex;align-items:flex-start;gap:6px;margin:0;font-size:14px;line-height:1.5;color:var(--t2)}
+.cov-have .mark{width:16px;height:16px;margin-top:2px}
+.cov-have span{min-width:0}
+
+/* 내 피부 */
+.screen .sugg.typed{margin-top:8px}
+.sugg.typed .n{color:var(--t3)}
+.sw-list.mine-list{margin-top:4px}
+/* 내가 고른 성분의 「바꾸기·빼기」: 보이는 크기는 36px 그대로, 누르는 영역은 44px(위아래 투명 테두리) */
+.sw.mine .mine-btns button{border:solid transparent;border-width:4px 0;background-clip:padding-box;min-height:44px}
+/* 판정 보는 법: 왼쪽 칸은 가장 긴 표시(「걸리는 성분 없음」)에 맞춘다 */
+.howread{display:flex;flex-direction:column;gap:12px;margin:0}
+.howread>div{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;align-items:center}
+.howread dt{display:flex}
+.howread dd{margin:0;font-size:14px;line-height:1.5;color:var(--t2)}
+
+/* 물어보기 시트 */
+.ask-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.ask-top .ctx{align-self:center;min-width:0}
+.ask-new{flex:none;border:0;background:none;color:var(--t2);font-size:13px;font-weight:600;min-height:44px;margin:-8px -4px -8px 0;padding:0 4px;text-decoration:underline;text-decoration-color:var(--fill2);text-underline-offset:3px;white-space:nowrap}
+.ask-new:disabled{color:var(--t4)}
+/* 출처 링크: 주소 전체 대신 사이트 이름만, 본문보다 한 단계 작게. 기본 파란 밑줄 대신 회색 글자와 옅은 밑줄 */
+.msg a.src{color:var(--t2);font-size:13px;font-weight:500;text-decoration:underline;text-decoration-color:var(--t4);text-underline-offset:3px;overflow-wrap:anywhere}
+/* 루틴 표: 「시간」 칸은 글자가 세로로 꺾이지 않게 내용 너비로 잡고, 남는 너비를 제품과 이유가 나눠 쓴다 */
+.rt-table th:first-child,.rt-table td:first-child{white-space:nowrap;width:1%;padding-right:12px;font-weight:600;color:var(--t2)}
+.rt-table td:nth-child(2){font-weight:500}
+.rt-table td:last-child{color:var(--t2)}

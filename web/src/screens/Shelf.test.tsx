@@ -1,60 +1,127 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, waitFor, within } from "@testing-library/react";
-import Shelf from "./Shelf";
+import { fireEvent, render, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { actsOf } from "@core/mod.ts";
+import { AppDataContext } from "../state";
+import Shelf, { slotNow } from "./Shelf";
 import { fakeData, renderAt, TEST_PRODUCTS } from "./testkit";
 
 const RET = "A000000149966"; // 레티놀 제품
 const VC = "A000000235051"; // 비타민C 제품
 const name = (id: string) => TEST_PRODUCTS.find((p) => p.id === id)!.displayName;
 
-describe("내 화장대 /shelf", () => {
-  it("화장대가 비면 빈 상태 안내를 보이고 오류가 없다", () => {
-    const { getByText, getByRole, container } = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
-    getByText("내 루틴 짜 보기");
-    getByText(/고민과 지금 쓰는 제품을 알려 주면/);
-    // 고민 칩 8개
-    const seg = getByRole("group", { name: "내 고민" });
-    expect(within(seg).getAllByRole("button")).toHaveLength(8);
-    // 피할 성분 묶음 4개
-    const av = getByRole("group", { name: "피하고 싶은 것" });
-    expect(within(av).getAllByRole("button")).toHaveLength(4);
+describe("내 루틴 /shelf", () => {
+  it("담은 제품이 없으면 설명 한 줄과 「쓰는 제품 담기」 버튼 하나만 보인다(3단계 입력·고민 칩이 없다)", () => {
+    const { getByText, getByRole, queryByRole, container } = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
+    expect(getByRole("heading", { level: 1 }).textContent).toBe("내 루틴");
+    getByText("쓰는 제품을 담으면 아침·저녁 순서와 같이 쓸 때 지킬 것을 알려 줘요");
+    getByRole("button", { name: "쓰는 제품 담기" });
+    expect(queryByRole("group", { name: "내 고민" })).toBeNull();
+    expect(queryByRole("group", { name: "피하고 싶은 것" })).toBeNull();
     expect(container.querySelector(".rt")).toBeNull();
+    expect(container.querySelector(".stepn")).toBeNull();
+    // 최근 본 제품이 없으면 그 구역도 없다
+    expect(container.textContent).not.toContain("최근 본 제품에서 담기");
   });
 
-  it("화장대를 못 읽으면 빈 상태 대신 못 읽었다고 알린다", () => {
-    const { queryByText, getByText } = renderAt(
+  it("「쓰는 제품 담기」를 누르면 담기 시트가 열린다", () => {
+    const { getByRole } = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
+    fireEvent.click(getByRole("button", { name: "쓰는 제품 담기" }));
+    getByRole("dialog", { name: "내 루틴에 담기" });
+  });
+
+  it("빈 화면: 최근 본 제품을 3개까지 보이고, 줄 끝 「담기」로 바로 담는다. 담은 뒤 되돌릴 수 있다", async () => {
+    const addToShelf = vi.fn(async () => {});
+    const removeFromShelf = vi.fn(async () => {});
+    const recent = TEST_PRODUCTS.slice(0, 5).map((p) => p.id);
+    const { getByRole, findByText, container } = renderAt(
+      "/shelf",
+      "/shelf",
+      <Shelf />,
+      fakeData({ recent, addToShelf, removeFromShelf }),
+    );
+    const list = container.querySelector('[aria-label="최근 본 제품"]')!;
+    expect(list.querySelectorAll(".row")).toHaveLength(3);
+    fireEvent.click(getByRole("button", { name: `담기: ${name(recent[0])}` }));
+    expect(addToShelf).toHaveBeenCalledWith(recent[0]);
+    await findByText(`내 루틴에 담았어요 · ${name(recent[0])}`);
+    fireEvent.click(getByRole("button", { name: "되돌리기" }));
+    expect(removeFromShelf).toHaveBeenCalledWith(recent[0]);
+  });
+
+  it("내 루틴을 못 읽으면 빈 화면 대신 못 읽었다고 알린다", () => {
+    const { queryByRole, getByText } = renderAt(
       "/shelf",
       "/shelf",
       <Shelf />,
       fakeData({ shelfError: "shelf_items 읽기 실패: down" }),
     );
-    expect(queryByText("내 루틴 짜 보기")).toBeNull();
-    getByText(/화장대를 불러오지 못했어요/);
+    expect(queryByRole("button", { name: "쓰는 제품 담기" })).toBeNull();
+    getByText("내 루틴을 불러오지 못했어요. 위의 다시 시도를 눌러 주세요.");
   });
 
-  it("고른 고민에 되묻기 갈래가 나온다", () => {
-    const setRef = vi.fn(async () => {});
-    const { getByText, getByRole } = renderAt(
-      "/shelf",
-      "/shelf",
-      <Shelf />,
-      fakeData({ concerns: ["acne"], setRef }),
+  it("읽는 중에는 읽는 중이라고 알린다", () => {
+    const { getByText } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelfReady: false }));
+    getByText("내 루틴을 불러오는 중이에요.");
+  });
+
+  it("처음 열 때의 시간대는 기기 시각으로 고른다: 04-15시는 아침, 그 밖은 저녁", () => {
+    const at = (h: number) => slotNow(new Date(2026, 11, 7, h, 0));
+    expect([4, 9, 14].map(at)).toEqual(["am", "am", "am"]);
+    expect([15, 21, 0, 3].map(at)).toEqual(["pm", "pm", "pm", "pm"]);
+  });
+
+  it("구역 순서: 오늘 루틴 → 지킬 것 → 걱정 안 해도 되는 것 → 겹치는 성분 → 더 채울 수 있는 성분 → 담은 제품", () => {
+    const nia = TEST_PRODUCTS.filter((p) => actsOf(p).includes("nia")).slice(0, 2).map((p) => p.id);
+    expect(nia).toHaveLength(2);
+    const { container } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelf: [RET, VC, ...nia], concerns: ["dry"] }));
+    const order = [...container.querySelectorAll("main [data-sec]")].map((e) => e.getAttribute("data-sec"));
+    expect(order).toEqual(["routine", "need", "ok", "overlap", "fill", "items"]);
+    const titles = [...container.querySelectorAll("main .eyebrow > span")].map((e) => e.textContent!.replace(/ \d+$/, ""));
+    expect(titles).toEqual(["오늘 루틴", "같이 쓸 때 지킬 것", "걱정 안 해도 되는 것", "겹치는 성분", "내 고민에 더 채울 수 있는 성분", "담은 제품"]);
+    // 이 화면에서는 고민을 고르지 않는다
+    expect(container.querySelector('[aria-label="내 고민"]')).toBeNull();
+  });
+
+  it("더 채울 수 있는 성분을 누르면 그 고민 화면이 그 성분으로 좁혀져 열린다(선크림은 검색으로)", () => {
+    const seen: string[] = [];
+    const Where = () => {
+      const l = useLocation();
+      seen.push(l.pathname + l.search);
+      return null;
+    };
+    const ui = (
+      <AppDataContext.Provider value={fakeData({ shelf: [RET], concerns: ["dry", "tone"] })}>
+        <MemoryRouter initialEntries={["/shelf"]}>
+          <Routes>
+            <Route path="/shelf" element={<Shelf />} />
+            <Route path="*" element={<Where />} />
+          </Routes>
+        </MemoryRouter>
+      </AppDataContext.Provider>
     );
-    getByText("여드름·트러블 · 어떤 쪽에 가까워요?");
-    fireEvent.click(getByRole("button", { name: "고름이 잡힘" }));
-    expect(setRef).toHaveBeenCalledWith("acne", "고름이 잡힘");
+    const a = render(ui);
+    fireEvent.click(a.getByRole("button", { name: "판테놀 든 제품 보기" }));
+    expect(seen.at(-1)).toBe(`/concern/dry?ing=${encodeURIComponent("판테놀")}`);
+    a.unmount();
+    const b = render(ui);
+    // 자국·톤은 선크림이 먼저인 고민이고, 담은 제품에 선크림이 없다
+    b.getByText("선크림이 없어요. 이 고민은 선크림이 먼저예요.");
+    fireEvent.click(b.getByRole("button", { name: "선크림 찾기" }));
+    expect(seen.at(-1)).toBe(`/search?q=${encodeURIComponent("선크림")}`);
   });
 
-  it("피할 성분 묶음을 누르면 그 규칙을 켠다", () => {
-    const setRule = vi.fn(async () => {});
-    const { getByRole } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ setRule }));
-    fireEvent.click(getByRole("button", { name: "향이 들어간 건 피하고 싶어요" }));
-    expect(setRule).toHaveBeenCalledWith("frag", true);
+  it("고민을 안 골랐으면 구역 대신 한 줄과 「고민 고르기」(내 피부로)", () => {
+    const { getByText, getByRole, container } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelf: [RET] }));
+    getByText(/고민을 고르면 빠진 성분을 알려 줘요/);
+    getByRole("button", { name: "고민 고르기" });
+    expect(container.querySelector(".cov")).toBeNull();
   });
 
   it("레티놀 + 비타민C: 저녁 칸에 레티놀, 아침 칸에 비타민C, 조합 ret-vc", () => {
     const { container, getByRole } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelf: [RET, VC] }));
     const steps = () => [...container.querySelectorAll(".rt li b")].map((b) => b.textContent);
+    fireEvent.click(getByRole("button", { name: "아침" }));
     expect(getByRole("button", { name: "아침" })).toHaveAttribute("aria-pressed", "true");
     expect(steps()).toContain(name(VC));
     expect(steps()).not.toContain(name(RET));
@@ -72,17 +139,23 @@ describe("내 화장대 /shelf", () => {
     expect(container.querySelector('[data-combo="ret-vc"] .evi')!.textContent).toBe("근거 없음");
   });
 
-  it("빼기 편집에서 제품을 빼면 removeFromShelf 를 부른다", () => {
+  it("빼기 → 알림 → 되돌리기. 뺀 뒤 초점은 남은 줄의 빼기 버튼으로 옮긴다", async () => {
     const removeFromShelf = vi.fn(async () => {});
-    const { getByRole } = renderAt(
+    const addToShelf = vi.fn(async () => {});
+    const { getByRole, findByText, rerenderWith } = renderAt(
       "/shelf",
       "/shelf",
       <Shelf />,
-      fakeData({ shelf: [RET, VC], removeFromShelf }),
+      fakeData({ shelf: [RET, VC], removeFromShelf, addToShelf }),
     );
     fireEvent.click(getByRole("button", { name: "빼기" }));
-    fireEvent.click(getByRole("button", { name: `내 화장대에서 빼기: ${name(VC)}` }));
+    fireEvent.click(getByRole("button", { name: `내 루틴에서 빼기: ${name(VC)}` }));
     expect(removeFromShelf).toHaveBeenCalledWith(VC);
+    rerenderWith(fakeData({ shelf: [RET], removeFromShelf, addToShelf }));
+    await findByText(`내 루틴에서 뺐어요 · ${name(VC)}`);
+    await waitFor(() => expect(document.activeElement).toBe(getByRole("button", { name: `내 루틴에서 빼기: ${name(RET)}` })));
+    fireEvent.click(getByRole("button", { name: "되돌리기" }));
+    expect(addToShelf).toHaveBeenCalledWith(VC);
   });
 
   it("내 기준이 바뀌면 담은 제품의 판정 칩이 그 자리에서 다시 계산된다", () => {
@@ -118,61 +191,11 @@ describe("내 화장대 /shelf", () => {
     const body = TEST_PRODUCTS.find((p) => p.cat === "바디·미스트")!;
     const { container, getByText, getByRole } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ shelf: [RET, body.id] }));
     getByText("루틴에 넣지 않은 제품 1개(바디·헤어·메이크업)");
+    fireEvent.click(getByRole("button", { name: "아침" }));
     const steps = () => [...container.querySelectorAll(".rt li b")].map((b) => b.textContent);
     expect(steps()).not.toContain(body.displayName);
     fireEvent.click(getByRole("button", { name: "저녁" }));
     expect(steps()).not.toContain(body.displayName);
-  });
-
-  it("여드름 고민을 끌 때는 「모공 막는 성분 감점」을 건드리지 않는다", () => {
-    const setRule = vi.fn(async () => {});
-    const setConcerns = vi.fn(async () => {});
-    const { getByRole } = renderAt(
-      "/shelf",
-      "/shelf",
-      <Shelf />,
-      fakeData({ concerns: ["acne"], rules: new Set(["come"]), setRule, setConcerns }),
-    );
-    fireEvent.click(within(getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
-    expect(setConcerns).toHaveBeenCalledWith([]);
-    expect(setRule).not.toHaveBeenCalled();
-  });
-
-  it("여드름 고민을 켤 때 감점 규칙이 이미 켜져 있으면 다시 켜지 않고, 꺼져 있으면 켠다", () => {
-    const setRule = vi.fn(async () => {});
-    const a = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ rules: new Set(["come"]), setRule }));
-    fireEvent.click(within(a.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
-    expect(setRule).not.toHaveBeenCalled();
-    a.unmount();
-    const b = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ setRule }));
-    fireEvent.click(within(b.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
-    expect(setRule).toHaveBeenCalledWith("come", true);
-  });
-
-  it("고민 칩이 기준을 같이 켜면 그 순간 한 줄로 알린다(이미 켜져 있으면 알리지 않는다)", async () => {
-    const b = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
-    fireEvent.click(within(b.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
-    await waitFor(() =>
-      expect(b.container.querySelector(".live")?.textContent).toBe("모공 막는 성분 감점도 같이 켰어요. 내 피부에서 끌 수 있어요.")
-    );
-    b.unmount();
-    const a = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ rules: new Set(["come"]) }));
-    fireEvent.click(within(a.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "여드름·트러블" }));
-    await Promise.resolve();
-    expect(a.container.querySelector(".live")).toBeNull();
-    a.unmount();
-    // 판정 기준을 건드리지 않는 고민은 알리지 않는다
-    const c = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
-    fireEvent.click(within(c.getByRole("group", { name: "내 고민" })).getByRole("button", { name: "건조" }));
-    await Promise.resolve();
-    expect(c.container.querySelector(".live")).toBeNull();
-  });
-
-  it("담은 제품이 없어도 무엇을 하는 곳인지 먼저 말하고, 고른 고민의 채울 수 있는 성분을 보여 준다", () => {
-    const { getByText, getByRole, container } = renderAt("/shelf", "/shelf", <Shelf />, fakeData({ concerns: ["dry"] }));
-    getByText(/담아 둔 제품을 모아 보고 아침·저녁 루틴을 짜는 곳이에요. 아직 담은 제품이 없어서/);
-    expect(container.querySelector(".cov")!.textContent).toContain("채울 수 있는 성분");
-    getByRole("button", { name: "판테놀 든 제품 찾기" });
   });
 
   it("「같이 쓸 때」 카드의 배지는 무엇이 틀렸다는 것인지 밝힌다(「반증됨」이라고만 쓰지 않는다)", () => {
@@ -182,32 +205,4 @@ describe("내 화장대 /shelf", () => {
     expect(container.textContent).not.toContain("반증됨");
   });
 
-  it("못 알아들은 고민은 앞 20자만 되읽고, 물어보기로 그대로 넘기는 버튼을 붙인다", () => {
-    const asked: unknown[] = [];
-    const on = (e: Event) => asked.push((e as CustomEvent).detail?.text);
-    window.addEventListener("seongbun:ask", on);
-    const long = "다크서클이 너무 심해서 컨실러로도 안 가려져요 어떡하죠";
-    const { getByLabelText, getByRole, container } = renderAt("/shelf", "/shelf", <Shelf />, fakeData());
-    fireEvent.change(getByLabelText("다른 고민 적기"), { target: { value: long } });
-    fireEvent.click(getByRole("button", { name: "고민 넣기" }));
-    const live = container.querySelector(".live")!.textContent!;
-    expect(live).toContain("아직 이해하지 못했어요");
-    expect(live).toContain(long.slice(0, 20) + "…");
-    expect(live).not.toContain(long);
-    fireEvent.click(getByRole("button", { name: "이대로 물어보기" }));
-    window.removeEventListener("seongbun:ask", on);
-    expect(asked).toEqual([long]);
-  });
-
-  it("알아들은 고민은 이번 문장에서 읽은 갈래만 말한다(저장돼 있던 갈래를 붙이지 않는다)", () => {
-    const { getByLabelText, getByRole, container } = renderAt(
-      "/shelf",
-      "/shelf",
-      <Shelf />,
-      fakeData({ concerns: ["dry"], refs: { dry: "겉은 번들, 속은 당김" } }),
-    );
-    fireEvent.change(getByLabelText("다른 고민 적기"), { target: { value: "각질이 일어나요" } });
-    fireEvent.click(getByRole("button", { name: "고민 넣기" }));
-    expect(container.querySelector(".live")!.textContent).toBe("건조로 이해했어요. 다른 고민이 더 있으면 따로 적어 주세요.");
-  });
 });
