@@ -18,6 +18,7 @@ import {
   josa,
   makeTools,
   searchEvidence,
+  spokenIngredients,
 } from "./tools.ts";
 import type { ToolCtx } from "./tools.ts";
 
@@ -326,6 +327,55 @@ Deno.test("searchEvidence 는 query 임베딩으로 찾는다", async () => {
     kinds: ["paper"],
   });
   assertEquals(onlyPaper.hits.map((h) => h.docId), ["a"]);
+});
+
+Deno.test("searchEvidence: 찾은 문서에 질의의 성분이 없으면 성분 이름만으로 한 번 더 찾아 그 성분 문서를 앞에 둔다", async () => {
+  const q = "콜라겐 화장품 피부 흡수 효과";
+  const ings = spokenIngredients(q);
+  assertEquals(ings[0].said, "콜라겐");
+  const words = [...new Set(ings.flatMap((n) => [n.said, n.name, ...n.incis.slice(0, 2)]))].join(" ");
+  const [vq] = await fake([q], "passage");
+  const [vw] = await fake([words], "passage");
+  // 질의와 가까운데 콜라겐이 없는 문서 6개 + 성분 이름과 가까운 콜라겐 문서 1개
+  const docs = [
+    ...Array.from({ length: 6 }, (_, i) => ({
+      id: `r${i}#0`, docId: `r${i}`, kind: "paper", title: `R${i}`, url: `https://r${i}`, content: "retinol wrinkles", similarity: 0, vec: vq,
+    })),
+    { id: "c#0", docId: "c", kind: "service", title: "콜라겐 정리", url: "https://c", content: `${words} 설명`, similarity: 0, vec: vw },
+  ];
+  const calls: string[] = [];
+  const spy: Embedder = (texts, kind) => {
+    calls.push(texts[0]);
+    return fake(texts, kind);
+  };
+  const r = await searchEvidence(ctxWith({ docs, embed: spy }), { query: q });
+  assertEquals(calls, [q, words]);
+  assertEquals(r.hits[0].docId, "c");
+  assertEquals(r.hits.length, 5);
+  // 처음 찾은 문서에 성분이 있으면 다시 찾지 않는다
+  calls.length = 0;
+  await searchEvidence(ctxWith({ docs, embed: spy }), { query: words });
+  assertEquals(calls, [words]);
+});
+
+Deno.test("avoid: 대화에서 사용자가 말한 조건만 받는다. 고민 규칙의 향료는 까닭(autoAvoid)과 함께 얹는다", async () => {
+  const base = { ...ctxWith(), rules: new Set<RuleId>() };
+  // 「민감성 선크림」: 모델이 향료·알코올을 넣어도 알코올은 버린다. 향료는 민감 고민 규칙으로 얹고 까닭을 준다
+  const sens = await findCategory({ ...base, asked: "민감성 선크림 추천해 줘" }, { category: "선크림", concern: "민감성", avoid: ["frag", "alc"] });
+  assertEquals(sens.avoid, ["frag"]);
+  assert(!sens.applied.some((a) => /알코올/.test(a)), JSON.stringify(sens.applied));
+  assert(sens.autoAvoid?.why.includes("향이 없는 것만"), JSON.stringify(sens.autoAvoid));
+  // 말하지 않은 조건만 있으면 다 버린다
+  const none = await findCategory({ ...base, asked: "선크림 추천해 줘" }, { category: "선크림", avoid: ["alc"] });
+  assertEquals([none.avoid, none.applied], [[], []]);
+  // 사용자가 말한 조건(앞 턴 포함)은 받는다
+  const said = await findCategory({ ...base, asked: "알코올 없는 거\n선크림으로" }, { category: "선크림", avoid: ["alc"] });
+  assertEquals(said.avoid, ["alc", "etoh"]);
+  const en = await findCategory({ ...base, asked: "fragrance-free sunscreen" }, { category: "선크림", avoid: ["frag"] });
+  assertEquals(en.avoid, ["frag"]);
+  // asked 가 없으면(옛 호출) 그대로 받는다
+  const old = await findCategory(base, { category: "선크림", avoid: ["alc"] });
+  assertEquals(old.avoid, ["alc", "etoh"]);
 });
 
 Deno.test("fakeEmbedder 는 결정적이고 2048 차원", async () => {

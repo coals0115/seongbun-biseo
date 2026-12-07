@@ -9,11 +9,16 @@ import { memoryStore } from "./lib/store.ts";
 import { fakeEmbedder } from "./lib/embed.ts";
 import { ScriptedChatModel } from "./lib/scripted_model.ts";
 import {
+  baselessAdvice,
   buildGraph,
+  dedupeSentences,
   dice,
   dropNonClaims,
   fallbackFor,
+  NO_EVIDENCE_TEXT,
   NO_LEAD_TEXT,
+  relatedFact,
+  withAutoAvoid,
   SCRUB_DICE,
   SCRUB_FALLBACK,
   scrubText,
@@ -429,8 +434,11 @@ Deno.test("두 번 불러도 빈 답이면 고정 안내 글과 fixed 근거 결
   const r = await run({ route: fixed("evidence"), model: [new AIMessage(""), new AIMessage("")] });
   assertEquals(r.model.calls, 2);
   assertEquals(r.checker.calls, 0);
-  assertEquals(r.last.content, SCRUB_FALLBACK);
-  const fid = idOfText(r.aiById, SCRUB_FALLBACK);
+  // 근거를 묻는 길이라 「이 앱 자료에 없어요」 안내로 끝낸다
+  const want = fallbackFor("질문", { knowledge: true });
+  assert(want.startsWith(NO_EVIDENCE_TEXT), want);
+  assertEquals(r.last.content, want);
+  const fid = idOfText(r.aiById, want);
   assert(fid, JSON.stringify([...r.aiById]));
   assertEquals(r.last.id, fid);
   assertEquals(r.grounds.at(-1)!.id, `ground-${fid}`);
@@ -677,14 +685,15 @@ Deno.test("scrubText: 첫 문장(답)이 지워지면 조각만 내보내지 않
 });
 
 Deno.test("첫 검사에서 잡힌 문장이 다시 쓴 답에 그대로 있으면 두 번째 검사가 통과시켜도 지운다", async () => {
-  const draft = "네, 발라야 돼요. 레티놀은 햇빛에 분해돼요. 저녁에 바르면 좋아요.";
+  // 권고·지시 문장(「~면 좋아요」, 「~발라요」)은 도구 결과가 없으면 코드 대조(baselessAdvice)에 잡히므로 평서문으로 둔다
+  const draft = "네, 발라야 돼요. 레티놀은 햇빛에 분해돼요. 저녁용 성분이에요.";
   const r = await run({
     route: fixed("evidence"),
     // 다시 쓰기가 글을 고치지 않고 그대로 돌려줬다
     model: [new AIMessage(draft), new AIMessage(draft)],
     checker: [json({ unsupported: ["네, 발라야 돼요."] }), json({ unsupported: [] })],
   });
-  const want = `${NO_LEAD_TEXT}\n\n레티놀은 햇빛에 분해돼요. 저녁에 바르면 좋아요.`;
+  const want = `${NO_LEAD_TEXT}\n\n레티놀은 햇빛에 분해돼요. 저녁용 성분이에요.`;
   assertEquals(r.last.content, want);
   const g = r.grounds.at(-1)!.data;
   assertEquals([g.pass, g.scrubbed, g.text], [true, ["네, 발라야 돼요."], want]);
@@ -945,7 +954,137 @@ Deno.test("고정 안내: 질문에 성분 이름이 있으면 「성분 이름�
   assert(t.startsWith("살리실산에 대해") && !t.includes("성분 이름을 넣어"), t);
   assert(/찾지 못했/.test(t));
   assertEquals(fallbackFor("질문"), SCRUB_FALLBACK);
-  // 그래프의 고정 안내 길(빈 답)도 같은 글을 쓴다
+  // 그래프의 고정 안내 길(빈 답)도 같은 글을 쓴다. 근거를 묻는 길이면 「이 앱 자료에 없어요」 안내
   const r = await run({ route: fixed("evidence"), text: "판테놀 효과 있어?", model: [new AIMessage(""), new AIMessage("")] });
-  assertEquals(r.last.content, fallbackFor("판테놀 효과 있어?"));
+  assertEquals(r.last.content, fallbackFor("판테놀 효과 있어?", { knowledge: true }));
+});
+
+Deno.test("고정 안내(근거 길): 「이 앱 자료에 없어요」 + 쓴 말로 되받기 + 다시 묻는 법. 지어낸 설명은 없다", () => {
+  const t = fallbackFor("콜라겐 바르면 흡수돼?", { knowledge: true });
+  assert(t.startsWith(NO_EVIDENCE_TEXT), t);
+  // 전성분 표기(하이드롤라이즈드콜라겐)가 아니라 사용자가 쓴 말로
+  assert(t.includes("콜라겐이 든 제품") && !t.includes("하이드롤라이즈드"), t);
+  assert(/다시 물어봐 주세요/.test(t), t);
+  assert(!/분자|흡수/.test(t), t);
+  assert(!t.includes("출처"), t);
+  // 영어가 섞인 말은 소문자로 읽히므로 흔한 이름(비타민C)으로 되받는다
+  const vc = fallbackFor("화끈거리지 않는 비타민C 세럼 추천해 줘");
+  assert(vc.startsWith("비타민C에 대해") && !vc.includes("비타민c"), vc);
+});
+
+Deno.test("고정 안내(근거 길): 찾은 성분 비서 정리에 그 성분 문장이 있으면 그대로 옮기고 출처를 단다", () => {
+  const ev = JSON.stringify({
+    hits: [
+      { kind: "paper", title: "Retinol study", url: "https://pubmed.ncbi.nlm.nih.gov/1/", content: "retinol collagen" },
+      {
+        kind: "service",
+        title: "레티놀 근거 정리 (성분 비서)",
+        url: "https://seongbun-biseo.vercel.app/topic/ret",
+        content: "레티놀 (비타민 A · Retinol) 주름과 자국에 근거가 있는 성분이에요. 형태마다 효과가 나는 농도가 수십 배 달라요.",
+      },
+    ],
+  });
+  const t = fallbackFor("레티놀 바른 다음 날 선크림 꼭 발라야 돼?", { knowledge: true, evidence: [ev] });
+  assert(t.startsWith(NO_EVIDENCE_TEXT), t);
+  assert(t.includes("레티놀에 대해 확인된 것은 이래요. 레티놀 (비타민 A · Retinol) 주름과 자국에 근거가 있는 성분이에요."), t);
+  assert(t.endsWith("출처: 레티놀 근거 정리 (성분 비서) https://seongbun-biseo.vercel.app/topic/ret"), t);
+  // 다른 성분 문서만 있으면 옮기지 않는다
+  assertEquals(relatedFact([{ name: "콜라겐", said: "콜라겐", incis: ["하이드롤라이즈드콜라겐"] }], [ev]), null);
+});
+
+Deno.test("baselessAdvice: 비교·허락·권고 문장은 도구 결과에 같은 주장이 있을 때만 통과", () => {
+  // 비타민C 세럼 목록만 있는데 「유도체가 더 순해요」
+  const products = JSON.stringify({ incis: ["아스코빅애씨드", "3-O-에틸아스코빅애씨드"], groups: [{ form: "비타민C 유도체" }] });
+  assertEquals(baselessAdvice("비타민C 세럼이에요. 유도체가 더 순해요.", products), ["유도체가 더 순해요."]);
+  assertEquals(
+    baselessAdvice("화끈거림을 줄이려면 순수 비타민C보다 유도체 성분이 든 제품을 고르는 게 좋아요. 유도체 형태는 자극이 덜한 편이에요.", products).length,
+    2,
+  );
+  // 규칙이 없는 조합에 「같이 써도 돼요」
+  const noRule = JSON.stringify({ ask: "pair", items: [], pairs: [{ a: "판테놀", b: "세라마이드", noRule: true }] });
+  assertEquals(baselessAdvice("판테놀과 세라마이드는 같이 써도 돼요.", noRule), ["판테놀과 세라마이드는 같이 써도 돼요."]);
+  // 모른다는 안내는 잡지 않는다
+  assertEquals(baselessAdvice("판테놀과 세라마이드를 같이 쓰면 안 된다는 근거는 찾지 못했어요.", noRule), []);
+  // 레티놀 규칙에 선크림 말이 없는데 「선크림을 바르는 게 좋아요」
+  const ret = JSON.stringify({ ask: "time", items: [{ name: "레티놀", when: "레티놀은 저녁에 발라요", why: "성분은 빛에 분해돼서 효과를 지키려면 저녁에 바르는 게 좋아요." }] });
+  assertEquals(
+    baselessAdvice("레티놀은 저녁에 발라요. 다음 날 아침에 선크림을 바르는 게 좋아요. 효과를 지키려면 저녁에 바르는 게 좋아요.", ret),
+    ["다음 날 아침에 선크림을 바르는 게 좋아요."],
+  );
+  // 규칙 결과를 옮긴 허락·조합·처치 권고는 통과
+  const nia = JSON.stringify({ items: [{ when: "나이아신아마이드는 아침·저녁 어느 때나 써도 돼요" }] });
+  assertEquals(baselessAdvice("나이아신아마이드는 아침·저녁 어느 때나 써도 돼요.", nia), []);
+  const combo = JSON.stringify({ pairs: [{ a: "비타민C", b: "나이아신아마이드", act: "같이 써도 돼요" }] });
+  assertEquals(baselessAdvice("비타민C와 나이아신아마이드는 같이 써도 돼요.", combo), []);
+  const care = JSON.stringify({ steps: [["낮에 선크림 바르기", "자국 색이 진해지는 걸 막아요"]] });
+  assertEquals(baselessAdvice("낮에 선크림을 바르세요.", care), []);
+  // 비교도 결과에 같은 말이 있으면 통과
+  const bha = JSON.stringify({ why: "2% 살리실산을 바른 피부가 햇빛에 더 민감해지지 않았어요" });
+  assertEquals(baselessAdvice("살리실산을 바른 피부는 햇빛에 더 민감해지지 않았어요.", bha), []);
+  // 서비스 사용법·진료 권유는 주장이 아니다
+  assertEquals(baselessAdvice("성분 이름을 넣어 다시 물어봐 주세요. 심하면 피부과에 가 보세요.", "{}"), []);
+  // 「~발라요」 지시도 결과에 없으면 잡는다(2026-12-08 실측: 「선크림은 다음 날 아침에 발라요」). 결과의 when 은 통과
+  assertEquals(baselessAdvice("레티놀은 저녁에 발라요. 선크림은 다음 날 아침에 발라요.", ret), ["선크림은 다음 날 아침에 발라요."]);
+  // 제품 루틴(checkRoutine)은 아침·저녁을 am·pm 칸으로 준다
+  const routine = JSON.stringify({ am: [{ name: "가 선크림 50ml", why: "자외선 차단" }], pm: [] });
+  assertEquals(baselessAdvice("가 선크림 50ml은 아침에 발라요.", routine), []);
+});
+
+Deno.test("근거 검사: 검사기가 통과시켜도 결과에 없는 권고 문장은 다시 쓰기 없이 그 문장만 지운다", async () => {
+  const r = await run({
+    route: fixed("products"),
+    model: [new AIMessage("비타민C 세럼이에요. 유도체가 더 순해요.\n- 가 세럼 9900원")],
+    checker: [json({ unsupported: [] })],
+  });
+  assertEquals([r.model.calls, r.checker.calls], [1, 1]);
+  const g = r.grounds.at(-1)!.data;
+  assertEquals(r.grounds.length, 1);
+  assertEquals([g.pass, g.scrubbed, g.text], [true, ["유도체가 더 순해요."], "비타민C 세럼이에요.\n- 가 세럼 9900원"]);
+  assertEquals(r.last.content, "비타민C 세럼이에요.\n- 가 세럼 9900원");
+});
+
+Deno.test("근거 검사: 검사기도 문장을 잡았으면 권고 문장까지 같이 다시 쓰기로 보낸다", async () => {
+  const r = await run({
+    route: fixed("products"),
+    model: [new AIMessage("가짜제품이 1등이에요. 유도체가 더 순해요."), new AIMessage("비타민C 세럼이에요.")],
+    checker: [json({ unsupported: ["가짜제품이 1등이에요."] }), json({ unsupported: [] })],
+  });
+  assertEquals(r.grounds[0].data.pass, false);
+  assertEquals(r.grounds[0].data.unsupported, ["가짜제품이 1등이에요.", "유도체가 더 순해요."]);
+  assertEquals(r.last.content, "비타민C 세럼이에요.");
+});
+
+Deno.test("dedupeSentences: 뜻이 같은 문장은 한 번만, 목록·출처 줄과 다른 문장은 그대로", () => {
+  const twice = "나이아신아마이드는 아침·저녁 어느 때나 써도 되고, 규칙이 없어요. 나이아신아마이드는 아침·저녁 어느 때나 써도 되고 규칙이 없어요.";
+  assertEquals(dedupeSentences(twice), "나이아신아마이드는 아침·저녁 어느 때나 써도 되고, 규칙이 없어요.");
+  // 앞 문장 안에 든 문장(「민감 고민 성분 … 든 제품이에요」 뒤의 「판테놀 … 든 제품이에요」)
+  const lead = "민감·자극 고민에 쓰는 판테놀, 세라마이드엔피가 든 제품이에요.\n- 가 선크림 23500원\n- 가 선크림 대용량 29500원\n판테놀, 세라마이드엔피가 든 제품이에요.";
+  assertEquals(dedupeSentences(lead), "민감·자극 고민에 쓰는 판테놀, 세라마이드엔피가 든 제품이에요.\n- 가 선크림 23500원\n- 가 선크림 대용량 29500원");
+  const ok = "레티놀은 저녁에 발라요. 빛에 분해되기 때문이에요.\n\n출처: A https://a";
+  assertEquals(dedupeSentences(ok), ok);
+  // 주어가 다르면 말이 비슷해도 둘 다 남긴다(2026-12-08 실측: 세라마이드 문장이 판테놀 문장과 같다고 지워졌다)
+  const two = "판테놀을 아침·저녁 언제 쓰는지 정한 근거는 찾지 못했어요. 세라마이드를 아침·저녁 언제 쓰는지 정한 근거는 찾지 못했어요.";
+  assertEquals(dedupeSentences(two), two);
+});
+
+Deno.test("근거 검사를 통과한 답도 내보내기 전에 같은 문장을 줄인다", async () => {
+  const r = await run({
+    route: fixed("products"),
+    model: [new AIMessage("레티놀 세럼이에요. 레티놀 세럼이에요.")],
+    checker: [json({ unsupported: [] })],
+  });
+  const g = r.grounds.at(-1)!.data;
+  assertEquals([g.pass, g.text], [true, "레티놀 세럼이에요."]);
+  assertEquals(r.last.content, "레티놀 세럼이에요.");
+});
+
+Deno.test("withAutoAvoid: 고민 규칙으로 향료를 걸렀는데 답이 까닭을 빠뜨리면 첫 문장 뒤에 붙인다", () => {
+  const ev = JSON.stringify({ applied: ["향료·착향제·에센셜오일"], autoAvoid: { names: ["향료·착향제·에센셜오일"], why: "민감·자극 고민이라 향이 없는 것만 골랐어요" } });
+  assertEquals(
+    withAutoAvoid("민감·자극 고민에 쓰는 판테놀이 든 제품이에요. 141개 중 5개예요.\n- 가 23500원", ev),
+    "민감·자극 고민에 쓰는 판테놀이 든 제품이에요. 민감·자극 고민이라 향이 없는 것만 골랐어요. 141개 중 5개예요.\n- 가 23500원",
+  );
+  const has = "판테놀이 든 제품이에요. 민감·자극 고민이라 향이 없는 것만 골랐어요.";
+  assertEquals(withAutoAvoid(has, ev), has);
+  assertEquals(withAutoAvoid("판테놀이 든 제품이에요.", "{}"), "판테놀이 든 제품이에요.");
 });

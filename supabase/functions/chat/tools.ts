@@ -57,6 +57,11 @@ export interface ToolCtx {
   writer?: (chunk: unknown) => void;
   /** 이번 턴의 사용자 질문. getProduct 가 전성분을 실을지 정할 때 쓴다(없으면 싣는다) */
   question?: string;
+  /**
+   * 이 대화에서 사용자가 쓴 글 전부. 있으면 avoid 가운데 사용자가 말한 조건만 받는다(모델이 알아서 넣은 알코올 등은 버린다).
+   * 2026-12-08 시찰: 「민감성 선크림」에 모델이 말하지 않은 향료·알코올을 avoid 에 넣었다
+   */
+  asked?: string;
 }
 
 // 질문이 성분을 묻는 말일 때만 getProduct 결과에 전성분을 싣는다. 실어 주면 모델이 묻지 않은 전성분을 통째로 늘어놓는다
@@ -168,6 +173,14 @@ export function applyAvoid(ctx: ToolCtx, avoid: readonly string[] | undefined): 
     else for (const [re, to] of AVOID_WORDS) if (re.test(k)) to.forEach((id) => ids.add(id));
   }
   if (ids.has("alc") || ids.has("etoh")) ["alc", "etoh"].forEach((id) => ids.add(id));
+  // 사용자가 말하지 않은 조건은 받지 않는다(고민 때문에 거르는 향료는 findByConcern 이 따로 얹고 까닭을 밝힌다)
+  if (ctx.asked != null) {
+    const said = ctx.asked.normalize("NFC");
+    for (const id of [...ids]) {
+      const words = AVOID_WORDS.filter(([, to]) => to.includes(id)).map(([re]) => re);
+      if (!words.some((re) => re.test(said))) ids.delete(id);
+    }
+  }
   const picked = AVOIDABLE.filter((r) => ids.has(r.id));
   return {
     rules: new Set<RuleId>([...ctx.rules, ...picked.map((r) => r.id)]),
@@ -332,6 +345,8 @@ export function concernIngredients(
   return { concerns, ingredients };
 }
 
+const EVIDENCE_K = 5;
+
 export async function searchEvidence(
   ctx: ToolCtx,
   { query, kinds }: { query: string; kinds?: ("paper" | "law" | "service")[] },
@@ -345,12 +360,25 @@ export async function searchEvidence(
     similarity: number;
   }[];
 }> {
+  const k = kinds?.length ? kinds : undefined;
   const [vec] = await ctx.embed([query], "query");
-  const hits = await ctx.store.searchDocs(
-    vec,
-    5,
-    kinds?.length ? kinds : undefined,
-  );
+  let hits = await ctx.store.searchDocs(vec, EVIDENCE_K, k);
+  // 문장으로 된 질의(「콜라겐 화장품 피부 흡수 효과」)는 엉뚱한 문서(레티놀이 콜라겐을 늘린다)를 먼저 준다.
+  // 질의에 성분이 있는데 찾은 문서 어디에도 그 성분이 없으면 성분 이름(쓴 말·흔한 이름·전성분 표기)만으로 한 번 더 찾는다
+  const ings = spokenIngredients(query);
+  const mentions = (h: { title: string; content: string }) => {
+    const t = `${h.title} ${h.content}`.normalize("NFC").toLowerCase();
+    return ings.some((n) => [n.said, n.name, ...n.incis].some((w) => w && t.includes(w.toLowerCase())));
+  };
+  if (ings.length && !hits.some(mentions)) {
+    const words = [...new Set(ings.flatMap((n) => [n.said, n.name, ...n.incis.slice(0, 2)]))].join(" ");
+    const [v2] = await ctx.embed([words], "query");
+    const more = await ctx.store.searchDocs(v2, EVIDENCE_K, k);
+    const seen = new Set<string>();
+    hits = [...more.filter(mentions), ...hits, ...more]
+      .filter((h) => !seen.has(h.id) && !!seen.add(h.id))
+      .slice(0, EVIDENCE_K);
+  }
   return {
     hits: hits.map((h) => ({
       docId: h.docId,
@@ -853,9 +881,14 @@ function nameOfIncis(incis: string[]): string {
  * 겹치는 이름은 긴 것을 쓴다(「레티노이드」 안의 「레티놀」을 따로 세지 않는다)
  */
 export function ingredientsIn(text: string): NamedIng[] {
+  return spokenIngredients(text).map(({ name, incis }) => ({ name, incis }));
+}
+
+/** ingredientsIn 과 같고, 글에 실제로 쓰인 말(said, 「콜라겐」)도 준다. 안내 문장은 사용자가 쓴 말로 되받는다 */
+export function spokenIngredients(text: string): (NamedIng & { said: string })[] {
   const t = text.normalize("NFC").replace(/\s+/g, "").toLowerCase();
   const taken: [number, number][] = [];
-  const hits: { at: number; incis: string[] }[] = [];
+  const hits: { at: number; incis: string[]; k: string }[] = [];
   for (const k of ING_KEYS) {
     let from = 0;
     for (;;) {
@@ -866,13 +899,13 @@ export function ingredientsIn(text: string): NamedIng[] {
       if (/^[a-z]+$/.test(k) && (/[a-z]/.test(t[at - 1] ?? "") || /[a-z]/.test(t[at + k.length] ?? ""))) continue;
       if (taken.some(([s, e]) => at < e && at + k.length > s)) continue;
       taken.push([at, at + k.length]);
-      hits.push({ at, incis: normalizeIngredient(k) });
+      hits.push({ at, incis: normalizeIngredient(k), k });
     }
   }
-  const out: NamedIng[] = [];
+  const out: (NamedIng & { said: string })[] = [];
   for (const h of hits.sort((a, b) => a.at - b.at)) {
     const name = nameOfIncis(h.incis);
-    if (!out.some((o) => o.name === name)) out.push({ name, incis: h.incis });
+    if (!out.some((o) => o.name === name)) out.push({ name, incis: h.incis, said: h.k });
   }
   return out;
 }

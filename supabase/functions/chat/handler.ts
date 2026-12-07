@@ -467,7 +467,10 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
       }
     }
     const lastPart = history.at(-1)!.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n");
-    const ctx: ToolCtx = { store, embed: deps.llm?.embed ?? noKeyEmbed, rules: new Set(rules), question: lastPart };
+    // 이 대화에서 사용자가 쓴 글 전부. 사용자가 말한 조건(알코올 없는 등)만 avoid 로 받는 데 쓴다
+    const asked = history.filter((m) => m.role === "user")
+      .map((m) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n")).join("\n");
+    const ctx: ToolCtx = { store, embed: deps.llm?.embed ?? noKeyEmbed, rules: new Set(rules), question: lastPart, asked };
     const graph = buildGraph({
       model: deps.llm?.model ?? noKeyModel,
       checker: deps.llm?.checker ?? noKeyModel,

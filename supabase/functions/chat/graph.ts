@@ -66,7 +66,7 @@ import { ASK_OPTIONS } from "../_shared/core/mod.ts";
 import type { CareState } from "../_shared/core/mod.ts";
 import { asksAboutService, dermReasonOf, readAskAnswer, safetyRoute, useAsk } from "./router.ts";
 import type { DermReason, Route, UseAsk } from "./router.ts";
-import { careFor, checkIngredients, inciListOf, ingredientsIn, ingredientUse, josa, makeTools } from "./tools.ts";
+import { careFor, checkIngredients, inciListOf, ingredientUse, josa, makeTools, spokenIngredients } from "./tools.ts";
 import type { ToolCtx } from "./tools.ts";
 import {
   ABOUT_TEXT,
@@ -98,6 +98,7 @@ const NOT_A_CLAIM: RegExp[] = [
   /안전\s*규칙만\s*(본|봤|적용|확인)/,
   /고민에\s*쓰는\s*성분.{0,20}(없어요|들어\s*있지\s*않)/,
   /낫는다고는?\s*(할|말할)\s*수\s*없/,
+  /(연구\s*)?근거(는|가)?\s*이\s*앱\s*자료에\s*없/,
 ];
 // 숫자가 없는 진료 권유(「심하면 피부과에 가세요」). 수치가 붙으면 주장이라 검사기 판단을 따른다
 const SEE_DOCTOR = /피부과|의사|약사|진료/;
@@ -188,6 +189,53 @@ export function baselessFigures(text: string, pool: string): string[] {
   });
 }
 
+// 비교(더·덜·~보다)·허락(써도 돼요)·권고(~하세요, ~는 게 좋아요) 문장. 근거 문서나 규칙 결과에 같은 주장이 있어야 한다
+const COMPARE = /(?:^|\s)(더|덜)\s+([가-힣]+)|[가-힣A-Za-z0-9]보다\s/;
+const PERMIT = /(써도|발라도|해도|사용해도|섞어도)\s*(돼|괜찮)/;
+const ADVISE = /(세요|게\s*좋|면\s*좋|편이에요|하는\s*게\s*나|꼭\s|(발라|써)요[.!]?$)/;
+/** 때를 말하는 낱말. 규칙 결과가 am·pm 칸으로 주면(checkRoutine) 글에 「아침」이 없어도 받쳐진 것으로 본다 */
+const TIME_STEM: Record<string, RegExp> = { "아침": /"am":|"slot":"(am|both)"/, "저녁": /"pm":|"slot":"(pm|both)"/ };
+/** 술어·이음말이라 「같은 주장」을 가르는 데 쓰지 않는 낱말(앞 두 글자) */
+const ADVICE_STOP = new Set([
+  "좋아", "좋은", "돼요", "되요", "괜찮", "하세", "해요", "편이", "있어", "없어", "이에", "예요", "그리", "하지", "다만", "또는",
+  "그래", "그러", "이런", "그런", "제품", "성분", "피부", "사용", "쓰는", "쓰면", "써도", "써요", "발라", "바르", "하면", "하는",
+  "해도", "같이", "함께", "모두", "꼭", "가장", "조금", "더", "덜", "것이", "거예", "게", "때는", "때문", "경우", "수", "있는",
+  "섞어", "사용해", "고르", "골라", "챙기", "주세", "보세", "드려", "있으", "됩니", "줘요", "주는",
+  // 앞 대화를 가리키는 말
+  "앞에", "앞서", "말한", "말씀", "이거", "그거", "방금", "위에", "아까",
+]);
+const PARTICLE = /(이랑|에서는|에서|에는|으로|보다|하고|까지|부터|처럼|은|는|이|가|을|를|에|로|와|과|랑|도|만|의)$/;
+
+/** 문장의 내용 낱말(조사를 떼고 앞 두 글자). 술어·이음말은 뺀다 */
+function claimStems(sentence: string): string[] {
+  return sentence.normalize("NFC").split(/[\s,·/()「」.!?~-]+/)
+    .map((w) => w.replace(/[^가-힣A-Za-z0-9%]/g, "").replace(PARTICLE, ""))
+    .filter((w) => w.length >= 2 && /[가-힣A-Za-z]/.test(w))
+    .map((w) => w.slice(0, 2))
+    .filter((s) => !ADVICE_STOP.has(s));
+}
+
+/**
+ * 비교·허락·권고 문장인데 근거 문서·규칙 결과(pool)에 같은 주장이 없는 문장. 검사기(LLM)의 판정이 흔들려서 코드로 대조한다
+ * (2026-12-08 시찰: 「유도체가 더 순해요」, 근거 없는 조합에 「같이 써도 돼요」, 레티놀 답에 「다음 날 선크림을 바르는 게 좋아요」가
+ * 검사를 통과했다). 같은 주장으로 보는 기준: 내용 낱말이 모두 pool 에 있고, 비교면 「더 ○○」, 같이 쓰기 허락이면 「같이 써도 돼」가 pool 에 있다
+ */
+export function baselessAdvice(text: string, pool: string): string[] {
+  const p = squash(pool);
+  return text.normalize("NFC").split(/\r?\n/).flatMap(splitSentences).filter((x) => {
+    const t = x.replace(/^\s*-\s*/, "");
+    const cmp = t.match(COMPARE);
+    const permit = PERMIT.test(t);
+    if (!cmp && !permit && !ADVISE.test(t)) return false;
+    // 모른다·없다는 안내, 서비스 사용법, 진료 권유, 출처 줄은 주장이 아니다
+    if (/^출처\s*[:：]/.test(t) || SAYS_UNKNOWN.test(t) || NOT_A_CLAIM.some((re) => re.test(t))) return false;
+    if (SEE_DOCTOR.test(t) && !/\d/.test(t)) return false;
+    if (cmp?.[1] && !p.includes(`${cmp[1]}${cmp[2].slice(0, 1)}`)) return true;
+    if (permit && /같이|함께|섞어|랑|하고/.test(t) && !/(같이|함께)(써도|발라도|사용해도|섞어도)(돼|괜찮)/.test(p)) return true;
+    return claimStems(t).some((s) => !p.includes(s) && !(TIME_STEM[s]?.test(pool)));
+  });
+}
+
 // 답에 나오면 안 되는 내부 낱말·지시문 조각. 프롬프트로 막아도 새어서(「출처: 도구 결과」, 「전성분은 결과에 없어요」,
 // 「그 뒤에 … 밝히고 보여 준다」) 그 문장을 코드로 잡아 지운다
 const LEAK = /도구|조회\s*결과|결과에\s*(없|있|적힌|포함|나와)|(?<![A-Za-z])(pass|cut|rulesOn|applied|inci|avoid|maxPrice|findProducts|findCategory|getProduct|searchEvidence|checkRoutine|checkIngredients|careFor|concernIngredients)(?![A-Za-z])|(한다|않는다|준다|쓴다|넣는다|말한다|부른다)\.?\s*$/;
@@ -232,10 +280,91 @@ export const SCRUB_FALLBACK = "근거를 찾지 못했어요. 성분 이름이�
  * 고정 안내(SCRUB_FALLBACK)를 질문에 맞게: 질문에 성분 이름이 있으면 「성분 이름을 넣어 다시」라고 하지 않고 그 이름을 되받는다
  * (2026-12-08 재시찰: 「살리실산 아침에 써도 돼?」에 「성분 이름을 넣어 다시 물어봐 주세요」)
  */
-export function fallbackFor(question: string): string {
-  const names = ingredientsIn(question).map((n) => n.name).slice(0, 2);
-  if (!names.length) return SCRUB_FALLBACK;
-  return `${names.join("·")}에 대해 물어본 내용은 근거를 찾지 못했어요. ${josa(names[0], "이", "가")} 어디에 효과가 있는지, 아침·저녁 언제 쓰는지, 든 제품은 찾아 드릴 수 있어요.`;
+export function fallbackFor(
+  question: string,
+  /** knowledge: 효과·근거·사용법을 묻는 길. evidence: 이번 턴 도구 결과(JSON 글들). 관련해 확인된 문장을 고른다 */
+  opts: { knowledge?: boolean; evidence?: string[] } = {},
+): string {
+  const ings = spokenIngredients(question).slice(0, 2);
+  // 사용자가 쓴 말(「콜라겐」)로 되받는다. 영어가 섞인 말(bha, 비타민c 는 소문자로 읽힌다)은 흔한 이름으로
+  const shown = (n: { said: string; name: string }) => (/^[가-힣]+$/.test(n.said) ? n.said : n.name);
+  const names = ings.map(shown);
+  if (!opts.knowledge) {
+    if (!names.length) return SCRUB_FALLBACK;
+    return `${names.join("·")}에 대해 물어본 내용은 근거를 찾지 못했어요. ${josa(names[0], "이", "가")} 든 제품은 찾아 드릴 수 있어요.`;
+  }
+  const lines = [NO_EVIDENCE_TEXT];
+  const related = relatedFact(ings, opts.evidence ?? []);
+  if (related) lines.push(`${related.name}에 대해 확인된 것은 이래요. ${related.sentence}`);
+  lines.push(
+    names.length
+      ? `${josa(names[0], "이", "가")} 든 제품은 찾아 드릴 수 있어요. 효과가 궁금하면 성분 이름과 고민(보습, 주름 등)을 같이 넣어 다시 물어봐 주세요.`
+      : "성분 이름이나 제품 이름을 넣어 다시 물어봐 주세요.",
+  );
+  if (related) lines.push("", `출처: ${related.title} ${related.url}`);
+  return lines.join("\n");
+}
+
+/** 근거 문서가 없는 지식 질문의 첫 문장 */
+export const NO_EVIDENCE_TEXT = "이 질문에 대한 연구 근거는 이 앱 자료에 없어요.";
+
+/**
+ * 이번 턴에 찾은 근거 문서 가운데 질문의 성분을 다룬 성분 비서 정리(service)의 첫 문장. 문서 문장을 그대로 옮기므로 지어낸 말이 없다.
+ * 없으면 null(관련 문장을 쓰지 않는다)
+ */
+export function relatedFact(
+  ings: { name: string; said: string; incis: string[] }[],
+  evidence: string[],
+): { name: string; sentence: string; title: string; url: string } | null {
+  for (const raw of evidence) {
+    let hits: { kind?: string; title?: string; url?: string; content?: string }[] = [];
+    try {
+      const j = JSON.parse(raw);
+      if (Array.isArray(j?.hits)) hits = j.hits;
+    } catch {
+      continue;
+    }
+    for (const h of hits) {
+      if (h.kind !== "service" || !h.title || !h.url || !h.content) continue;
+      for (const n of ings) {
+        const words = [n.said, n.name, ...n.incis].filter((w) => w && /[가-힣]/.test(w));
+        if (!words.some((w) => h.title!.includes(w))) continue;
+        // 「이름: 설명」 꼴이면 설명만, 근거 정리면 이름 줄 다음 첫 문장
+        const body = h.content.replace(/^[^:\n]{1,40}:\s*/, "").replace(/\s+/g, " ");
+        const sentence = splitSentences(body).find((s) => /요\.$/.test(s) && s.length <= 120 && !/\d/.test(s));
+        if (sentence) return { name: /^[가-힣]+$/.test(n.said) ? n.said : n.name, sentence, title: h.title, url: h.url };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * 뜻이 같은 문장(공백을 빼고 맞춰 Dice 0.8 이상이거나 앞 문장 안에 든 문장)을 한 번만 남긴다. 목록 줄(- )과 출처 줄은 그대로 둔다.
+ * 지운 것이 없으면 받은 글을 그대로 돌려준다(2026-12-08 시찰: 「나이아신아마이드는 아침·저녁 어느 때나 써도 되고…」가 한 답에 두 번)
+ */
+export const DUP_DICE = 0.8;
+export function dedupeSentences(text: string): string {
+  // 첫 낱말(주어)이 다르면 말이 비슷해도 다른 문장이다(「판테놀을 … 근거는 찾지 못했어요」, 「세라마이드를 … 근거는 찾지 못했어요」)
+  const subject = (s: string) => (s.trim().split(/\s+/)[0] ?? "").replace(/[^가-힣A-Za-z0-9]/g, "").replace(PARTICLE, "");
+  const kept: { q: string; sub: string }[] = [];
+  let dropped = false;
+  const lines = text.normalize("NFC").split(/\r?\n/).map((line) => {
+    if (/^\s*-\s/.test(line) || /^\s*출처\s*[:：]/.test(line)) return line;
+    const ss = splitSentences(line);
+    const keep = ss.filter((s) => {
+      const q = squash(s);
+      const sub = subject(s);
+      const dup = q.length >= 6 &&
+        kept.some((k) => k.q === q || (q.length >= 10 && k.q.includes(q)) || (k.sub === sub && dice(k.q, q) >= DUP_DICE));
+      if (dup) dropped = true;
+      else kept.push({ q, sub });
+      return !dup;
+    });
+    return keep.length === ss.length ? line : keep.join(" ");
+  });
+  if (!dropped) return text;
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /**
@@ -290,6 +419,8 @@ export const GraphState = Annotation.Root({
   lostLead: Annotation<boolean | undefined>(),
   /** 답이 비었다(두 번 불러도 빈 답, 또는 빈 다시 쓰기). fallback 노드가 고정 안내로 끝낸다 */
   empty: Annotation<boolean>({ reducer: (_a, b) => b, default: () => false }),
+  /** 첫 근거 검사에서 코드 대조(baselessAdvice)에만 걸렸다. 다시 쓰기 없이 scrub 노드가 그 문장을 지운다 */
+  adviceOnly: Annotation<boolean>({ reducer: (_a, b) => b, default: () => false }),
 });
 type S = typeof GraphState.State;
 type Cfg = LangGraphRunnableConfig;
@@ -500,6 +631,21 @@ export function withUseNote(text: string, use: { note?: string } | undefined): s
   return [...lines.slice(0, src), line, "", ...lines.slice(src)].join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
+/**
+ * 고민 규칙으로 사용자가 말하지 않은 조건(붉은기·민감 → 향료)을 걸렀는데 답이 그 까닭(autoAvoid.why)을 빠뜨렸으면 첫 문장 뒤에 붙인다.
+ * 모델이 스스로 거른 것처럼 보이지 않게 한다(2026-12-08 시찰: 「민감성 선크림」)
+ */
+export function withAutoAvoid(text: string, evidence: string): string {
+  const why = [...evidence.matchAll(/"autoAvoid":\{"names":\[[^\]]*\],"why":"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).at(-1);
+  if (!why || squash(text).includes(squash(why)) || /고민이라\s*향/.test(text)) return text;
+  const lines = text.split(/\r?\n/);
+  const i = lines.findIndex((l) => l.trim());
+  if (i < 0) return text;
+  const ss = splitSentences(lines[i]);
+  lines[i] = [ss[0], `${why}.`, ...ss.slice(1)].join(" ");
+  return lines.join("\n");
+}
+
 /** 문장이 받쳐지지 않는 항목 u 와 맞나(scrubText 와 같은 기준) */
 function sameClaim(sentence: string, u: string): boolean {
   const [a, b] = [squash(sentence), squash(u)];
@@ -647,18 +793,25 @@ export function buildGraph(deps: GraphDeps) {
       new HumanMessage(`답:\n${wrapData("답", textOf(draft))}\n\n도구 결과:\n${evidence}`),
     ];
     const r = await groundModel.invoke(input, config) as { unsupported?: string[] };
+    const advice = baselessAdvice(textOf(draft), evidence);
     const found = [
       ...dropNonClaims(Array.isArray(r?.unsupported) ? r.unsupported.map(String) : [], evidence),
       ...baselessPassClaims(textOf(draft), evidence),
       ...baselessFigures(textOf(draft), `${evidence}\n${lastUserText(s.messages)}`),
       ...internalLeaks(textOf(draft)),
       ...wrongCounts(textOf(draft), evidence),
+      ...advice,
     ];
     // 첫 검사에서 잡힌 문장이 다시 쓴 답에 그대로 남아 있으면 두 번째 검사가 놓쳐도 받쳐지지 않은 것으로 둔다
     // (2026-12-07 실측: 다시 쓰기가 글을 안 고치고 돌려줬는데 두 번째 검사가 같은 글을 통과시켰다)
     const sentences = textOf(draft).normalize("NFC").split(/\r?\n/).flatMap(splitSentences);
     const still = s.rewrites >= 1 ? s.flagged.filter((u) => sentences.some((x) => sameClaim(x, u))) : [];
     const unsupported = [...new Set([...found, ...still])];
+    // 코드 대조(비교·허락·권고)에만 걸렸으면 다시 쓰기(LLM)를 거치지 않고 그 문장만 지운다. 다시 쓰기가 목록 줄마다
+    // 새 문장을 붙여 오히려 고정 안내로 끝난 일이 있었다(2026-12-08 실측: 「화끈거리지 않는 비타민C 세럼」)
+    if (s.rewrites === 0 && unsupported.length && unsupported.every((u) => advice.includes(u))) {
+      return { unsupported, adviceOnly: true };
+    }
     // 다시 쓴 답도 실패하면 scrub 노드가 지운 결과를 보낸다. 여기서는 보내지 않는다
     if (unsupported.length && s.rewrites >= 1) return { unsupported };
     const lead = unsupported.length === 0 ? finalText(s, draft) : undefined;
@@ -722,7 +875,7 @@ export function buildGraph(deps: GraphDeps) {
   function finalText(s: S, answer: BaseMessage): string | undefined {
     const text = textOf(answer);
     const led = s.replaces && s.lostLead && asksKnowledge(s.route) ? withLead(text) : text;
-    const fixed = withUseNote(led, s.use);
+    const fixed = dedupeSentences(withAutoAvoid(withUseNote(led, s.use), s.toolResults.join("\n")));
     return fixed === text ? undefined : fixed;
   }
 
@@ -733,7 +886,9 @@ export function buildGraph(deps: GraphDeps) {
       noLead: !asksKnowledge(s.route),
     });
     const { dropped, fallback } = scrubbed;
-    const text = fallback ? fallbackFor(lastUserText(s.messages)) : scrubbed.text;
+    const text = fallback
+      ? fallbackFor(lastUserText(s.messages), { knowledge: asksKnowledge(s.route), evidence: s.toolResults })
+      : dedupeSentences(withAutoAvoid(scrubbed.text, s.toolResults.join("\n")));
     config.writer?.({
       type: "ground",
       id: `ground-${answer.id}`,
@@ -759,7 +914,8 @@ export function buildGraph(deps: GraphDeps) {
       id: `ground-${id}`,
       data: { draftId: id, ...(s.replaces ? { replaces: s.replaces } : {}), pass: true, unsupported: [], fixed: true },
     });
-    return { messages: [new AIMessageChunk({ content: fallbackFor(lastUserText(s.messages)), id })], empty: false };
+    const text = fallbackFor(lastUserText(s.messages), { knowledge: asksKnowledge(s.route), evidence: s.toolResults });
+    return { messages: [new AIMessageChunk({ content: text, id })], empty: false };
   }
 
   const afterClassify = (s: S) => {
@@ -778,7 +934,7 @@ export function buildGraph(deps: GraphDeps) {
     return last?.tool_calls?.length ? "tools" : "ground";
   };
   const afterRewrite = (s: S) => (s.empty ? "fallback" : "ground");
-  const afterGround = (s: S) => (!s.unsupported.length ? END : s.rewrites < 1 ? "rewrite" : "scrub");
+  const afterGround = (s: S) => (!s.unsupported.length ? END : s.adviceOnly || s.rewrites >= 1 ? "scrub" : "rewrite");
 
   return new StateGraph(GraphState)
     .addNode("classify", classify)
