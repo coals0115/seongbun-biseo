@@ -3,7 +3,7 @@
 // 근거 정리가 있는 성분은 그 한 줄과 근거 세기를 바로 아래에 붙인다(성분 화면 머리와 같은 글)
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { activeRules, commonNameOf, formIndex, ING, ruleMatches, RULES, TOPIC, topicOfInci, type Rule } from "@core/mod.ts";
+import { activeRules, AVOID, commonNameOf, formIndex, ING, ruleMatches, RULES, TOPIC, topicOfInci, type Rule } from "@core/mod.ts";
 import { useIngInfo } from "../data/ingInfo";
 import { easyFromName, easyPurposes } from "../data/purposeEasy";
 import { useAppData } from "../state";
@@ -27,7 +27,11 @@ export function topicIdFor(name: string): string | null {
 /** 걸린 기준을 내 말로: 제외 기준은 「피하기로 한」, 감점 기준은 「피하고 싶은」, 끌 수 없는 안전 규칙은 따로 */
 export function ruleHitText(rule: Rule): string {
   if (rule.locked) return `항상 보는 안전 규칙에 걸리는 성분이에요(${rule.label})`;
-  return `${rule.kind === "out" ? "내가 피하기로 한" : "내가 피하고 싶은"} 성분이에요(${rule.label})`;
+  // 「(향료·착향제·에센셜오일 제외)」처럼 기준 이름을 괄호에 넣으면 「이것들은 빼고」로 읽힌다. 내가 고른 문구로 적는다
+  const mine = AVOID.find((a) => a.rule === rule.id)?.text;
+  const head = `${rule.kind === "out" ? "내가 피하기로 한" : "내가 피하고 싶은"} 성분이에요`;
+  // 내가 직접 넣은 성분이면 덧붙일 말이 없다
+  return rule.id.startsWith("x:") ? head : `${head} · ${mine ?? rule.label}`;
 }
 
 /**

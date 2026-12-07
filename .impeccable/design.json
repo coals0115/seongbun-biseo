@@ -1,57 +1,175 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-07T15:33:53Z",
+  "generatedAt": "2026-12-08T00:00:00Z",
   "title": "Design System: 성분 비서",
   "extensions": {
     "colorMeta": {
-      "paper": { "role": "neutral", "displayName": "종이", "canonical": "#FFFFFF", "dark": "#111214", "cssVar": "--bg", "tonalRamp": ["#1A1B1E", "#3A3E45", "#656C76", "#959BA4", "#D5D8DD", "#ECEDF0", "#F4F5F7", "#FFFFFF"] },
-      "band": { "role": "neutral", "displayName": "띠", "canonical": "#F2F3F5", "dark": "#060607", "cssVar": "--band", "tonalRamp": ["#1E2023", "#3A3E45", "#5E646C", "#8A9099", "#B9BDC4", "#DDE0E4", "#F2F3F5", "#FAFAFB"] },
-      "fill": { "role": "neutral", "displayName": "회색 칸", "canonical": "#F4F5F7", "dark": "#1E2023", "cssVar": "--fill", "tonalRamp": ["#1E2023", "#3A3E45", "#5E646C", "#8A9099", "#B9BDC4", "#E8EAED", "#F4F5F7", "#FBFBFC"] },
-      "fill-strong": { "role": "neutral", "displayName": "진한 회색 칸", "canonical": "#E8EAED", "dark": "#2B2E33", "cssVar": "--fill2", "tonalRamp": ["#2B2E33", "#3A3E45", "#5E646C", "#8A9099", "#B9BDC4", "#D5D8DD", "#E8EAED", "#F4F5F7"] },
-      "hairline": { "role": "neutral", "displayName": "머리카락 괘선", "canonical": "#ECEDF0", "dark": "#23252A", "cssVar": "--line", "tonalRamp": ["#23252A", "#3A3E45", "#5E646C", "#8A9099", "#B9BDC4", "#D5D8DD", "#ECEDF0", "#F7F7F9"] },
-      "rule-line": { "role": "neutral", "displayName": "테두리 괘선", "canonical": "#D5D8DD", "dark": "#3A3E45", "cssVar": "--line2", "tonalRamp": ["#23252A", "#3A3E45", "#5E646C", "#8A9099", "#B9BDC4", "#D5D8DD", "#ECEDF0", "#F7F7F9"] },
-      "ink": { "role": "primary", "displayName": "먹색", "canonical": "#111317", "dark": "#F2F3F5", "cssVar": "--ink / --t1", "tonalRamp": ["#111317", "#2A2E35", "#41464F", "#656C76", "#959BA4", "#C3C7CD", "#E8EAED", "#F7F8F9"] },
-      "text-2": { "role": "neutral", "displayName": "설명 글자", "canonical": "#41464F", "dark": "#C7CBD2", "cssVar": "--t2", "tonalRamp": ["#111317", "#2A2E35", "#41464F", "#656C76", "#959BA4", "#C3C7CD", "#E8EAED", "#F7F8F9"] },
-      "text-3": { "role": "neutral", "displayName": "보조 글자", "canonical": "#656C76", "dark": "#A0A6AF", "cssVar": "--t3", "tonalRamp": ["#111317", "#2A2E35", "#41464F", "#656C76", "#959BA4", "#C3C7CD", "#E8EAED", "#F7F8F9"] },
-      "text-4": { "role": "neutral", "displayName": "장식 글자", "canonical": "#959BA4", "dark": "#6F757E", "cssVar": "--t4", "tonalRamp": ["#111317", "#2A2E35", "#41464F", "#656C76", "#959BA4", "#C3C7CD", "#E8EAED", "#F7F8F9"] },
-      "on-ink": { "role": "neutral", "displayName": "먹색 위 글자", "canonical": "#FFFFFF", "dark": "#111214", "cssVar": "--on-ink" },
-      "mine": { "role": "secondary", "displayName": "내 것 코발트", "canonical": "#2546D0", "dark": "#93A8FF", "cssVar": "--mine", "tonalRamp": ["#0B0F24", "#1B2246", "#1E3699", "#2546D0", "#5C78E6", "#93A8FF", "#C9D4FF", "#EDF1FF"] },
-      "mine-soft": { "role": "secondary", "displayName": "내 것 옅은 판", "canonical": "#EDF1FF", "dark": "#1B2246", "cssVar": "--mine-soft" },
-      "on-mine": { "role": "secondary", "displayName": "코발트 위 글자", "canonical": "#FFFFFF", "dark": "#0B0F24", "cssVar": "--on-mine" },
-      "pass": { "role": "tertiary", "displayName": "통과 초록", "canonical": "#0A7A45", "dark": "#45D18F", "cssVar": "--pass", "tonalRamp": ["#0F2A1C", "#0A4D2D", "#0A7A45", "#1E9E62", "#45D18F", "#86E3B6", "#C4F0DA", "#E5F5EC"] },
-      "pass-soft": { "role": "tertiary", "displayName": "통과 옅은 판", "canonical": "#E5F5EC", "dark": "#0F2A1C", "cssVar": "--pass-soft" },
-      "cut": { "role": "tertiary", "displayName": "감점 호박", "canonical": "#9E4E00", "dark": "#FFB24D", "cssVar": "--cut", "tonalRamp": ["#33240D", "#663300", "#9E4E00", "#C96A00", "#F08C1A", "#FFB24D", "#FFD49A", "#FFF0DC"] },
-      "cut-soft": { "role": "tertiary", "displayName": "감점 옅은 판", "canonical": "#FFF0DC", "dark": "#33240D", "cssVar": "--cut-soft" },
-      "out": { "role": "tertiary", "displayName": "제외 빨강", "canonical": "#CC1B2B", "dark": "#FF6E7B", "cssVar": "--out", "tonalRamp": ["#3A161B", "#7A111B", "#A8131F", "#CC1B2B", "#E84553", "#FF6E7B", "#FFB3BA", "#FFEDEF"] },
-      "out-soft": { "role": "tertiary", "displayName": "제외 옅은 판", "canonical": "#FFEDEF", "dark": "#3A161B", "cssVar": "--out-soft" },
-      "toast": { "role": "neutral", "displayName": "알림 바탕", "canonical": "#1E2228", "dark": "#2B2E33", "cssVar": "--toast" }
+      "background": {
+        "role": "neutral",
+        "displayName": "회색 바탕",
+        "canonical": "#F2F4F6",
+        "dark": "#101013",
+        "cssVar": "--bg"
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "흰 카드",
+        "canonical": "#FFFFFF",
+        "dark": "#1C1C22",
+        "cssVar": "--card"
+      },
+      "fill": {
+        "role": "neutral",
+        "displayName": "회색 면",
+        "canonical": "#F2F4F6",
+        "dark": "#2A2A32",
+        "cssVar": "--fill"
+      },
+      "fill-strong": {
+        "role": "neutral",
+        "displayName": "진한 회색 면",
+        "canonical": "#E5E8EB",
+        "dark": "#3A3A44",
+        "cssVar": "--fill2"
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "구분선",
+        "canonical": "#EEF0F2",
+        "dark": "#2A2A32",
+        "cssVar": "--line"
+      },
+      "text-1": {
+        "role": "neutral",
+        "displayName": "글자 1",
+        "canonical": "#191F28",
+        "dark": "#F2F3F5",
+        "cssVar": "--t1"
+      },
+      "text-2": {
+        "role": "neutral",
+        "displayName": "글자 2",
+        "canonical": "#4E5968",
+        "dark": "#C3C8D0",
+        "cssVar": "--t2"
+      },
+      "text-3": {
+        "role": "neutral",
+        "displayName": "글자 3",
+        "canonical": "#606B79",
+        "dark": "#9EA5B0",
+        "cssVar": "--t3"
+      },
+      "text-4": {
+        "role": "neutral",
+        "displayName": "글자 4(장식만)",
+        "canonical": "#8B95A1",
+        "dark": "#858C97",
+        "cssVar": "--t4"
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "검정(누르는 것·고른 것)",
+        "canonical": "#191F28",
+        "dark": "#F2F3F5",
+        "cssVar": "--accent"
+      },
+      "mine": {
+        "role": "secondary",
+        "displayName": "파랑(눈여겨볼 성분만)",
+        "canonical": "#1B64DA",
+        "dark": "#64A8FF",
+        "cssVar": "--mine"
+      },
+      "pass": {
+        "role": "tertiary",
+        "displayName": "통과",
+        "canonical": "#007A48",
+        "dark": "#3DD68C",
+        "cssVar": "--pass"
+      },
+      "cut": {
+        "role": "tertiary",
+        "displayName": "감점",
+        "canonical": "#A35600",
+        "dark": "#FFB14A",
+        "cssVar": "--cut"
+      },
+      "out": {
+        "role": "tertiary",
+        "displayName": "제외",
+        "canonical": "#D22030",
+        "dark": "#FF6B78",
+        "cssVar": "--out"
+      }
     },
     "typographyMeta": {
-      "display": { "displayName": "Display", "purpose": "시작 화면 첫 문장 한 곳." },
-      "headline": { "displayName": "Headline", "purpose": "화면 제목(홈 질문 28px, 고민 화면 26px, 성분 이름 28px)." },
-      "verdict": { "displayName": "Verdict", "purpose": "표시 칸 결론 한 문장. 판정색이나 코발트로 칠한다." },
-      "title": { "displayName": "Title", "purpose": "구역 제목, 접는 구역 머리, 시트 제목." },
-      "body": { "displayName": "Body", "purpose": "본문. 설명 문단은 14px, 줄 간격 1.6." },
-      "row-name": { "displayName": "Row name", "purpose": "제품 이름, 두 줄에서 자른다." },
-      "label": { "displayName": "Label", "purpose": "표시 칸 항목 열, 구역 안 작은 제목." },
-      "meta": { "displayName": "Meta", "purpose": "맞는 점·걸린 점 줄, 출처, 기준일." },
-      "stamp": { "displayName": "Stamp", "purpose": "판정 도장과 종류 태그." }
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "화면 제목·홈 질문·시작 화면 제목, 24-26px 700."
+      },
+      "verdict": {
+        "displayName": "Verdict",
+        "purpose": "요약 카드의 판정 한 문장, 20px 700, 판정색."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "카드 제목·시트 제목, 17-19px 700."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "본문 15px."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "보조 글·맞는 점·걸린 점 줄, 13px 회색."
+      },
+      "stamp": {
+        "displayName": "Stamp",
+        "purpose": "판정 도장·태그, 12px 600, 옅은 면."
+      }
     },
     "shadows": [
-      { "name": "float", "value": "0 10px 30px rgba(17,19,23,.16)", "dark": "0 10px 30px rgba(0,0,0,.55)", "purpose": "아래 알림과 물어보기 실패 띠에만." },
-      { "name": "knob", "value": "0 1px 3px rgba(0,0,0,.22)", "purpose": "스위치 손잡이에만." },
-      { "name": "photo-edge", "value": "inset 0 0 0 1px rgba(17,19,23,.05)", "purpose": "사진이 든 사진 칸의 가장자리." },
-      { "name": "rule-border", "value": "inset 0 0 0 1px var(--line2)", "purpose": "칩·둘째 버튼·성분 칸 테두리(그림자 아님)." }
+      {
+        "name": "float",
+        "value": "0 8px 28px rgba(0,27,55,.16)",
+        "dark": "0 8px 28px rgba(0,0,0,.5)",
+        "purpose": "아래 알림과 물어보기 실패 띠에만. 카드에는 그림자가 없다."
+      },
+      {
+        "name": "knob",
+        "value": "0 1px 3px rgba(0,0,0,.2)",
+        "purpose": "스위치 손잡이에만."
+      }
     ],
     "motion": [
-      { "name": "sheet-up", "value": "340ms cubic-bezier(.16,1,.3,1)", "purpose": "시트와 알림이 32% 아래에서 올라온다." },
-      { "name": "fade", "value": "200ms ease-out", "purpose": "시트 뒤 덮개." },
-      { "name": "switch", "value": "220ms cubic-bezier(.2,.8,.2,1)", "purpose": "스위치 손잡이 이동. 바탕색은 200ms." },
-      { "name": "reduced-motion", "value": "animation:none; transition:none", "purpose": "움직임 줄이기 설정이면 모두 끈다." }
+      {
+        "name": "sheet-up",
+        "value": "320ms cubic-bezier(.2,.9,.25,1)",
+        "purpose": "시트가 아래에서 올라온다."
+      },
+      {
+        "name": "fade",
+        "value": "200ms ease-out",
+        "purpose": "시트 뒤 덮개."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation:none; transition:none",
+        "purpose": "움직임 줄이기 설정이면 모두 끈다."
+      }
     ],
     "breakpoints": [
-      { "name": "column", "value": "640px", "purpose": "이상이면 가운데 480px 열 + 바깥 띠 색." },
-      { "name": "devmenu", "value": "760px", "purpose": "데모 메뉴 버튼(앱 밖)이 보인다." }
+      {
+        "name": "column",
+        "value": "640px",
+        "purpose": "이상이면 가운데 480px 열."
+      },
+      {
+        "name": "devmenu",
+        "value": "760px",
+        "purpose": "데모 메뉴 버튼(앱 밖)이 보인다."
+      }
     ]
   },
   "components": [
@@ -59,121 +177,71 @@
       "name": "주 버튼",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "먹색으로 찬 버튼. 한 화면에 하나(담기·다음·시작).",
+      "description": "검정 면을 채운 둥근 버튼. 한 화면에 하나.",
       "html": "<button class=\"ds-btn-primary\">내 루틴에 담기</button>",
-      "css": ".ds-btn-primary{border:0;border-radius:10px;min-height:52px;padding:0 18px;font-size:16px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;justify-content:center;width:100%;background:var(--ink,#111317);color:var(--on-ink,#fff);font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif;cursor:pointer}.ds-btn-primary:focus-visible{outline:2px solid var(--mine,#2546D0);outline-offset:2px}.ds-btn-primary:disabled{background:var(--fill2,#E8EAED);color:var(--t3,#656C76)}"
+      "css": ".ds-btn-primary{border:0;border-radius:14px;min-height:54px;padding:0 18px;font-size:16px;font-weight:600;width:100%;background:var(--accent,#191F28);color:var(--on-accent,#fff);font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif}"
     },
     {
-      "name": "괘선 버튼",
+      "name": "보조 버튼",
       "kind": "button",
-      "refersTo": "button-line",
-      "description": "종이 바탕에 1px 괘선 테두리. 묶음 안 버튼의 기본.",
-      "html": "<button class=\"ds-btn-line\">올리브영에서 보기</button>",
-      "css": ".ds-btn-line{border:0;border-radius:10px;min-height:52px;padding:0 18px;font-size:16px;font-weight:700;letter-spacing:-.02em;width:100%;background:var(--bg,#fff);color:var(--t1,#111317);box-shadow:inset 0 0 0 1px var(--line2,#D5D8DD);font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif;cursor:pointer}.ds-btn-line:focus-visible{outline:2px solid var(--mine,#2546D0);outline-offset:2px}"
+      "refersTo": "button-secondary",
+      "description": "카드 안에서 회색 면, 회색 바탕 위에서 흰 면. 테두리 없음.",
+      "html": "<button class=\"ds-btn-2\">올리브영에서 전성분 보기</button>",
+      "css": ".ds-btn-2{border:0;border-radius:14px;min-height:54px;padding:0 18px;font-size:16px;font-weight:600;width:100%;background:var(--fill,#F2F4F6);color:var(--t1,#191F28);font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif}"
     },
     {
-      "name": "고르는 칩",
+      "name": "칩",
       "kind": "chip",
       "refersTo": "chip",
-      "description": "괘선 테두리 사각. 고르면 코발트(내가 고른 것)로 찬다. 보이는 38px, 누르는 44px.",
-      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">여드름·트러블</button><button aria-pressed=\"false\">건조</button><button aria-pressed=\"false\">미백</button></div>",
-      "css": ".ds-seg{display:flex;flex-wrap:wrap;gap:0 6px}.ds-seg button{border:solid transparent;border-width:3px 0;background-clip:padding-box;background-color:var(--bg,#fff);box-shadow:inset 0 0 0 1px var(--line2,#D5D8DD);color:var(--t1,#111317);border-radius:8px;padding:0 13px;min-height:44px;font-size:14px;font-weight:500;letter-spacing:-.02em;font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif;cursor:pointer}.ds-seg button[aria-pressed=\"true\"]{background-color:var(--mine,#2546D0);box-shadow:none;color:var(--on-mine,#fff);font-weight:700}.ds-seg button:focus-visible{outline:2px solid var(--mine,#2546D0);outline-offset:2px}"
+      "description": "면을 채운 둥근 칩. 고르면 검정 면.",
+      "html": "<button class=\"ds-chip\">건조</button><button class=\"ds-chip\" aria-pressed=\"true\">여드름·트러블</button>",
+      "css": ".ds-chip{border:solid transparent;border-width:3px 0;background-clip:padding-box;background-color:var(--fill,#F2F4F6);color:var(--t2,#4E5968);border-radius:999px;padding:0 13px;min-height:44px;font-size:14px;font-weight:500;font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif}.ds-chip[aria-pressed=true]{background-color:var(--accent,#191F28);color:var(--on-accent,#fff);font-weight:600}"
     },
     {
-      "name": "검색 칸",
-      "kind": "input",
-      "refersTo": "search-field",
-      "description": "테두리 없는 회색 칸 + 오른쪽 먹색 글자 버튼. 포커스는 칸 안쪽 코발트 2px.",
-      "html": "<form class=\"ds-search\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg><input placeholder=\"제품·브랜드·성분 이름\"><button type=\"submit\">검색</button></form>",
-      "css": ".ds-search{display:flex;align-items:center;gap:6px;background:var(--fill,#F4F5F7);border-radius:10px;padding:0 4px 0 14px;min-height:48px}.ds-search:focus-within{box-shadow:inset 0 0 0 2px var(--mine,#2546D0)}.ds-search svg{width:20px;height:20px;color:var(--t2,#41464F);flex:none}.ds-search input{flex:1;min-width:0;border:0;background:none;padding:12px 0;font-size:16px;outline:none;color:var(--t1,#111317);caret-color:var(--mine,#2546D0);font-family:inherit}.ds-search input::placeholder{color:var(--t3,#656C76)}.ds-search button{border:0;background:none;color:var(--t1,#111317);padding:0 12px;height:44px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer}"
+      "name": "카드",
+      "kind": "container",
+      "refersTo": "card",
+      "description": "회색 바탕 위 흰 둥근 카드. 테두리·그림자 없음.",
+      "html": "<section class=\"ds-card\"><b>내 고민</b></section>",
+      "css": ".ds-card{background:var(--card,#fff);border-radius:20px;padding:20px;font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif}"
     },
     {
-      "name": "판정 도장",
-      "kind": "custom",
-      "refersTo": "stamp-out",
-      "description": "판정 낱말을 사각 테두리 안에 찍는다. 판정색은 여기와 걸린 성분에만.",
-      "html": "<span class=\"ds-stamp ds-out\">제외</span> <span class=\"ds-stamp ds-cut\">감점</span> <span class=\"ds-stamp ds-pass\">통과</span>",
-      "css": ".ds-stamp{display:inline-flex;align-items:center;font-size:11.5px;font-weight:800;letter-spacing:-.01em;padding:1px 6px;border-radius:3px;line-height:1.5;white-space:nowrap;box-shadow:inset 0 0 0 1.25px currentColor;font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif}.ds-out{color:var(--out,#CC1B2B);background:var(--out-soft,#FFEDEF)}.ds-cut{color:var(--cut,#9E4E00);background:var(--cut-soft,#FFF0DC)}.ds-pass{color:var(--pass,#0A7A45);background:var(--pass-soft,#E5F5EC)}"
-    },
-    {
-      "name": "제품 한 줄",
-      "kind": "custom",
-      "refersTo": "product-photo",
-      "description": "사진 88px 정사각 회색 칸 | 이름 → 가격 → 맞는 점(코발트) → 걸린 점(도장).",
-      "html": "<button class=\"ds-row\"><span class=\"ds-art\"></span><span class=\"ds-nm\">메디큐브 PDRN 핑크 콜라겐 글로우 젤리 미스트 100ml</span><span class=\"ds-pr\">29,900원 <small>299원/ml</small></span><span class=\"ds-facts\"><span class=\"ds-fact ds-good\"><b>건조</b> · 세라마이드엔피 외 2</span><span class=\"ds-fact\"><span class=\"ds-stamp ds-out\">제외</span><span class=\"ds-hit\">향료</span></span></span></button>",
-      "css": ".ds-row{display:grid;grid-template-columns:88px minmax(0,1fr);gap:0 14px;align-items:start;padding:12px 0;min-height:112px;border:0;background:none;text-align:left;width:100%;color:var(--t1,#111317);font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif;cursor:pointer}.ds-row:focus-visible{outline:2px solid var(--mine,#2546D0);outline-offset:2px}.ds-art{grid-row:1/span 3;width:88px;height:88px;border-radius:6px;background:var(--fill,#F4F5F7)}.ds-nm{font-weight:500;font-size:14.5px;line-height:1.4;letter-spacing:-.02em}.ds-pr{margin-top:3px;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.ds-pr small{font-size:12px;font-weight:500;color:var(--t3,#656C76)}.ds-facts{display:flex;flex-direction:column;gap:3px;margin-top:6px}.ds-fact{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--t3,#656C76)}.ds-good,.ds-good b{color:var(--mine,#2546D0)}.ds-good b{font-weight:700}.ds-hit{color:var(--out,#CC1B2B);font-weight:600}.ds-stamp{display:inline-flex;font-size:11.5px;font-weight:800;padding:1px 6px;border-radius:3px;box-shadow:inset 0 0 0 1.25px currentColor}.ds-out{color:var(--out,#CC1B2B);background:var(--out-soft,#FFEDEF)}"
-    },
-    {
-      "name": "표시 칸",
-      "kind": "card",
-      "refersTo": "fit",
-      "description": "서명 컴포넌트. 먹색 3px 윗괘선, 결론 한 문장 22px + 도장, 항목 열 64px + 내용 열, hairline 칸 구분.",
-      "html": "<section class=\"ds-fit\"><div class=\"ds-fit-top\"><h2 class=\"ds-fit-h\">피하기로 한 성분이 들어 있어요</h2><span class=\"ds-fit-stamp\">제외</span></div><div class=\"ds-fit-sec\"><h3>걸리는 점</h3><ul><li><span class=\"ds-x\">×</span><span><span class=\"ds-fit-t\">레몬그라스잎오일이 들어 있어요</span><span class=\"ds-fit-s\">내가 고른 것: 향이 들어간 건 피하고 싶어요</span></span></li></ul></div><div class=\"ds-fit-sec\"><h3>맞는 점</h3><ul><li><span class=\"ds-v\">✓</span><span><span class=\"ds-fit-t\">건조에 쓰는 성분 3개</span></span></li></ul></div></section>",
-      "css": ".ds-fit{display:flex;flex-direction:column;font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif;color:var(--t1,#111317)}.ds-fit-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 0 16px;border-top:3px solid var(--t1,#111317);border-bottom:1px solid var(--t1,#111317)}.ds-fit-h{margin:0;font-size:22px;line-height:1.38;font-weight:800;letter-spacing:-.04em;color:var(--out,#CC1B2B)}.ds-fit-stamp{margin-top:3px;font-size:14px;font-weight:800;padding:3px 9px;border-radius:3px;color:var(--out,#CC1B2B);box-shadow:inset 0 0 0 2px currentColor;white-space:nowrap}.ds-fit-sec{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 14px;padding:6px 0;border-bottom:1px solid var(--line,#ECEDF0)}.ds-fit-sec h3{margin:0;padding-top:10px;font-size:13px;font-weight:800;letter-spacing:-.02em}.ds-fit-sec ul{list-style:none;margin:0;padding:0}.ds-fit-sec li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 8px;padding:9px 0}.ds-x{color:var(--out,#CC1B2B);font-weight:700}.ds-v{color:var(--mine,#2546D0);font-weight:700}.ds-fit-sec li>span:last-child{display:flex;flex-direction:column;gap:2px}.ds-fit-t{font-size:15px;font-weight:600;line-height:1.45;letter-spacing:-.025em}.ds-fit-s{font-size:13px;line-height:1.5;color:var(--t3,#656C76)}"
-    },
-    {
-      "name": "전성분 목록",
-      "kind": "custom",
-      "refersTo": "inci",
-      "description": "촘촘한 쉼표 목록. 걸린 성분은 판정색 굵은 밑줄, 맞는 성분은 코발트.",
-      "html": "<p class=\"ds-inci\"><span>정제수</span>, <span>글리세린</span>, <span class=\"ds-good\">세라마이드엔피</span>, <span class=\"ds-out\">레몬그라스잎오일</span>, <span class=\"ds-cut\">아이소프로필미리스테이트</span>, <span>부틸렌글라이콜</span></p>",
-      "css": ".ds-inci{margin:0;font-size:13.5px;line-height:2;color:var(--t2,#41464F);letter-spacing:-.02em;font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif}.ds-inci .ds-out{color:var(--out,#CC1B2B);font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}.ds-inci .ds-cut{color:var(--cut,#9E4E00);font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}.ds-inci .ds-good{color:var(--mine,#2546D0);font-weight:700}"
-    },
-    {
-      "name": "아래 탭",
-      "kind": "nav",
-      "refersTo": "tabs",
-      "description": "다섯 칸 탭. 선 아이콘 24px + 11px 글자, 지금 화면은 먹색 700.",
-      "html": "<nav class=\"ds-tabs\"><a class=\"ds-active\" href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"><path d=\"M4 11 12 4l8 7v9h-5v-6H9v6H4z\"/></svg>홈</a><a href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg>검색</a><a href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><path d=\"M4 5h16v11H9l-5 4z\"/></svg>물어보기</a></nav>",
-      "css": ".ds-tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg,#fff);border-top:1px solid var(--line,#ECEDF0);padding:4px;font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif}.ds-tabs a{color:var(--t3,#656C76);font-size:11px;font-weight:500;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none}.ds-tabs svg{width:24px;height:24px}.ds-tabs a.ds-active{color:var(--t1,#111317);font-weight:700}.ds-tabs a:focus-visible{outline:2px solid var(--mine,#2546D0);outline-offset:-2px}"
-    },
-    {
-      "name": "스위치",
-      "kind": "custom",
-      "refersTo": "knob",
-      "description": "켜면 코발트(내 기준). 48×28 알약, 손잡이 0.22초.",
-      "html": "<button class=\"ds-sw\" role=\"switch\" aria-checked=\"true\">향료 피하기<span class=\"ds-knob\"></span></button>",
-      "css": ".ds-sw{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;border:0;background:none;padding:12px 0;font-size:15px;font-weight:600;min-height:56px;color:var(--t1,#111317);font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif;cursor:pointer}.ds-knob{width:48px;height:28px;border-radius:99px;background:var(--fill2,#E8EAED);position:relative;flex:none;transition:background .2s}.ds-knob::after{content:\"\";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .22s cubic-bezier(.2,.8,.2,1)}.ds-sw[aria-checked=\"true\"] .ds-knob{background:var(--mine,#2546D0)}.ds-sw[aria-checked=\"true\"] .ds-knob::after{transform:translateX(20px)}.ds-sw:focus-visible{outline:2px solid var(--mine,#2546D0);outline-offset:2px}"
+      "name": "도장",
+      "kind": "badge",
+      "refersTo": "stamp",
+      "description": "판정 낱말을 옅은 면에. 사진 위 도장은 판정색 면에 흰 글자.",
+      "html": "<span class=\"ds-stamp\">제외</span>",
+      "css": ".ds-stamp{font-size:12px;font-weight:600;padding:2px 7px;border-radius:6px;color:var(--out,#D22030);background:var(--out-soft,#FFEBED);font-family:\"Pretendard Variable\",Pretendard,-apple-system,sans-serif}"
     }
   ],
   "narrative": {
-    "northStar": "표시 칸",
-    "overview": "화장품 상자 뒷면의 표시사항 칸이 사용자의 기준으로 다시 인쇄된다. 판정은 장식 카드에 담기지 않고, 괘선으로 나눈 칸에 적힌다. 항목 이름은 왼쪽 열, 내용은 오른쪽 열이다. 화면은 흰 종이에 먹색 글자를 쓰고, 머리카락 굵기 괘선(1px)과 굵은 윗괘선(3px)으로 칸을 나눈다. 회색 바탕 위에 흰 카드를 쌓는 모양(카테고리 기본값)은 버렸다.\n\n구역은 카드 테두리가 아니라 8px 회색 띠로 끊는다. 한국 쇼핑 앱이 쓰는 관례다. 밀도는 쇼핑 앱 수준으로 촘촘하고, 위계는 색이 아니라 글자 크기와 굵기 대비로 만든다. 제품 사진이 목록의 주인공이고, 옅은 회색 정사각 칸 위에 놓인다.\n\n색은 일을 할 때만 쓴다. 먹색은 누르는 것, 코발트는 「내 것」, 판정 3색은 도장과 걸린 성분이다. 판정은 색만으로 말하지 않는다. 도장 안의 낱말(통과·감점·제외)과 표시(체크·가위표·물음표)가 늘 같이 나온다.",
+    "northStar": "토스 앱 화면 옆에 놓았을 때 같은 회사가 만든 것처럼 보인다",
+    "overview": "회색 바탕 위 흰 둥근 카드, 면 채운 칩·버튼, 검정 주 버튼, 판정 3색만 색이 있다. 제품 사진은 크게(목록 88px, 홈 3칸 격자) 둥근 모서리.",
     "keyCharacteristics": [
-      "흰 종이 바탕, 구역 사이 8px 회색 띠, 칸 안은 1px 괘선",
-      "요약은 굵은 윗괘선 아래 결론 한 문장 + 항목 열(64px) + 내용 열",
-      "먹색 = 누르는 것, 코발트 = 내 것, 판정 3색 = 도장과 걸린 성분",
-      "제품 사진 88px 정사각 칸(모서리 6px), 홈은 3열 사진 격자",
-      "그림자 없음. 깊이는 띠와 괘선으로, 떠 있는 것은 시트와 알림뿐",
-      "밝은·어두운 화면 모두 같은 역할 토큰으로 바뀐다"
+      "회색 바탕 + 테두리·그림자 없는 흰 카드",
+      "면 채운 둥근 칩·버튼, 고르면 검정",
+      "판정 3색은 판정 글자와 도장에만",
+      "파랑은 전성분의 눈여겨볼 성분에만"
     ],
     "rules": [
-      { "name": "한 색은 한 층에만 규칙", "body": "코발트는 「내 것」에만 쓴다. 주 버튼·링크·강조 글자에 코발트를 쓰지 않는다. 누르는 것은 먹색이다.", "section": "colors" },
-      { "name": "도장으로만 규칙", "body": "판정 3색은 도장, 판정 결론 문장, 걸린 성분, 「하지 말 것」 상자에만 나온다. 장식·제목·아이콘·새 표시에 판정색을 빌려 쓰지 않는다.", "section": "colors" },
-      { "name": "색만으로 말하지 않기 규칙", "body": "판정색이 나오는 곳에는 늘 낱말(통과·감점·제외)이나 표시(체크·가위표·물음표)가 같이 있다.", "section": "colors" },
-      { "name": "크기 대비로만 위계 규칙", "body": "위계를 위해 색이나 대문자, 다른 글꼴을 쓰지 않는다. 한 글꼴 안에서 크기와 굵기로 나눈다.", "section": "typography" },
-      { "name": "숫자는 칸에 맞춰 규칙", "body": "가격·개수·순서 번호는 숫자 폭 고정(tabular-nums)이다.", "section": "typography" },
-      { "name": "띠로 끊기 규칙", "body": "구역은 카드 테두리나 그림자로 나누지 않는다. 8px 띠 하나로 끊는다.", "section": "layout" },
-      { "name": "누르는 곳 44px 규칙", "body": "모든 누르는 곳은 44px 이상이다. 보이는 칩이 38px 이면 위아래 3px 투명 테두리로 누르는 영역을 44px 로 맞춘다.", "section": "layout" },
-      { "name": "평평한 종이 규칙", "body": "줄·칸·버튼·칩에는 그림자가 없다. 테두리가 필요하면 안쪽 1px 괘선(inset box-shadow)을 쓴다.", "section": "elevation" }
+      "대비 4.5:1",
+      "누르는 곳 44px",
+      "360px 넘침 없음",
+      "밝은·어두운 화면 둘 다"
     ],
     "dos": [
-      "Do 구역 사이를 8px 띠(band)로 끊고, 묶음 안의 줄은 1px 머리카락 괘선으로 나눈다.",
-      "Do 판정 요약은 표시 칸으로 쓴다: 먹색 3px 윗괘선, 결론 한 문장 22px, 항목 열 64px + 내용 열.",
-      "Do 주 버튼은 먹색으로, 한 화면에 하나만 채운다. 나머지는 1px 괘선 테두리 버튼이다.",
-      "Do 내가 고른 칩·스위치·체크 칸과 내 고민에 맞는 성분, 내 루틴 표시는 코발트로 칠한다.",
-      "Do 판정색 옆에는 늘 낱말 도장이나 표시를 붙인다.",
-      "Do 제품 사진은 회색 칸 위 정사각(목록 88px, 모서리 6px)으로, 홈은 3열 사진 격자로 둔다.",
-      "Do 본문 대비 4.5:1, 누르는 곳 44px, 360px 폭 넘침 없음을 밝은·어두운 화면 둘 다에서 지킨다."
+      "카드 하나에 묶음 하나",
+      "감점·제외는 사진 위 도장으로",
+      "입력 칸 글자 16px"
     ],
     "donts": [
-      "Don't 회색 바탕 위에 흰 카드를 쌓거나 줄·칸에 그림자를 넣지 않는다.",
-      "Don't 코발트를 주 버튼, 링크, 강조 글자, 장식 캡션에 쓰지 않는다.",
-      "Don't 판정 3색을 장식, 제목 강조, 「새로 생김」 점 같은 상태 표시에 빌려 쓰지 않는다.",
-      "Don't 제외된 제품의 이름이나 줄 전체를 흐리게 하지 않는다. 사진만 누른다.",
-      "Don't 위계를 위해 둘째 글꼴이나 대문자, 색 글자를 쓰지 않는다. 크기와 굵기로 나눈다.",
-      "Don't 구역 제목 위에 작은 머리말(키커)을 얹지 않는다. 구역 제목 한 줄이 이름이다.",
-      "Don't text-4 를 읽어야 하는 글자에 쓰지 않는다. 화살표·구분점·꺼진 상태에만 쓴다."
+      "굵은 괘선",
+      "테두리 상자·테두리 버튼",
+      "라벨 위 작은 제목",
+      "그라디언트",
+      "이모지",
+      "카드 그림자",
+      "코발트 같은 둘째 강조색"
     ]
   }
 }

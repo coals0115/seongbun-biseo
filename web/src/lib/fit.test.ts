@@ -49,9 +49,9 @@ describe("fitOf: 결론 한 문장(위에서부터 처음 맞는 것)", () => {
   });
   it("기준도 고민도 없음: 모르는 점에 둘 다 적는다", () => {
     const f = fitOf({ inci: ["정제수", "향료"], rules: NONE, concerns: [] });
-    expect([f.level, f.tone, f.headline]).toEqual(["pass", "blank", "아직 내 피부를 몰라서 안전 규칙(스테로이드가 들었는지 늘 확인하는 규칙)만 봤어요"]);
+    expect([f.level, f.tone, f.headline]).toEqual(["pass", "blank", "아직 내 피부를 몰라서 안전 규칙만 봤어요"]);
     expect(f.bad).toEqual([]);
-    expect(f.unknown.map((u) => u.text)).toEqual(["고민을 고르면 맞는 점도 알려 줘요", "피하고 싶은 것을 안 골라서 안전 규칙만 봤어요"]);
+    expect(f.unknown.map((u) => u.text)).toEqual(["고민을 고르면 맞는 점도 알려 줘요", "피하고 싶은 것을 안 골라서 안전 규칙(스테로이드가 들었는지 늘 확인하는 규칙)만 봤어요"]);
   });
 });
 
@@ -143,10 +143,10 @@ describe("rowFit: 목록 줄과 추천순이 쓰는 값", () => {
 });
 
 describe("처음 나오는 「안전 규칙」·「함량」에 한 줄 풀이", () => {
-  it("결론에 나오면 결론에, 그 뒤 줄에는 붙이지 않는다. 풀이는 안전 규칙 데이터의 이름에서 만든다", () => {
+  it("결론(제목)은 짧게 두고, 풀이는 그 아래 처음 나오는 줄에 한 번만 붙인다", () => {
     const f = fitOf({ inci: ["정제수"], rules: NONE, concerns: [] });
-    expect(f.headline).toBe("아직 내 피부를 몰라서 안전 규칙(스테로이드가 들었는지 늘 확인하는 규칙)만 봤어요");
-    expect(f.unknown.at(-1)!.text).toBe("피하고 싶은 것을 안 골라서 안전 규칙만 봤어요");
+    expect(f.headline).toBe("아직 내 피부를 몰라서 안전 규칙만 봤어요");
+    expect(f.unknown.at(-1)!.text).toBe("피하고 싶은 것을 안 골라서 안전 규칙(스테로이드가 들었는지 늘 확인하는 규칙)만 봤어요");
   });
   it("이미 풀어 쓴 줄(「항상 보는 안전 규칙: …」)이 먼저 나오면 더 붙이지 않는다", () => {
     const f = fitOf({ inci: ["정제수", "히드로코르티손"], rules: NONE, concerns: [] });

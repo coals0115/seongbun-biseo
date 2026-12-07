@@ -444,10 +444,7 @@ const BARE_AMOUNT = /(?<!고)함량(?![:(])/;
  */
 function glossFirst(f: Pick<Fit, "headline" | "bad" | "good" | "unknown">, any: RegExp, bare: RegExp, glossed: string): void {
   const add = (t: string) => t.replace(bare, glossed);
-  if (any.test(f.headline)) {
-    if (bare.test(f.headline)) f.headline = add(f.headline);
-    return;
-  }
+  // 결론(제목)은 짧게 둔다. 풀이는 그 아래 첫 줄에 붙인다
   for (const pt of [...f.bad, ...f.good, ...f.unknown]) {
     if (any.test(pt.text)) {
       if (bare.test(pt.text)) pt.text = add(pt.text);

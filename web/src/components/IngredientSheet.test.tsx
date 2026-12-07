@@ -113,10 +113,10 @@ describe("성분 설명 시트", () => {
     const at = (name: string, rules: string[]) =>
       renderAt("/", "/", <IngredientSheet name={name} onClose={() => {}} />, fakeData({ rules: new Set(rules) as never }));
     const out = at("향료", ["frag"]);
-    out.getByText("내가 피하기로 한 성분이에요(향료·착향제·에센셜오일 제외)");
+    out.getByText("내가 피하기로 한 성분이에요 · 향이 들어간 건 피하고 싶어요");
     out.getByRole("button", { name: "이 성분이 든 제품 보기" });
     out.unmount();
-    at("변성알코올", ["alc"]).getByText("내가 피하고 싶은 성분이에요(변성알코올 감점)");
+    at("변성알코올", ["alc"]).getByText("내가 피하고 싶은 성분이에요 · 바르면 건조해지는 알코올은 싫어요");
   });
 
   it("사전에 없는 성분은 「자세히」가 없고, 사전에 없다고 적는다", () => {

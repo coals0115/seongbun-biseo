@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { commonNameOf, CONCERN, TOPIC, type ConcernId } from "@core/mod.ts";
 import { ASK_EVENT, MARK, openAsk } from "../ask/open";
-import { ingIndex, suggestIngredients } from "../data/ingIndex";
+import { ingIndex, ingKey, suggestIngredients } from "../data/ingIndex";
 import { loadByEnglish } from "../data/ingInfo";
 import { goodsNoOf } from "../data/products";
 import { addSearch, clearSearches, readSearches } from "../data/recentSearch";
@@ -233,6 +233,8 @@ export default function Search() {
       for (const name of names) {
         // 제품 종류 이름과 같은 성분 이름(전성분에 잘못 적힌 「토너」)은 성분 칩으로 세우지 않는다
         if (seen.has(name) || isCatWord(products, name)) continue;
+        // 검색어가 이름 가운데 끼어 있을 뿐인 드문 성분(「크림」 → 「버터크림칩…」)은 세우지 않는다
+        if ((count.get(name) ?? 0) < 3 && ingKey(name) !== ingKey(raw)) continue;
         seen.add(name);
         const n = count.get(name) ?? 0;
         out.push({ key: `i:${name}`, kind: "성분", title: ingLabel(name, commonNameOf(name)), sub: n ? `든 제품 ${n}개` : "성분 설명 보기", to: `/ing/${encodeURIComponent(name)}` });

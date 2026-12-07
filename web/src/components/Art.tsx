@@ -19,60 +19,72 @@ const SHAPE: Record<string, Shape> = {
   로션: "pump",
 };
 
-// 색은 app.css 의 .art svg .bb(몸통)·.bc(뚜껑)·.bl(라벨)·.bh(빛) 이 정한다(옅은 회색 칸에 먹색 선)
+// 프로토타입 수집 데이터에 쓰인 색 12가지
+const COLORS = [
+  "#f0b49a", "#e3b3c4", "#b3d6a8", "#c4b9e2", "#f0d58a", "#a7cfe0",
+  "#e6c98e", "#e2c08f", "#a9bcdc", "#d6c2e8", "#9cc8b9", "#e8a9ad",
+];
 
-function Bottle({ shape }: { shape: Shape }) {
+function colorOf(id: string): string {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return COLORS[h % COLORS.length];
+}
+
+const CAP = "#2a2a30", HL = "rgba(255,255,255,.55)", LAB = "rgba(255,255,255,.7)";
+
+function Bottle({ shape, c }: { shape: Shape; c: string }) {
   const body = {
     dropper: (
       <>
-        <rect x="38" y="6" width="24" height="16" rx="6" className="bc" />
-        <rect x="43" y="20" width="14" height="10" className="bc" />
-        <rect x="26" y="30" width="48" height="64" rx="12" className="bb" />
-        <rect x="34" y="50" width="32" height="26" rx="3" className="bl" />
-        <rect x="31" y="36" width="5" height="48" rx="2.5" className="bh" />
+        <rect x="38" y="6" width="24" height="16" rx="6" fill={CAP} />
+        <rect x="43" y="20" width="14" height="10" fill={CAP} />
+        <rect x="26" y="30" width="48" height="64" rx="12" fill={c} />
+        <rect x="34" y="50" width="32" height="26" rx="3" fill={LAB} />
+        <rect x="31" y="36" width="5" height="48" rx="2.5" fill={HL} />
       </>
     ),
     jar: (
       <>
-        <rect x="18" y="34" width="64" height="16" rx="5" className="bc" />
-        <rect x="16" y="48" width="68" height="44" rx="12" className="bb" />
-        <rect x="30" y="58" width="40" height="22" rx="3" className="bl" />
-        <rect x="22" y="54" width="5" height="32" rx="2.5" className="bh" />
+        <rect x="18" y="34" width="64" height="16" rx="5" fill={CAP} />
+        <rect x="16" y="48" width="68" height="44" rx="12" fill={c} />
+        <rect x="30" y="58" width="40" height="22" rx="3" fill={LAB} />
+        <rect x="22" y="54" width="5" height="32" rx="2.5" fill={HL} />
       </>
     ),
     tall: (
       <>
-        <rect x="40" y="4" width="20" height="14" rx="4" className="bc" />
-        <rect x="30" y="18" width="40" height="78" rx="10" className="bb" />
-        <rect x="36" y="44" width="28" height="30" rx="3" className="bl" />
-        <rect x="34" y="24" width="5" height="64" rx="2.5" className="bh" />
+        <rect x="40" y="4" width="20" height="14" rx="4" fill={CAP} />
+        <rect x="30" y="18" width="40" height="78" rx="10" fill={c} />
+        <rect x="36" y="44" width="28" height="30" rx="3" fill={LAB} />
+        <rect x="34" y="24" width="5" height="64" rx="2.5" fill={HL} />
       </>
     ),
     tube: (
       <>
-        <path d="M30 8h40l-4 70H34z" className="bb" />
-        <rect x="38" y="78" width="24" height="18" rx="4" className="bc" />
-        <rect x="38" y="26" width="24" height="30" rx="3" className="bl" />
-        <path d="M34 12h5l-2 58h-3z" className="bh" />
+        <path d="M30 8h40l-4 70H34z" fill={c} />
+        <rect x="38" y="78" width="24" height="18" rx="4" fill={CAP} />
+        <rect x="38" y="26" width="24" height="30" rx="3" fill={LAB} />
+        <path d="M34 12h5l-2 58h-3z" fill={HL} />
       </>
     ),
     pump: (
       <>
-        <path d="M44 4h22v6H52v8h-8z" className="bc" />
-        <rect x="40" y="16" width="20" height="12" rx="3" className="bc" />
-        <rect x="28" y="28" width="44" height="68" rx="12" className="bb" />
-        <rect x="35" y="50" width="30" height="26" rx="3" className="bl" />
-        <rect x="32" y="34" width="5" height="54" rx="2.5" className="bh" />
+        <path d="M44 4h22v6H52v8h-8z" fill={CAP} />
+        <rect x="40" y="16" width="20" height="12" rx="3" fill={CAP} />
+        <rect x="28" y="28" width="44" height="68" rx="12" fill={c} />
+        <rect x="35" y="50" width="30" height="26" rx="3" fill={LAB} />
+        <rect x="32" y="34" width="5" height="54" rx="2.5" fill={HL} />
       </>
     ),
     patch: (
       <>
-        <rect x="14" y="22" width="72" height="56" rx="8" className="bb" />
-        <circle cx="34" cy="42" r="9" className="bl" />
-        <circle cx="58" cy="42" r="7" className="bl" />
-        <circle cx="44" cy="62" r="6" className="bl" />
-        <circle cx="68" cy="62" r="8" className="bl" />
-        <rect x="14" y="22" width="72" height="8" rx="4" className="bh" />
+        <rect x="14" y="22" width="72" height="56" rx="8" fill={c} />
+        <circle cx="34" cy="42" r="9" fill={LAB} />
+        <circle cx="58" cy="42" r="7" fill={LAB} />
+        <circle cx="44" cy="62" r="6" fill={LAB} />
+        <circle cx="68" cy="62" r="8" fill={LAB} />
+        <rect x="14" y="22" width="72" height="8" rx="4" fill={HL} />
       </>
     ),
   }[shape];
@@ -80,6 +92,7 @@ function Bottle({ shape }: { shape: Shape }) {
 }
 
 export function Art({ p }: { p: Product }) {
+  const c = colorOf(p.id);
   const [broken, setBroken] = useState(false);
   // 사진이 있으면 사진을, 없거나 못 받으면 종류별 그림을 보여 준다
   if (p.img && !broken) {
@@ -90,8 +103,8 @@ export function Art({ p }: { p: Product }) {
     );
   }
   return (
-    <span className="art">
-      <Bottle shape={SHAPE[p.cat] ?? "tall"} />
+    <span className="art" style={{ background: `${c}33` }}>
+      <Bottle shape={SHAPE[p.cat] ?? "tall"} c={c} />
     </span>
   );
 }

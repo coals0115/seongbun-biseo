@@ -91,7 +91,7 @@ describe("제품 화면", () => {
     rerenderWith(fakeData({ rules: new Set<RuleId>() }));
     // 기준이 하나도 없으면 「통과」라고 하지 않고 안전 규칙만 봤다고 말한다
     expect(card().querySelector(".stamp")).toBeNull();
-    expect(card().querySelector(".fit-h")!.textContent).toBe("아직 내 피부를 몰라서 안전 규칙(스테로이드가 들었는지 늘 확인하는 규칙)만 봤어요");
+    expect(card().querySelector(".fit-h")!.textContent).toBe("아직 내 피부를 몰라서 안전 규칙만 봤어요");
     // 그 자리에서 고민과 피하고 싶은 것을 고를 수 있다
     expect(container.querySelector(".quick")).not.toBeNull();
 
@@ -119,7 +119,7 @@ describe("제품 화면", () => {
     const quick = container.querySelector<HTMLElement>(".quick")!;
     expect(secs(container).slice(0, 3)).toEqual(["phead", "fit", "quick"]);
     const head = () => container.querySelector(".fit-h")!.textContent;
-    expect(head()).toBe("아직 내 피부를 몰라서 안전 규칙(스테로이드가 들었는지 늘 확인하는 규칙)만 봤어요");
+    expect(head()).toBe("아직 내 피부를 몰라서 안전 규칙만 봤어요");
 
     fireEvent.click(within(quick).getByRole("button", { name: "건조" }));
     await waitFor(() => expect(head()).toBe("걸리는 성분이 없고, 건조에 쓰는 성분이 들어 있어요"));

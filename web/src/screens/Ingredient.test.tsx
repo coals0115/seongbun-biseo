@@ -118,10 +118,10 @@ describe("나와의 관계", () => {
 
   it("내 기준에 걸리면 고민 성분이어도 걸린다는 말이 먼저고, 묶음 기준이면 빼기 버튼이 없다", () => {
     const { container, queryByRole } = at("향료", { rules: new Set<RuleId>(["frag"]), concerns: ["acne"] });
-    expect(rel(container).textContent).toBe("내가 피하기로 한 성분이에요(향료·착향제·에센셜오일 제외)");
+    expect(rel(container).textContent).toBe("내가 피하기로 한 성분이에요 · 향이 들어간 건 피하고 싶어요");
     expect(queryByRole("button", { name: /피하고 싶은 성분에/ })).toBeNull();
     const cut = at("변성알코올", { rules: new Set<RuleId>(["alc"]) });
-    expect(rel(cut.container).textContent).toBe("내가 피하고 싶은 성분이에요(변성알코올 감점)");
+    expect(rel(cut.container).textContent).toBe("내가 피하고 싶은 성분이에요 · 바르면 건조해지는 알코올은 싫어요");
   });
 
   it("넣기: 내가 고른 성분으로 저장하고 알린다. 저장하지 못하면 다시 누르라고 알린다", async () => {
@@ -140,7 +140,7 @@ describe("나와의 관계", () => {
   it("빼기: 내가 고른 성분이면 「피하고 싶은 성분에서 빼기」가 있고, 누르면 끄고 알린다", async () => {
     const setRule = vi.fn(async () => {});
     const { container, getByRole } = at("글리세린", { setRule, rules: new Set<RuleId>(["x:out:글리세린"]) });
-    expect(rel(container).textContent).toContain("내가 피하기로 한 성분이에요(내가 넣은 성분 제외)");
+    expect(rel(container).textContent).toContain("내가 피하기로 한 성분이에요");
     fireEvent.click(getByRole("button", { name: "피하고 싶은 성분에서 빼기" }));
     expect(setRule).toHaveBeenCalledWith("x:out:글리세린", false);
     await waitFor(() => expect(document.body.textContent).toContain("피하고 싶은 성분에서 뺐어요"));

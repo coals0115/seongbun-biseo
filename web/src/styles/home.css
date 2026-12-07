@@ -1,64 +1,64 @@
-/* 홈(/), 첫 진입(/start), 시작 화면(/welcome)에만 쓰는 모양. 색과 글꼴은 app.css 의 토큰만 쓴다 */
+/* 묶음 B: 홈(/), 첫 진입(/start), 시작 화면(/welcome)에만 쓰는 모양.
+   공용 모양(.row, .fit, .tap, .fold, .bar, .seg …)은 app.css 에 있고 묶음 A 만 고친다.
+   색과 글꼴은 app.css 의 토큰(--bg, --card, --fill, --t1-4, --accent, --pass·--cut·--out)만 쓴다.
+   main.tsx 가 app.css 다음에 이 파일을 불러오므로 화면에서 따로 import 하지 않아도 된다. */
 
-/* 홈의 질문: 띠 없이 바탕 위에 바로 둔다(이 화면에서 가장 먼저 읽는 것) */
-.screen>.home-ask{display:flex;flex-direction:column;padding:28px 20px 24px}
-.home-ask h1.hello{margin:0 0 6px;font-size:28px}
-.home-ask>.note{margin:0 0 18px}
-.home-chips .seg{gap:0 6px}
-.home-chips .seg button{padding:0 15px;font-size:15px}
-.screen .home-ask .btn-line{background:var(--ink);color:var(--on-ink);box-shadow:none;margin-top:20px}
-.screen .home-ask .btn-line:disabled{background:var(--fill2);color:var(--t3)}
+/* 홈의 질문: 카드에 넣지 않고 바탕 위에 바로 둔다(이 화면에서 가장 먼저 읽는 것) */
+.screen>.home-ask{background:none;border-radius:0;padding:0;display:flex;flex-direction:column}
+.home-ask h1.hello{margin:12px 4px 2px}
+.home-ask>.note{margin-bottom:14px}
+/* 바탕이 회색이라 칩은 흰 바탕으로 둔다(카드 안의 칩은 회색 바탕) */
+.home-chips .seg{gap:0 8px}
+.home-chips .seg button{background-color:var(--card);color:var(--t1);padding:0 16px;font-size:15px}
+.home-chips .seg button[aria-pressed="true"]{background-color:var(--accent);color:var(--on-accent)}
+.screen .home-ask .btn-line{background:var(--accent);color:var(--on-accent);margin-top:18px}
 /* 「다음」이 켜져도 아래 글자 버튼이 움직이지 않게 한 줄 자리를 둔다 */
-.home-ask>.note.home-hint{margin:8px 0 0;min-height:20px;text-align:center}
-.home-go::after,.home-rt-h>span::after{content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin-left:4px;vertical-align:1px}
-.home-go{text-decoration:none!important}
+.home-ask>.note.home-hint{margin:8px 4px 0;min-height:20px;text-align:center}
+.home-go::after,.home-rt-h>span::after{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin-left:4px;vertical-align:1px}
 
-/* 화면 낭독만 읽는 제목 */
+/* 화면 낭독만 읽는 제목(고민이 있을 때의 홈에는 보이는 큰 제목이 없다) */
 .home-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* 내 피부 한 줄: 코발트 = 내 것 */
-.screen>.home-me{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 20px 4px;font-size:13.5px;line-height:1.5;color:var(--mine);font-weight:600}
+/* 내 피부 한 줄 */
+.home-me{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 4px;font-size:13px;line-height:1.5;color:var(--t2)}
 .home-me>span{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.home-me>button{flex:none;border:0;background:none;color:var(--t2);font-size:13px;font-weight:600;min-height:44px;margin:-8px 0;padding:0 0 0 12px;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+.home-me>button{flex:none;border:0;background:none;color:var(--t1);font-size:13px;font-weight:600;min-height:44px;margin:-8px 0;padding:0 0 0 12px}
 
 .home-none{margin:0}
 /* 세 번째 고민부터: 칩으로만 */
-.screen>.chiprow.home-more{flex-wrap:wrap;gap:8px;border-top:8px solid var(--band)!important;padding:16px 20px}
+.screen>.chiprow.home-more{flex-wrap:wrap;gap:8px}
 .home-more button::after{content:"";display:inline-block;width:6px;height:6px;border:solid var(--t3);border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin-left:6px;vertical-align:1px}
 
-/* 내 루틴 한 줄: 띠로 끊은 구역 전체가 누르는 칸 */
-.screen>.home-rt{margin:0;border:0;border-top:8px solid var(--band);background:var(--bg);padding:20px;text-align:left;display:flex;flex-direction:column;gap:4px;width:100%;min-height:64px;justify-content:center;color:var(--t1)}
+/* 내 루틴 한 줄: 카드 전체가 누르는 칸 */
+.home-rt{border:0;background:var(--card);border-radius:20px;padding:20px;text-align:left;display:flex;flex-direction:column;gap:6px;width:100%;min-height:64px;justify-content:center}
 .home-rt-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.home-rt-h>b{font-size:18px;font-weight:800;letter-spacing:-.035em}
-.home-rt-h>span{flex:none;font-size:13.5px;font-weight:700;color:var(--mine);white-space:nowrap}
+.home-rt-h>b{font-size:17px;font-weight:700;letter-spacing:-.02em}
+.home-rt-h>span{flex:none;font-size:14px;font-weight:500;color:var(--t3);white-space:nowrap}
 .home-rt-b{font-size:14px;line-height:1.5;color:var(--t2)}
-.screen>.home-rt+.privacy-link,.screen>div+.privacy-link{margin-top:20px}
+.home-go{text-decoration:none!important}
 
-/* ── 시작 화면 */
+/* ── 시작 화면(/welcome): 회색 바탕 위에 큰 제목, 결과 예시는 흰 카드 한 장, 아래에 버튼 둘 */
 .welcome{flex:1;display:flex;flex-direction:column;min-height:0;background:var(--bg)}
-.wl-body{flex:1;overflow-y:auto;padding:12px 20px 24px;display:flex;flex-direction:column}
-.wl-h{margin:8px 0 0;font-size:30px;line-height:1.28;font-weight:800;letter-spacing:-.05em;text-wrap:balance}
-.wl-lead{margin:12px 0 0;font-size:15.5px;line-height:1.6;color:var(--t2);text-wrap:pretty}
-.wl-ex{margin:24px 0 0;padding:16px 16px 6px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line2);background:var(--bg)}
-.wl-ex figcaption{font-size:12.5px;font-weight:500;color:var(--t3);letter-spacing:-.01em;margin-bottom:12px}
-.wl-ex-wait{min-height:300px;display:grid;place-items:center;font-size:13px;color:var(--t3);background:var(--fill);box-shadow:none}
-.wl-prod{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;margin-bottom:14px}
-.wl-prod .art{width:72px;height:72px}
-.wl-prod-tx{min-width:0;display:flex;flex-direction:column;gap:1px}
-.wl-brand{font-size:12px;font-weight:700;color:var(--t2)}
-.wl-nm{font-size:14px;line-height:1.4;letter-spacing:-.02em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.wl-pr{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px}
-.wl-fit .fit-top{padding:12px 0 14px}
-.wl-fit .fit-h{font-size:19px}
-.wl-fit .fit-sec:last-child{border-bottom:0}
+.wl-body{flex:1;overflow-y:auto;padding:4px 16px 24px;display:flex;flex-direction:column;scrollbar-width:none}
+.wl-body::-webkit-scrollbar{display:none}
+.wl-h{margin:12px 4px 0;font-size:26px;line-height:1.35;font-weight:700;letter-spacing:-.03em;text-wrap:balance}
+.wl-lead{margin:10px 4px 0;font-size:15px;line-height:1.6;color:var(--t2);text-wrap:pretty}
+.wl-ex{margin:24px 0 0;padding:20px;border-radius:20px;background:var(--card)}
+.wl-ex figcaption{font-size:13px;color:var(--t3);margin-bottom:14px}
+.wl-ex-wait{min-height:300px;display:grid;place-items:center;font-size:13px;color:var(--t3)}
+.wl-prod{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:16px}
+.wl-prod .art{width:72px;height:72px;border-radius:16px}
+.wl-prod-tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+.wl-brand{font-size:13px;color:var(--t3)}
+.wl-nm{font-size:15px;font-weight:600;line-height:1.35;letter-spacing:-.02em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wl-pr{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.wl-fit .fit-h{font-size:18px}
 .wl-fit .fit-s{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.wl-note{margin:12px 2px 0;font-size:13px;line-height:1.55;color:var(--t3)}
-.wl-foot{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px 20px calc(16px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--bg)}
-.btn-google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border:0;border-radius:10px;background:var(--ink);color:var(--on-ink);font-size:16px;font-weight:700;letter-spacing:-.02em}
+.wl-note{margin:12px 4px 0;font-size:13px;line-height:1.55;color:var(--t3)}
+.wl-foot{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+.btn-google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border:0;border-radius:14px;background:var(--accent);color:var(--on-accent);font-size:16px;font-weight:600}
 .btn-google svg{flex:none;background:#fff;border-radius:50%;padding:3px;width:26px;height:26px}
-.btn-google:disabled{opacity:.7}
-.wl-foot .wl-browse{min-height:48px;font-size:15px}
+.btn-google:disabled{opacity:.6}
 .wl-foot .note{margin:0;text-align:center}
-.wl-small{font-size:12px!important}
+.wl-small{font-size:12.5px!important}
 .wl-small a{color:var(--t3);display:inline-flex;align-items:center;min-height:44px}
-.screen>.home-rt+div{border-top:8px solid var(--band)}

@@ -61,7 +61,7 @@ describe("전성분 확인 /check", () => {
     const r = renderAt("/check", "/check", <Check />, fakeData());
     r.getByText("전성분으로 확인하기");
     fireEvent.click(r.getByRole("button", { name: "예시로 해 보기" }));
-    expect(headline(r)).toBe("아직 내 피부를 몰라서 안전 규칙(스테로이드가 들었는지 늘 확인하는 규칙)만 봤어요");
+    expect(headline(r)).toBe("아직 내 피부를 몰라서 안전 규칙만 봤어요");
     expect(r.container.querySelector(".fit .stamp")).toBeNull();
     expect(r.container.querySelector(".quick")).not.toBeNull();
     // 구역 순서: 요약 → 내 피부에 맞춰 보기 → 전성분 → 다시 넣기. 넣는 칸은 접힌다
