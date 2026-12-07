@@ -1,7 +1,7 @@
 // 올리브영 카테고리 전체를 받아 제품 목록(list.jsonl)과 고시표(detail.jsonl)를 만든다. 이어받기 된다.
 //   node oy_bulk.mjs cats <out.json>                    카테고리 코드·이름 목록
 //   node oy_bulk.mjs list <outDir> <코드:이름> [...]      카테고리별 제품 목록 → <outDir>/list.jsonl
-//   node oy_bulk.mjs detail <outDir> [간격ms=1300]       list.jsonl 의 제품마다 고시표 → <outDir>/detail.jsonl
+//   node oy_bulk.mjs detail <outDir> [간격ms=2000] [from] [to]   list.jsonl 의 제품마다 고시표 → <outDir>/detail.jsonl
 // 고시표 API 는 요청 제한이 있다(동시 20개에 429, 그 뒤 30분 넘게 막힘). 한 번에 하나씩, 429 가 오면 35분 쉰다.
 import { bgPage } from '/Users/chaemin/.claude/skills/coupang-product/bin/bgchrome.mjs';
 import fs from 'node:fs';
@@ -113,8 +113,9 @@ async function list(p, dir, specs) {
   }
 }
 
-async function detail(p, dir, gapMs) {
-  const items = readJsonl(`${dir}/list.jsonl`);
+async function detail(p, dir, gapMs, from = 0, to = Infinity) {
+  // from·to: 목록의 일부 구간만 받는다(두 번째 프로세스가 뒤쪽 절반을 맡을 때)
+  const items = readJsonl(`${dir}/list.jsonl`).slice(from, to);
   const f = `${dir}/detail.jsonl`;
   const done = new Set(readJsonl(f).map((x) => x.no));
   const todo = items.filter((x) => !done.has(x.no));
@@ -180,7 +181,7 @@ let code = 0;
 try {
   if (cmd === 'cats') await cats(page, a1);
   else if (cmd === 'list') await list(page, a1, rest);
-  else if (cmd === 'detail') await detail(page, a1, +(rest[0] || 2000));
+  else if (cmd === 'detail') await detail(page, a1, +(rest[0] || 2000), +(rest[1] || 0), rest[2] ? +rest[2] : Infinity);
   else if (cmd === 'all') { // 목록을 다 받은 뒤 고시표까지
     await list(page, a1, rest);
     await detail(page, a1, 2000);

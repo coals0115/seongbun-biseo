@@ -87,6 +87,13 @@ export default function Home() {
             {mine ? <i>내가 고른 성분 {mine}개</i> : null}
             {!head && !on.length && !mine ? <span>기준을 정하면 내 피부에 맞춰 판정해요. 지금은 안전 규칙만 적용해요.</span> : null}
           </div>
+          {!head && !on.length && !mine
+            ? (
+              <button type="button" className="btn-line" style={{ marginTop: 12, background: "var(--accent)", color: "var(--on-accent)" }} onClick={() => navigate("/criteria")}>
+                30초 만에 내 기준 정하기
+              </button>
+            )
+            : null}
         </div>
         <div>
           <Sec label="요즘 많이 묻는 성분" />
