@@ -190,3 +190,11 @@ Deno.test("구성품 이름은 성분이 아니다: 종류 낱말뿐이거나 �
   for (const n of ["크림", "토너", "PDRN 수분크림", "시카 앰플", "증정품"]) assertEquals(isPartName(n), true, n);
   for (const n of ["정제수", "호호바씨오일", "세라마이드엔피", "아르간 커넬 오일", "크림쉐어버터"]) assertEquals(isPartName(n), false, n);
 });
+
+Deno.test("끝 글자가 겹친 원문 오타는 흔한 원래 이름으로 고친다", async () => {
+  const { fixDoubledEnd } = await import("./build-products.ts");
+  const seen = new Map([["향료", 300], ["향료료", 2], ["코코", 1], ["베베", 1]]);
+  assertEquals(fixDoubledEnd("향료료", seen), "향료");
+  assertEquals(fixDoubledEnd("코코", seen), "코코");
+  assertEquals(fixDoubledEnd("정제수", seen), "정제수");
+});

@@ -429,7 +429,21 @@ export function build(
       extra: { img: imageUrl(x.img), rank: x.rank, sourceCat: x.catName },
     });
   }
+  // 원문 오타로 끝 글자가 한 번 더 붙은 이름(「향료료」, 「소듐디엔에이이」)은 다른 제품에 흔히 나오는 원래 이름으로 고친다
+  const seen = new Map<string, number>();
+  for (const { raw } of rows.values()) for (const n of raw.inci) seen.set(n, (seen.get(n) ?? 0) + 1);
+  for (const { raw } of rows.values()) {
+    raw.inci = [...new Set(raw.inci.map((n) => fixDoubledEnd(n, seen)))];
+  }
   return { rows, skipped, firstOnly };
+}
+
+/** 끝의 한글 한 글자가 겹쳤고, 한 글자를 뗀 이름이 다른 제품에 5번 넘게 나오면 뗀 이름으로 */
+export function fixDoubledEnd(n: string, seen: ReadonlyMap<string, number>): string {
+  const m = n.match(/^(.+)([가-힣])\2$/u);
+  if (!m) return n;
+  const base = m[1] + m[2];
+  return (seen.get(base) ?? 0) > 5 && (seen.get(n) ?? 0) < (seen.get(base) ?? 0) ? base : n;
 }
 
 /** 목록의 썸네일 주소를 작은 webp 주소로. 올리브영 이미지 서버 주소가 아니면 쓰지 않는다 */
