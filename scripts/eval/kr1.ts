@@ -103,7 +103,8 @@ function confusionTable(s: Kr1Score): string {
 }
 
 const MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b";
-const BASE_URL = "https://integrate.api.nvidia.com/v1";
+// NVIDIA_BASE_URL 로 중계 주소를 줄 수 있다(키가 클라우드 비밀값에만 있을 때 임시 중계 함수로 돌린다)
+const BASE_URL = Deno.env.get("NVIDIA_BASE_URL") ?? "https://integrate.api.nvidia.com/v1";
 
 /** 모델 단독 프롬프트. 면포 예시는 코어 면포 목록(rules.ts COMEDOGENIC)에 있는 이름만 쓴다 */
 export function modelPrompt(name: string, inci: string[]): string {
