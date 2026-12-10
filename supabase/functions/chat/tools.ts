@@ -323,7 +323,7 @@ function concernPick(text: string | undefined): (ConcernPick & { ids: ConcernId[
 }
 
 /** 고민 질문에서 종류를 말하지 않았을 때 보는 종류: 얼굴에 바르고 씻어 내지 않는 것 */
-const FACE_CATS = new Set(["세럼", "크림", "로션", "토너"]);
+const FACE_CATS = ["세럼", "크림", "로션", "토너"];
 /** 종류는 얼굴용인데 이름이 몸·손·씻어 내는 제품·각질 제거인 것은 고민 추천에서 뺀다 */
 const NOT_FACE = /핸드|바디|샤워|풋\s?크림|발\s*크림|애프터\s*쉐이브|쉐이빙|워시|클렌징|클렌저|스크럽|필링|엑스폴리|각질|헤어|두피/;
 /** 고민 추천에서 보여 주는 제품 수 */
@@ -649,16 +649,20 @@ async function findByConcern(
   const autoAvoid = wantsFragFree(pick.ids) && !fragOn
     ? { names: [avoidName(AVOIDABLE_BY_ID.get("frag")!)], why: `${pick.names.filter((_, i) => FRAG_CONCERNS.has(pick.ids[i])).join("·")} 고민이라 향이 없는 것만 골랐어요` }
     : undefined;
+  // 전성분으로 전체를 찾으면 수천 행(보습 성분은 8천 행, 15MB, 13초)을 읽다가 DB 시간 제한에 걸린다.
+  // 종류마다 인기순 CAT_SCAN 개만 읽고 그 안에서 고민 성분이 든 것을 고른다
+  const popular = (c: string) => ctx.store.products({ cat: c, limit: CAT_SCAN });
   let cat = "얼굴에 바르는 제품";
   let products: Product[];
   if (category?.trim()) {
-    const r = await firstCat(category, (c) => ctx.store.productsWithInci(pick.ings, c));
+    const r = await firstCat(category, popular);
     cat = r.cat;
     products = r.rows;
   } else {
-    products = (await ctx.store.productsWithInci(pick.ings)).filter((p) => FACE_CATS.has(p.cat));
+    products = (await Promise.all(FACE_CATS.map(popular))).flat();
   }
   const scored = products
+    .filter((p) => pick.ings.some((i) => p.inci.includes(i)))
     .filter((p) => !NOT_FACE.test(p.displayName) && (maxPrice == null || p.price <= maxPrice))
     .map((p) => {
       const match = pick.ings.filter((i) => p.inci.includes(i));

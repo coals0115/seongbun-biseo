@@ -1,5 +1,5 @@
 // 로컬 스택(`supabase start`)이 떠 있을 때만 돈다. 클라우드 주소면 건너뛴다
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadProducts } from "../../_shared/core/testdata/load.ts";
@@ -124,4 +124,15 @@ Deno.test("searchHybrid 는 hybrid_documents 를 검색어·벡터·kinds 와 �
   const hits = await supabaseStore(client).searchHybrid("100%_'", [1, 2], 5);
   assertEquals(calls, [["hybrid_documents", { query_text: "100%_'", query_embedding: "[1,2]", k: 5, kinds: null }]]);
   assertEquals(hits, [{ id: "a#0", docId: "a", kind: "law", title: "T", url: "u", content: "c", similarity: 0.5 }]);
+});
+
+Deno.test("findProduct: DB 시간 제한(57014)에 걸리면 한 번만 다시 부른다(식은 DB 의 첫 이름 검색)", async () => {
+  let calls = 0;
+  const timeout = { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } };
+  const client = (replies: unknown[]) => ({ rpc: () => Promise.resolve(replies[calls++]) }) as unknown as SupabaseClient;
+  assertEquals(await supabaseStore(client([timeout, { data: [], error: null }])).findProduct("없는 세럼"), null);
+  assertEquals(calls, 2);
+  calls = 0;
+  await assertRejects(() => supabaseStore(client([timeout, timeout])).findProduct("없는 세럼"), Error, "search_products");
+  assertEquals(calls, 2);
 });

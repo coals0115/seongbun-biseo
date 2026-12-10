@@ -112,8 +112,12 @@ export function supabaseStore(client: SupabaseClient): Store {
         if (error) throw new Error(`products 읽기 실패: ${error.message}`);
         return data ? toProduct(data as unknown as ProductRow) : null;
       }
-      // 낱말이 모두 브랜드·이름에 든 제품 중 인기순 첫 번째(search_products RPC)
-      const { data, error } = await client.rpc("search_products", { q: query, lim: 1 });
+      // 낱말이 모두 브랜드·이름에 든 제품 중 인기순 첫 번째(search_products RPC).
+      // 없는 이름은 제품 표를 끝까지 훑는데, DB 가 식어 있으면 첫 번이 DB 시간 제한(57014)에 걸린다(2026-12-11 운영에서 재현).
+      // 그때 읽은 것이 메모리에 남아 두 번째는 0.2초라 한 번만 다시 부른다
+      const search = () => client.rpc("search_products", { q: query, lim: 1 });
+      let { data, error } = await search();
+      if (error?.code === "57014") ({ data, error } = await search());
       if (error) throw new Error(`search_products 실패: ${error.message}`);
       const rows = (data ?? []) as unknown as ProductRow[];
       return rows.length ? toProduct(rows[0]) : null;

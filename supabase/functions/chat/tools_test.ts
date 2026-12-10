@@ -20,6 +20,7 @@ import {
   makeTools,
   searchEvidence,
   spokenIngredients,
+  CAT_SCAN,
 } from "./tools.ts";
 import type { ToolCtx } from "./tools.ts";
 
@@ -693,4 +694,19 @@ Deno.test("searchEvidence: 최고 유사도가 임계값보다 낮으면 근거�
   const at = (minTopSimilarity: number) => ({ ...ctxWith({ docs }), evidence: { mode: "vector" as const, minTopSimilarity } });
   assertEquals((await searchEvidence(at(0.99), { query: ID_Q })).hits.length, 5);
   assertEquals((await searchEvidence(at(1.01), { query: ID_Q })).hits, []);
+});
+
+Deno.test("findCategory(고민): 종류를 안 말해도 전체 제품을 읽지 않고 종류마다 인기순 CAT_SCAN 개만 읽는다", async () => {
+  const reads: unknown[] = [];
+  const counting: ToolCtx = {
+    ...ctx,
+    store: {
+      ...ctx.store,
+      products: (f) => (reads.push(f), ctx.store.products(f)),
+      productsWithInci: () => Promise.reject(new Error("전체 제품을 읽으면 안 된다")),
+    },
+  };
+  const r = await findCategory(counting, { concern: "건조" });
+  assert(r.pass.length + r.cut.length > 0);
+  assertEquals(reads, ["세럼", "크림", "로션", "토너"].map((cat) => ({ cat, limit: CAT_SCAN })));
 });
