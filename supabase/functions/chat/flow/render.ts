@@ -85,13 +85,14 @@ export function reasonFromRow(r: ProductRow | undefined): string {
 }
 
 /** 화면은 마크다운을 그리지 않지만 **굵게** 는 그린다(web ask/parts.tsx). 물결표는 취소선으로 읽힐 수 있어 바꾼다 */
-const clean = (s: string) => toHaeyo(s.trim()).replaceAll("~", "-");
+// 모델이 가끔 일본어·한자를 섞는다(2026-12-11 실측 「見て」)
+const clean = (s: string) => toHaeyo(s.replace(/[぀-ヿ一-鿿]+/g, "").trim()).replaceAll("~", "-");
 
 export function renderText(a: Answer, read: Read, rows: ReadonlyMap<string, ProductRow>, links: ReadonlyMap<string, string>): string {
   const blocks: string[] = [clean(a.understood)];
   const many = a.answers.length > 1;
-  for (const x of a.answers) {
-    blocks.push([many ? `**${clean(x.ask)}**` : "", [clean(x.verdict), clean(x.why)].filter(Boolean).join(" ")].filter(Boolean).join("\n"));
+  for (const x of a.answers.filter((y) => y.verdict.trim() || y.why.trim())) {
+    blocks.push([many && clean(x.ask) ? `**${clean(x.ask)}**` : "", [clean(x.verdict), clean(x.why)].filter(Boolean).join(" ")].filter(Boolean).join("\n"));
   }
   if (asksOrder(read) && !blocks.join("\n").includes("연구로 정해진 순서")) blocks.push(ORDER_CONVENTION);
   if (a.skip.trim()) blocks.push(`**안 사도 되는 것·빼도 되는 것**\n${clean(a.skip)}`);
