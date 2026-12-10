@@ -10,14 +10,14 @@
 
 1. 피하고 싶은 성분을 정해요(향료, 알코올 등).
 2. 제품을 검색하거나 전성분을 붙여 넣으면 **코드 규칙**이 통과·감점·제외를 판정해요. AI가 판정하지 않아요.
-3. 첫 화면의 채팅에 물어보면 AI가 판정 결과와 근거 문서(논문, 법령)를 찾아 설명해요.
-4. AI 답은 근거와 대조한 뒤에 보여 줘요. 위험한 질문(처방약, 심한 증상)은 AI에게 넘기지 않고 피부과를 안내해요.
+3. 첫 화면의 채팅에 고민을 그대로 쓰면, AI가 물은 것을 모두 뽑아 필요한 것만 찾고, 물음마다 결론을 먼저 답해요. 안 사도 되는 것도 말해요. 제품은 골라 달라고 했을 때만 3개까지 보여 줘요.
+4. AI 답은 칸마다 근거와 대조한 뒤에 보여 줘요. 위험한 질문(처방약, 심한 증상)은 AI에게 넘기지 않고 피부과를 안내해요.
 
 ## 무엇을 하나
 
 | 하는 일 | 어디서 |
 |---|---|
-| 근거를 찾아 답하는 대화, 피부톤 고민은 되물어 가며 답하기 | 홈(`/`)과 「물어보기」 |
+| 고민 글을 읽고 근거를 찾아 답하는 대화(순서, 같이 쓰기, 돈값, 후보 고르기, 이상 반응) | 홈(`/`)과 「물어보기」 |
 | 제품 검색(브랜드·이름·종류·성분)과 내 기준 판정 | 검색, 제품 화면 |
 | 전성분 사진을 찍거나 글을 붙여 넣어 바로 판정 | 전성분 확인(`/check`), 물어보기 |
 | 내 기준 정하기: 처음 기준 4개, 골라 켜는 기준 8개, 내가 고른 성분 | 내 피부(`/me`) |
@@ -85,11 +85,11 @@ docs/                         설계(agent-design.md), 평가(eval-log.md), 배�
 
 | 순서 | 파일 | 볼 것 |
 |---|---|---|
-| 1 | `supabase/functions/chat/handler.ts` | `makeHandler`: 인증, 입력 검사, 횟수 한도, 응답 스트림 |
-| 2 | `supabase/functions/chat/graph.ts` | 맨 아래 `buildGraph`: 전체 흐름. 그다음 `ground`, `scrubText` |
-| 3 | `supabase/functions/chat/router.ts` | `classify`: 규칙, 유사도, 모델의 3층 분류 |
-| 4 | `supabase/functions/chat/tools.ts` | `makeTools`: 도구 9개, 중복 호출 차단, `searchEvidence` |
-| 5 | `supabase/functions/chat/tone/tone.ts` | `runTone`: 계획, 검색, 답, 검증 |
+| 1 | `supabase/functions/chat/graph.ts` | 맨 위 주석(흐름과 화면 약속), `buildGraph`: read → agent ⇄ tools → answer ⇄ check → render |
+| 2 | `supabase/functions/chat/flow/` | `read.ts`·`answer.ts`(구조화 출력), `check.ts`(근거 확인), `render.ts`(글 조립), `basics.ts`(바르는 법과 출처) |
+| 3 | `supabase/functions/chat/prompts.ts`, `router.ts` | 단계별 프롬프트, 모델 앞의 안전 규칙 |
+| 4 | `supabase/functions/chat/tools.ts` | `makeTools`: 도구 10개, 중복 호출 차단, `searchEvidence` |
+| 5 | `supabase/functions/chat/handler.ts` | `makeHandler`: 인증, 입력 검사, 횟수 한도, 응답 스트림 |
 | 6 | `supabase/functions/_shared/core/judge.ts` | `judge`: 통과·감점·제외 규칙 |
 | 7 | `supabase/functions/chat/lib/retry.ts`, `budget.ts`, `structured.ts` | 다시 부르기, 요청당 호출 상한, 형식 오류 재요청 |
 | 8 | `supabase/functions/chat/lib/usage.ts`, `llm_cache.ts`, `service.ts` | 호출 기록, 응답 캐시, 서비스 키를 쓰는 곳 |
@@ -103,8 +103,9 @@ docs/                         설계(agent-design.md), 평가(eval-log.md), 배�
 | 다시 부르기 | 429·5xx·시간 초과·연결 실패만, 기다리는 시간을 늘려 가며(지수 백오프) 최대 2번 더 | `chat/lib/retry.ts` |
 | 호출 상한 | 질문 하나에 LLM 호출 14번까지. 넘거나 오류가 나면 찾은 자료 제목과 「여기까지만 확인했어요」를 보여 줘요 | `chat/lib/budget.ts`, `chat/handler.ts` `guarded` |
 | 중복 차단 | 같은 질문 안에서 같은 도구를 같은 값으로 또 부르면 실행하지 않아요 | `chat/tools.ts` `makeTools` |
-| 형식 재요청 | 근거 검사와 톤 대화에서 모델 출력이 형식에 안 맞으면 이유를 알려 주고 1번 더 | `chat/lib/structured.ts` |
-| 대화 길이 | 일반 길의 답 모델에는 최근 5턴과 이번 질문만 보내요 | `chat/graph.ts` `recentTurns` |
+| 반복 상한 | 도구 호출 반복은 3번까지. 넘으면 모은 것으로 답해요 | `chat/graph.ts` `MAX_TOOL_ROUNDS` |
+| 형식 재요청 | 읽기·답·확인에서 모델 출력이 형식에 안 맞으면 이유를 알려 주고 1번 더 | `chat/lib/structured.ts` |
+| 대화 길이 | 모델에는 최근 5턴과 이번 질문만 보내요 | `chat/graph.ts` `talk` |
 | 응답 캐시 | 모델 호출의 입력이 똑같으면 저장한 답을 7일 동안 다시 써요 | `chat/lib/llm_cache.ts` |
 | 사용 기록 | 모델·임베딩·도구 호출마다 시간·토큰·오류를 남겨요. 질문과 답 글은 넣지 않아요 | `chat/lib/usage.ts` |
 | 토큰 예산 | 한 사람이 24시간에 300만 토큰을 넘으면 거절해요 | `chat/handler.ts` `ASK_TOKEN_DAY` |
@@ -126,14 +127,13 @@ docs/                         설계(agent-design.md), 평가(eval-log.md), 배�
 | 큰 요청, 많은 저장 | 요청 200KB·40개, 사진 크기, 표별 행 수 제한 | `chat/handler.ts`, `read-label/index.ts`, `harden.sql` |
 | 가짜 대화 기록 | 보낸 기록에서 글만 남기고 도구 결과는 버림. `system` 역할은 거절 | `chat/handler.ts` `sanitizeHistory` |
 | 글 속에 심은 지시문(프롬프트 주입) | 외부 글을 `<data>` 로 감싸고 따르지 말라고 지시. 도구는 모두 읽기 전용 | `chat/prompts.ts` `wrapData` |
-| 검사 전 초안·내부 오류 노출 | 통과한 답만 보냄. 오류 내용은 서버 로그에만 | `chat/handler.ts` `markTexts`, `guarded` |
+| 검사 전 초안·내부 오류 노출 | 확인을 마친 답만 보냄. 오류 내용은 서버 로그에만 | `chat/handler.ts` `markTexts`, `guarded` |
 
 남은 약점이에요.
 
 - 횟수 기록이나 토큰 합 읽기가 실패하면 막지 않고 통과시켜요.
 - 서비스 키를 「캐시와 기록에만」 쓰는 것은 코드로 지키는 약속이에요. 키 자체의 권한은 더 커요.
 - 응답 캐시는 사용자별로 나누지 않아요. 모델에 들어가는 입력이 똑같으면 다른 사람의 요청에서 만든 답이 쓰여요.
-- 톤 대화의 서버 로그(`tone_trace`)에는 검색 문장과 초안 글이 남아요.
 - 익명 계정을 새로 만들면 1인 한도를 피할 수 있어요. 여러 계정으로 전체 한도를 채우면 다른 사람도 잠시 못 물어요.
 - 대화 기록의 AI 답 글은 사용자가 요청을 조작하면 지어낼 수 있어요(자기 대화에만 영향).
 - 프롬프트 주입 방어는 지시일 뿐이라 완전하지 않아요.
@@ -161,10 +161,10 @@ docs/                         설계(agent-design.md), 평가(eval-log.md), 배�
 
 문항이 적어서 한 문항이 값을 크게 움직여요.
 
-**피부톤 대화** (`scripts/eval/tone-cases.json` 23턴)
+**실제 커뮤니티 글** (`docs/eval-log.md`)
 
-- 낱말 채점: 23/23 (2026-12-11 운영에서 확인)
-- 판정 모델 채점(16개): 14-15/16 (이전 측정. 2026-12-11 에 다시 재지 않았어요)
+- 흐름을 고치기 전(2026-12-11): 글 18개 중 제대로 답한 것 2개
+- 고친 뒤: 아직 재지 않았어요(배포 뒤에 같은 18개와 새 글 12개로 잴 예정)
 
 **응답 캐시** (2026-12-11 운영에서 확인, 같은 질문을 두 번 물었을 때의 첫 번째 → 두 번째 응답 시간)
 
@@ -172,15 +172,14 @@ docs/                         설계(agent-design.md), 평가(eval-log.md), 배�
 - 9.5초 → 2.3초
 - 6.8초 → 0.7초
 
-**자동 테스트** (2026-12-11 실행)
+**자동 테스트** (2026-12-12 실행)
 
 | 대상 | 결과 |
 |---|---|
-| 채팅 함수 | 237 통과, 5 건너뜀 |
-| 웹 | 515 통과, 5 건너뜀 |
+| 채팅 함수 | 135 통과, 5 건너뜀 |
+| 웹 | 516 통과, 5 건너뜀 |
 | 판정 코어·데이터·사진 읽기 | 154 통과 |
-| 스크립트 | 84 통과, 1 건너뜀 |
-| 기록·캐시 DB 권한, 사진 읽기 재시도·캐시(`supabase/tests/`) | 7 통과 |
+| 스크립트, 기록·캐시 DB 권한, 사진 읽기 재시도·캐시 | 91 통과, 1 건너뜀 |
 
 건너뛴 테스트에는 로컬 DB 가 있어야 도는 것이 있어요.
 
