@@ -40,7 +40,7 @@
 | 실제 고민 글에 약속대로 답하는가 | 커뮤니티 글 18개와 새 글 12개 이상을 운영에서 물어보고 「답의 약속」을 하나씩 확인 | 이전 구조: 18개 중 제대로 답한 것 2개. 새 구조: **배포 뒤 잴 것**(`docs/eval-log.md`) |
 | 판정 규칙이 정해 둔 기준과 맞는가 | 립·쿠션 50개 제품을 규칙 코드와 모델 단독으로 각각 판정해 정답표와 비교 | 규칙 코드 50/50, 모델 단독 49/50 |
 | 근거 검색이 맞는 문서를 앞에 올리는가 | 40문항 평가셋의 MRR@5(첫 정답이 위에 있을수록 1에 가까움) | test: 벡터만 0.85, 리랭킹 0.95 |
-| 흐름과 규칙이 깨지지 않았는가 | 자동 테스트(AI 모델은 가짜를 써요) | 서버(chat) 135 통과·5 건너뜀, 웹 516 통과·5 건너뜀(2026-12-12) |
+| 흐름과 규칙이 깨지지 않았는가 | 자동 테스트(AI 모델은 가짜를 써요) | 서버(chat) 139 통과·5 건너뜀, 웹 516 통과·5 건너뜀(2026-12-12) |
 
 읽을 때 주의할 점이에요.
 
@@ -61,7 +61,7 @@ flowchart TD
   R -->|화장품과 무관| H
   R --> AG[agent 조사]
   AG -->|도구 호출| TL[tools]
-  TL -->|3번까지| AG
+  TL -->|2번까지| AG
   AG -->|충분함| AN[answer 칸으로 답]
   AN --> C[check 확인]
   C -->|걸린 칸만 한 번 다시| AN
@@ -92,7 +92,7 @@ flowchart TD
 | 걸린 칸만 바꾸거나 빼기 | `flow/check.ts` `takeRewritten`, `dropItems` |
 | 글 조립, 출처 줄, 제품 카드 | `flow/render.ts` |
 | 사용자가 말하지 않은 조건 버리기 | `tools.ts` `applyAvoid` |
-| 도구 반복 3번, 호출 14번, 같은 호출 막기, 다시 부르기, 캐시 | `graph.ts`, `lib/budget.ts`, `tools.ts`, `lib/retry.ts`, `lib/llm_cache.ts` |
+| 도구 반복 2번, 근거 검색 3번, 호출 14번, 같은 호출 막기, 다시 부르기, 캐시 | `graph.ts`, `lib/budget.ts`, `tools.ts`, `lib/retry.ts`, `lib/llm_cache.ts` |
 
 | 모델이 정해요 | 어디서 |
 |---|---|
@@ -174,7 +174,8 @@ flowchart TD
 | 항목 | 값 | 어디서 |
 |---|---|---|
 | 요청 하나의 LLM 호출 | 14번. 읽기, 조사, 리랭킹, 답, 확인, 형식 재요청을 모두 세요. 캐시에서 꺼낸 것도 1번이에요 | `lib/budget.ts` `LLM_CALL_BUDGET` |
-| 도구 반복 | 3번 | `graph.ts` `MAX_TOOL_ROUNDS` |
+| 도구 반복 | 2번 | `graph.ts` `MAX_TOOL_ROUNDS` |
+| 근거 검색 | 질문 하나에 3번(검색마다 리랭킹이 모델을 부름) | `tools.ts` `MAX_SEARCHES` |
 | 그래프 단계 | `recursionLimit` 16(가장 긴 길이 13단계) | `graph.ts` `RECURSION_LIMIT` |
 | 걸린 칸 다시 쓰기 | 1번 | `graph.ts` `check` |
 | 형식 오류 재요청 | 구조화 출력 호출마다 1번 | `lib/structured.ts` |
@@ -225,7 +226,7 @@ flowchart TD
 | 형식 | 리랭킹 출력이 틀림 | 다시 묻지 않고 원래 검색 순서 사용 | `tools.ts` `searchEvidence` |
 | 도구 | DB·검색 오류 | 짧은 오류 글을 모델에게 결과로 전달 | `tools.ts` `makeTools` |
 | 의미 | 근거 없는 말이 든 칸 | 그 칸만 1번 다시 쓰고, 그래도면 그 칸만 뺌 | `graph.ts` `check`, `flow/check.ts` |
-| 진행 | 도구를 계속 부름 | 3번에서 멈추고 모은 것으로 답 | `graph.ts` `MAX_TOOL_ROUNDS` |
+| 진행 | 도구를 계속 부름 | 2번에서 멈추고 모은 것으로 답 | `graph.ts` `MAX_TOOL_ROUNDS` |
 | 진행 | 같은 도구를 같은 값으로 반복 | 실행하지 않고 안내를 돌려줌 | `tools.ts` `makeTools` |
 | 진행 | 호출 14번 초과, 16단계 초과, 그 밖의 오류 | 부분 답 | `lib/budget.ts`, `handler.ts` `guarded` |
 
