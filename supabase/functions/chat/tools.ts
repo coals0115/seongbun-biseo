@@ -1087,6 +1087,12 @@ export const TOOL_ERROR = "제품 정보를 불러오지 못했어요";
 /** 같은 도구를 같은 인자로 다시 불렀을 때 모델에 주는 결과. 화면에는 보내지 않는다(handler.ts dropDuplicateOutputs) */
 export const DUPLICATE_RESULT = JSON.stringify({ note: "이미 같은 인자로 호출했어요. 앞 결과를 쓰거나 다른 검색어를 쓰세요" });
 
+const MAX_SEARCHES = 3;
+const SEARCH_LIMIT_RESULT = JSON.stringify({ note: "근거 검색은 여기까지다. 앞 결과를 쓴다" });
+
+/** 가격 상한 0 은 「말하지 않음」이다. 그대로 거르면 제품이 하나도 안 남는다 */
+const noZeroCap = <I extends { maxPrice?: number }>(i: I): I => ({ ...i, maxPrice: i.maxPrice || undefined });
+
 /** 키 순서가 달라도 같은 인자는 같은 글 */
 const sortedJson = (x: unknown): string =>
   JSON.stringify(x, (_k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v);
@@ -1097,6 +1103,8 @@ export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
     <I>(name: string, fn: (input: I) => unknown) => async (input: I) => {
       const key = `${name}:${sortedJson(input)}`;
       if (ctx.seen?.has(key)) return DUPLICATE_RESULT;
+      // 근거 검색은 리랭킹이 모델을 부른다. 많이 부르면 호출 상한에 걸려 답이 끊긴다
+      if (name === "searchEvidence" && [...ctx.seen ?? []].filter((k) => k.startsWith("searchEvidence:")).length >= MAX_SEARCHES) return SEARCH_LIMIT_RESULT;
       ctx.seen?.add(key);
       progress(ctx, name);
       const started = Date.now();
@@ -1147,7 +1155,7 @@ export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
       wrap(
         "findProducts",
         (i: { ingredient: string; category?: string; maxPrice?: number; avoid?: string[] }) =>
-          findProducts(ctx, i),
+          findProducts(ctx, noZeroCap(i)),
       ),
       {
         name: "findProducts",
@@ -1170,7 +1178,7 @@ export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
     tool(
       wrap(
         "findCategory",
-        (i: { category?: string; avoid?: string[]; maxPrice?: number; concern?: string }) => findCategory(ctx, i),
+        (i: { category?: string; avoid?: string[]; maxPrice?: number; concern?: string }) => findCategory(ctx, noZeroCap(i)),
       ),
       {
         name: "findCategory",

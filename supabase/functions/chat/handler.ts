@@ -13,7 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { TOPIC } from "../_shared/core/mod.ts";
 import { buildGraph, textOf } from "./graph.ts";
 import type { ToolCtx } from "./tools.ts";
-import { BudgetGuard } from "./lib/budget.ts";
+import { BudgetGuard, CallBudget } from "./lib/budget.ts";
 import type { CacheDb } from "./lib/cache_db.ts";
 import { cachedEmbedder, RequestCache } from "./lib/llm_cache.ts";
 import { background, saveUsage } from "./lib/service.ts";
@@ -42,6 +42,8 @@ export interface Llm {
 }
 
 export interface HandlerDeps {
+  /** 요청 하나의 모델 호출 상한(기본 14). 테스트가 낮춰 부분 답 길을 확인한다 */
+  callLimit?: number;
   auth: (req: Request) => Promise<{ client: SupabaseClient; userId: string } | Response>;
   store: (client: SupabaseClient) => Store;
   /** null 이면 키 없음: 코드가 답하는 안전 안내·인사만 돌고, 나머지는 NO_KEY_TEXT 로 끝난다 */
@@ -548,7 +550,7 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
       () =>
         graph.stream(
           { messages: input },
-          { streamMode: ["values", "messages", "custom"], signal: req.signal, callbacks: [new BudgetGuard(), usage] },
+          { streamMode: ["values", "messages", "custom"], signal: req.signal, callbacks: [new BudgetGuard(new CallBudget(deps.callLimit)), usage] },
         ) as Promise<AsyncIterable<unknown>>,
       nodes,
     );

@@ -2,6 +2,8 @@
 import { assertEquals } from "@std/assert";
 import type { Answer } from "./answer.ts";
 import { codeProblems } from "./check.ts";
+import { shape } from "./answer.ts";
+import type { Read } from "./read.ts";
 
 const answer = (todo: string): Answer => ({
   understood: "",
@@ -45,4 +47,13 @@ Deno.test("코드 검사: 잡지 않는 것", () => {
     ]
   ) assertEquals(flagged(t, "5% 5700"), false, t);
   assertEquals(flagged("내 기준을 통과했어요.", "", true), false);
+});
+
+Deno.test("shape: 「조회 결과」는 지우지 않고 「자료」로 바꾸고, 비서가 할 일을 적은 todo 는 뺀다", () => {
+  const read = { wantsProducts: false, asks: [] } as unknown as Read;
+  const a = { ...answer("모공 성분이 든 제품을 다시 조회해 추천해요."), answers: [{ ask: "x", verdict: "조회 결과에는 없어요.", why: "" }] };
+  const out = shape(a, read, new Map(), "모름");
+  assertEquals(out.answers[0].verdict, "자료에는 없어요.");
+  assertEquals(out.todo, "");
+  assertEquals(shape(answer("오늘 밤에는 보습제만 발라 보세요."), read, new Map(), "모름").todo, "오늘 밤에는 보습제만 발라 보세요.");
 });

@@ -22,6 +22,11 @@ export type Problem = z.infer<typeof checkSchema>["problems"][number];
 export const MAX_PRODUCTS = 3;
 export const MAX_NEXT = 3;
 
+/** 비서가 할 일을 사용자 할 일 칸에 적은 것 */
+const NOT_A_USER_TODO = /조회|검색해|다시\s*찾|추천해\s*(드|요)|추천합니다|추천\s*목록|제품이\s*추가|제안해|권유|사용자/;
+/** 모델에 준 자료 이름이 답에 새면 칸을 버리지 않고 말만 바꾼다 */
+const say = (s: string) => s.replace(/(조회|검색)\s*결과/g, "자료");
+
 /**
  * 모델이 낸 답을 약속에 맞춘다(코드): 제품은 사 달라고 했을 때만, 조회에서 나온 id 중 제외가 아닌 것 3개까지.
  * 답 칸이 비었으면 물은 것마다 모른다고 채운다
@@ -35,5 +40,14 @@ export function shape(a: Answer, read: Read, rows: ReadonlyMap<string, { level: 
     return true;
   }).slice(0, MAX_PRODUCTS);
   const answers = a.answers.length ? a.answers : read.asks.map((x) => ({ ask: x.text, verdict: unknown, why: "" }));
-  return { ...a, answers, products, next: a.next.map((x) => x.trim()).filter(Boolean).slice(0, MAX_NEXT) };
+  return {
+    ...a,
+    understood: say(a.understood),
+    answers: answers.map((x) => ({ ask: say(x.ask), verdict: say(x.verdict), why: say(x.why) })),
+    skip: say(a.skip),
+    todo: NOT_A_USER_TODO.test(a.todo) ? "" : say(a.todo),
+    outOfScopeNote: say(a.outOfScopeNote),
+    products: products.map((p) => ({ id: p.id, reason: say(p.reason) })),
+    next: a.next.map((x) => x.trim()).filter(Boolean).slice(0, MAX_NEXT),
+  };
 }

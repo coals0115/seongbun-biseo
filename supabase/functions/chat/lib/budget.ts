@@ -14,8 +14,9 @@ export class BudgetError extends Error {
 
 export class CallBudget {
   used = 0;
+  constructor(private limit = LLM_CALL_BUDGET) {}
   take(purpose: string): void {
-    if (this.used >= LLM_CALL_BUDGET) throw new BudgetError(purpose);
+    if (this.used >= this.limit) throw new BudgetError(purpose);
     this.used++;
   }
 }

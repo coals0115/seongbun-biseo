@@ -56,7 +56,7 @@ import { logError } from "./lib/log.ts";
 import { invokeStructured, isFormatError, skipCache } from "./lib/structured.ts";
 
 /** 도구를 부르는 번수 상한(모델 ⇄ 도구 반복). 넘으면 모은 것으로 답한다 */
-export const MAX_TOOL_ROUNDS = 3;
+export const MAX_TOOL_ROUNDS = 2;
 /** 가장 긴 길: read, (agent, tools) 3번, answer, check, answer, check, render, attach = 13단계 */
 export const RECURSION_LIMIT = 16;
 /** 모델에 보내는 대화: 앞 5턴과 이번 질문 */
@@ -226,7 +226,7 @@ export function buildGraph(deps: GraphDeps) {
     const rules = hasRules(s) ? "" : "\n이 사용자는 켠 기준이 없다. 제품은 안전 규칙만 확인한 것이다.";
     const input: BaseMessage[] = [
       new SystemMessage(
-        `${ANSWER_PROMPT}\n${todayLine()}${rules}\n\n${readBlock(s.reading!)}\n${wrapData("조회 결과", evidenceText(s.toolResults))}`,
+        `${ANSWER_PROMPT}\n${todayLine()}${rules}\n\n${readBlock(s.reading!)}\n${wrapData("자료", evidenceText(s.toolResults))}`,
       ),
       ...talk(s.messages),
     ];
@@ -242,8 +242,9 @@ export function buildGraph(deps: GraphDeps) {
       );
     }
     const out = await invokeStructured<Answer>(structured(deps.model!, answerSchema), input, config);
-    if (s.problems.length) return { draft: takeRewritten(s.draft!, out, s.problems), redone: true };
-    return { draft: shape(out, s.reading!, productRows(s.toolResults), UNKNOWN_TEXT) };
+    const shaped = shape(out, s.reading!, productRows(s.toolResults), UNKNOWN_TEXT);
+    if (s.problems.length) return { draft: takeRewritten(s.draft!, shaped, s.problems), redone: true };
+    return { draft: shaped };
   }
 
   /** 5. 근거 확인: 코드 검사 + 확인 모델. 다시 쓴 뒤에는 다시 쓴 칸만 본다 */
@@ -261,7 +262,7 @@ export function buildGraph(deps: GraphDeps) {
           [
             wrapData("사용자 글", users),
             wrapData("답 항목", items.map((x) => `[${x.item}] ${x.text}`).join("\n")),
-            wrapData("조회 결과", evidence),
+            wrapData("자료", evidence),
           ].join("\n"),
         ),
       ], config);

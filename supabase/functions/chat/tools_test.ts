@@ -690,3 +690,15 @@ Deno.test("lookupBasics: 태그로 바르는 법 항목을 고르고, 톤 말에
   assert(lookupBasics(ctx, { query: "얼굴이 칙칙하고 누런 느낌" }).basics.some((b) => b.title.includes("나이아신아마이드")));
   assertEquals(lookupBasics(ctx, { query: "점심 메뉴" }).basics, []);
 });
+
+Deno.test("makeTools: maxPrice 0 은 상한 없음이다", async () => {
+  const find = makeTools(ctx).find((t) => t.name === "findCategory")!;
+  const total = async (i: Record<string, unknown>) => JSON.parse(await find.invoke(i) as string).passTotal;
+  assertEquals(await total({ category: "세럼", maxPrice: 0 }), await total({ category: "세럼" }));
+});
+
+Deno.test("makeTools: 근거 검색은 한 질문에 3번까지(호출 상한을 지킨다)", async () => {
+  const search = makeTools({ ...ctx, seen: new Set() }).find((t) => t.name === "searchEvidence")!;
+  for (const q of ["a", "b", "c"]) assert(!String(await search.invoke({ query: q })).includes("note"), q);
+  assert(String(await search.invoke({ query: "d" })).includes("note"));
+});

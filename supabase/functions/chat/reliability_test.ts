@@ -24,13 +24,14 @@ const json = (x: unknown) => new AIMessage(JSON.stringify(x));
 const call = (id: string, name: string, args: Record<string, unknown>) => ({ id, name, args, type: "tool_call" as const });
 const calls = (...c: ReturnType<typeof call>[]) => new AIMessage({ content: "", tool_calls: c });
 
-async function ask(model: AIMessage[], checker: AIMessage[], question = "PDRN 진짜 효과 있어?") {
+async function ask(model: AIMessage[], checker: AIMessage[], question = "PDRN 진짜 효과 있어?", callLimit?: number) {
   const m = new ScriptedChatModel(model);
   const c = new ScriptedChatModel(checker);
   const h = makeHandler({
     auth: () => Promise.resolve({ client: {} as SupabaseClient, userId: "u1" }),
     store,
     llm: { model: m, checker: c, embed },
+    callLimit,
   });
   const res = await h(
     new Request("http://localhost/chat", {
@@ -79,11 +80,11 @@ const read = () => json(READ);
 const reply = () => json(REPLY);
 const passed = () => json({ problems: [] });
 
-Deno.test("호출 상한: 15번째 모델 호출은 하지 않고, 찾은 출처 제목을 담은 부분 답을 고정 글로 낸다", async () => {
-  // 읽기 1 + 에이전트 1 + 리랭킹 12 = 14번. 다음 에이전트 호출이 15번째
-  const many = calls(...Array.from({ length: 12 }, (_, i) => call(`c${i}`, "searchEvidence", { query: `PDRN ${i}` })));
-  const r = await ask([many, new AIMessage("나가면 안 되는 답")], [read(), ...Array.from({ length: 12 }, () => json({ ranking: [1] }))]);
-  assertEquals([r.model.calls, r.checker.calls], [1, 13]);
+Deno.test("호출 상한: 상한 다음 모델 호출은 하지 않고, 찾은 출처 제목을 담은 부분 답을 고정 글로 낸다", async () => {
+  // 상한 3: 읽기 1 + 에이전트 1 + 리랭킹 1. 다음 에이전트 호출이 4번째
+  const one = calls(call("c1", "searchEvidence", { query: "PDRN" }));
+  const r = await ask([one, new AIMessage("나가면 안 되는 답")], [read(), json({ ranking: [1] })], undefined, 3);
+  assertEquals([r.model.calls, r.checker.calls], [1, 2]);
   assert(r.text.includes("여기까지만 확인했어요"), r.text);
   assert(r.text.includes("PDRN 연구"), r.text);
   const start = r.events.find((e) => e.type === "text-start");
