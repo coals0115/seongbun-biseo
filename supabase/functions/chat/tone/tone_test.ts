@@ -40,6 +40,29 @@ Deno.test("톤 대화 감지: 톤 말이 있으면, 이어지는 답도. 자국�
   assert(!isToneTalk([u("턱에 뭐가 났어")]));
 });
 
+Deno.test("톤 대화 끊기: 제품을 찾아 달라거나 인사한 뒤의 말은 톤 대화가 아니다. 톤 말을 다시 하면 새로 시작한다", () => {
+  const dull = u("얼굴이 칙칙해");
+  assert(!isToneTalk([dull, u("향료 없는 선크림 2만원 이하로 찾아 줘")]));
+  assert(!isToneTalk([dull, u("향료 없는 선크림 2만원 이하로 찾아 줘"), u("그중에 제일 싼 거는?")]));
+  assert(!isToneTalk([dull, u("누런 느낌이에요"), u("그중에 제일 싼 거는?")]));
+  assert(!isToneTalk([dull, u("안녕"), u("하루에 몇 번 발라?")]));
+  assert(isToneTalk([dull, u("안녕"), u("얼굴 톤 얘기 다시 할래")]));
+  assert(isToneTalk([u("칙칙한데 세럼 추천해 줘")]));
+});
+
+Deno.test("톤 대화 끊기: 평가 대화의 후속 질문은 모두 톤 대화로 이어진다", async () => {
+  const cases = JSON.parse(await Deno.readTextFile(new URL("../../../../scripts/eval/tone-cases.json", import.meta.url)));
+  for (const talk of cases.slice(0, 4).concat([cases[5]]) as { q: string }[][]) {
+    for (let i = 0; i < talk.length; i++) assert(isToneTalk(talk.slice(0, i + 1).map((t) => u(t.q))), talk[i].q);
+  }
+});
+
+Deno.test("다른 대화 뒤에 톤 고민을 처음 말하면 앞 답이 있어도 되묻는다", async () => {
+  const d = deps([], [plan({ action: "ask", text: "원인에 따라 달라요.", question: "어느 쪽?", options: ["a", "b", "c"] })]);
+  const r = await runTone(d, [new HumanMessage("안녕"), new AIMessage("이렇게 물어보세요."), new HumanMessage("칙칙해")]);
+  assertEquals(r?.action, "ask");
+});
+
 Deno.test("handoff 면 null, ask 면 선택지를 주고 답 모델을 부르지 않는다", async () => {
   assertEquals(await runTone(deps([], [plan({ action: "handoff" })]), talk), null);
   const d = deps([], [plan({ action: "ask", text: "원인에 따라 달라요.", question: "어느 쪽?", options: ["a", "b", "c"] })]);

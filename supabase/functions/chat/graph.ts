@@ -87,7 +87,7 @@ import {
 } from "./prompts.ts";
 import { logError, logInfo } from "./lib/log.ts";
 import { invokeStructured, skipCache } from "./lib/structured.ts";
-import { BRANCH_PRODUCT, HISTORY_MESSAGES, isToneTalk, pickProducts, runTone, SERUM_CATS, toneData } from "./tone/tone.ts";
+import { BRANCH_PRODUCT, HISTORY_MESSAGES, isToneTalk, pickProducts, runTone, SERUM_CATS, toneAnswered, toneData } from "./tone/tone.ts";
 import type { ToneProducts, ToneResult } from "./tone/tone.ts";
 
 // 도구 3번 + 다시 쓰기 + 문장 지우기까지 가면 12단계로는 모자라 지운 답 뒤에 오류 안내가 붙었다
@@ -167,7 +167,7 @@ function countSupported(sentence: string, totals: Set<number>): boolean {
 }
 
 // 기준이 하나도 없는데(rulesOn 0, applied 빔) 「내 기준 통과」, 「사도 돼요」라고 하는 문장
-const PASS_CLAIM = /기준(을|에|도)?\s*(모두\s*|다\s*)?(통과|맞아|맞는|맞습|맞고|부합|충족)|사도\s*(돼요|됩니다|괜찮)|구매해도\s*(돼요|됩니다|괜찮)/;
+const PASS_CLAIM = /기준(을|에|도)?\s*(모두\s*|다\s*)?(통과|맞아|맞는|맞습|맞고|부합|충족)|내\s*기준[^.!?]{0,20}통과|사도\s*(돼요|됩니다|괜찮)|구매해도\s*(돼요|됩니다|괜찮)/;
 
 /**
  * 도구 결과가 모두 「기준 없음」(rulesOn 0 이고 이번 질문에서 더한 조건도 없음)인데 답이 내 기준 통과·사도 된다고 말하는 문장.
@@ -906,9 +906,9 @@ export function buildGraph(deps: GraphDeps) {
     }
     if (!out) return { toneTalk: false };
     if (out.action === "answer" && out.trace) logInfo("tone_trace", { trace: out.trace });
-    // 제품 목록과 근거 강도 한 줄은 갈래를 처음 답할 때만: 바로 앞 답이 되묻기(물음표로 끝남)였거나 첫 답
+    // 제품 목록과 근거 강도 한 줄은 갈래를 처음 답할 때만: 바로 앞 답이 되묻기(물음표로 끝남)였거나 이번 톤 대화의 첫 답
     const prev = lastAI(s.messages);
-    const first = !prev || textOf(prev).trim().endsWith("?");
+    const first = !toneAnswered(s.messages) || textOf(prev!).trim().endsWith("?");
     const want = out.action === "answer" && first ? BRANCH_PRODUCT[out.branch] : undefined;
     let products: ToneProducts | undefined;
     if (want) {
@@ -1164,7 +1164,8 @@ export function buildGraph(deps: GraphDeps) {
     .addNode("fallback", fallback)
     .addEdge(START, "classify")
     .addConditionalEdges("classify", afterClassify, ["derm", "other", "ask", "care", "tone", "paste", "useRules", "agent"])
-    .addConditionalEdges("tone", (s: S) => (s.toneTalk ? END : "agent"), ["agent", END])
+    // 톤 대화가 넘긴 말이 무관한 말이면 에이전트(도구를 반드시 부른다)가 아니라 고정 안내로 보낸다
+    .addConditionalEdges("tone", (s: S) => (s.toneTalk ? END : s.route === "other" ? "other" : "agent"), ["agent", "other", END])
     .addEdge("derm", END)
     .addEdge("other", END)
     .addEdge("paste", "agent")

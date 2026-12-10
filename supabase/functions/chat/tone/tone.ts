@@ -11,6 +11,7 @@ import { logError } from "../lib/log.ts";
 import { invokeStructured, skipCache } from "../lib/structured.ts";
 import { toHaeyo } from "../lib/haeyo.ts";
 import { todayLine, wrapData } from "../prompts.ts";
+import { otherRoute } from "../router.ts";
 import { searchEvidence } from "../tools.ts";
 import type { ToolCtx } from "../tools.ts";
 import { TONE_EVIDENCE } from "./evidence.ts";
@@ -20,11 +21,34 @@ const TONE_WORDS = /칙칙|피부\s*톤|얼굴\s*톤|톤\s*(업|개선|보정)|�
 // 부분 색소·자국은 이 흐름이 아니다(기존 자국 길이 답한다)
 const NOT_TONE = /자국|흔적|흉터|기미|잡티|점\s*(을|이)\s*(빼|없)/;
 
-/** 톤 고민 대화인가: 마지막 글에 자국·기미 말이 없고, 최근 user 글 여덟 개 안에 톤 말이 있다 */
+// 제품을 찾아 달라는 말. 톤 말 없이 이렇게 물으면 이야기가 넘어간 것이다
+const FIND_PRODUCT =
+  /(제일|가장)\s*(싼|저렴)|최저가|원\s*(이하|이내|밑|아래|대)|(토너|세럼|에센스|앰플|크림|로션|클렌저|클렌징|패드|마스크|미스트|쿠션|제품|화장품)[^.?!]{0,20}(추천|찾아|골라)/;
+
+/** 지금 이어지는 톤 대화를 시작한 user 글의 위치. 자국·기미, 제품 찾기, 인사가 나오면 끊긴다. 없으면 -1 */
+function toneStart(users: string[]): number {
+  let start = -1;
+  users.forEach((raw, i) => {
+    const t = raw.normalize("NFC");
+    if (NOT_TONE.test(t)) start = -1;
+    else if (TONE_WORDS.test(t)) start = start < 0 ? i : start;
+    else if (FIND_PRODUCT.test(t) || otherRoute(t)) start = -1;
+  });
+  return start;
+}
+
+/** 톤 고민 대화인가: 최근 user 글 여덟 개 안에서 시작해 지금까지 끊기지 않았다 */
 export function isToneTalk(messages: { role: string; text: string }[]): boolean {
-  const users = messages.filter((m) => m.role === "user").map((m) => m.text.normalize("NFC"));
-  if (!users.length || NOT_TONE.test(users.at(-1)!)) return false;
-  return users.slice(-8).some((t) => TONE_WORDS.test(t));
+  const users = messages.filter((m) => m.role === "user").map((m) => m.text);
+  return toneStart(users.slice(-8)) >= 0;
+}
+
+/** 이번 톤 대화에서 이미 답했나(되묻기가 아닌 AI 글). 톤 이야기를 꺼내기 전의 답은 세지 않는다 */
+export function toneAnswered(messages: BaseMessage[]): boolean {
+  const humans = messages.flatMap((m, i) => m.getType() === "human" ? [{ i, text: String(m.content) }] : []);
+  const start = toneStart(humans.map((h) => h.text));
+  if (start < 0) return false;
+  return messages.slice(humans[start].i + 1).some((m) => m.getType() === "ai" && !String(m.content).trim().endsWith("?"));
 }
 
 const STYLE = "해요체로 짧게, 말하듯이 쓴다. 「~습니다」로 끝내지 않는다. 인사, 칭찬, 요약, 굵은 글씨, 이모지, 물결표를 쓰지 않는다.";
@@ -128,8 +152,7 @@ export async function runTone(deps: ToneDeps, messages: BaseMessage[], config?: 
   const planner = deps.checker.withStructuredOutput(planSchema).withConfig(quiet);
   const plan = await invokeStructured<z.infer<typeof planSchema>>(planner, [new SystemMessage(PLAN_PROMPT), ...talk], config);
   if (plan.action === "handoff") return null;
-  const answered = all.some((m) => m.getType() === "ai" && !String(m.content).trim().endsWith("?"));
-  if (plan.action === "ask" && !answered) {
+  if (plan.action === "ask" && !toneAnswered(all)) {
     const question = plan.question.trim();
     const text = (question ? plan.text.replace(question, "") : plan.text).trim();
     if (!text && !question) return null;

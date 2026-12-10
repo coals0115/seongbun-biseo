@@ -802,6 +802,7 @@ Deno.test("baselessPassClaims: 기준이 없는데(rulesOn 0, applied 빔) 내 �
   const text = "레티놀 든 제품이에요. 모두 내 기준을 통과했어요. 사도 돼요. 아직 내 기준을 정하지 않아 안전 규칙만 봤어요.";
   assertEquals(baselessPassClaims(text, none), ["모두 내 기준을 통과했어요.", "사도 돼요."]);
   assertEquals(baselessPassClaims("이 제품은 모든 기준을 통과했어요.", none), ["이 제품은 모든 기준을 통과했어요."]);
+  assertEquals(baselessPassClaims("내 기준으로 확인한 결과는 통과예요.", none), ["내 기준으로 확인한 결과는 통과예요."]);
   // 기준을 켰거나 이번 질문에서 조건을 더했으면 잡지 않는다
   assertEquals(baselessPassClaims(text, '{"rulesOn":2,"applied":[]}'), []);
   assertEquals(baselessPassClaims(text, '{"rulesOn":0,"applied":["향료·착향제·에센셜오일"]}'), []);
@@ -1277,6 +1278,17 @@ Deno.test("톤 대화에서 handoff 면 에이전트로 넘어간다", async () 
   });
   assertEquals(r.custom.some((c) => c.type === "tone"), false);
   assertEquals(r.model.calls, 1);
+});
+
+Deno.test("톤 대화 중 무관한 말은 handoff 뒤 에이전트가 아니라 고정 안내로 간다", async () => {
+  const r = await run({
+    route: fixed("other"),
+    history: [new HumanMessage("얼굴이 칙칙해"), new AIMessage("어느 쪽에 가까워요?")],
+    text: "오늘 점심 뭐 먹을까",
+    checker: [plan({ action: "handoff" })],
+  });
+  assertEquals(r.last.content as string, OTHER_TEXT);
+  assertEquals(r.model.calls, 0);
 });
 
 Deno.test("톤 대화에서 「피부과 가면 돼?」는 분류가 derm 이어도 톤 대화가 답하고, 처방약은 그대로 안내한다", async () => {
