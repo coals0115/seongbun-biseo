@@ -57,3 +57,11 @@ Deno.test("shape: 「조회 결과」는 지우지 않고 「자료」로 바꾸
   assertEquals(out.todo, "");
   assertEquals(shape(answer("오늘 밤에는 보습제만 발라 보세요."), read, new Map(), "모름").todo, "오늘 밤에는 보습제만 발라 보세요.");
 });
+
+Deno.test("shape: 한 칸에 다음 칸까지 쏟은 글은 앞부분만 남기고, 글자가 없는 되받기는 비운다", () => {
+  const read = { wantsProducts: false, asks: [] } as unknown as Read;
+  const leak = { ...answer(""), understood: '독도 토너가 궁금한 거죠.\\n\\nanswers: [{"ask": "x"', next: ["전성분을 볼래?\n\nsources: []"] };
+  const out = shape(leak, read, new Map(), "모름");
+  assertEquals([out.understood, out.next], ["독도 토너가 궁금한 거죠.", ["전성분을 볼래?"]]);
+  assertEquals(shape({ ...answer(""), understood: "." }, read, new Map(), "모름").understood, "");
+});
