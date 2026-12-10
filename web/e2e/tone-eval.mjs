@@ -60,7 +60,7 @@ for (const { n, out } of results) {
     secs += r.sec;
     if (!r.fails.length) pass++;
     console.log(`\n> ${r.q}  (${r.sec.toFixed(1)}s) ${r.fails.length ? "✗ " + r.fails.join(", ") : "✓"}\n${r.text}`);
-    if (r.fails.length || r.text.includes("찾지 못했어요. 성분")) for (const x of r.trace) console.log("    · " + x);
+    if (r.fails.length || r.text.includes("찾지 못했어요. 성분")) for (const x of r.trace) console.log("    · " + (/[가-힣]/.test(x) ? x : Buffer.from(x, "latin1").toString("utf8")));
   }
 }
 console.log(`\n통과 ${pass}/${total}, 답 평균 ${(secs / total).toFixed(1)}s, 전체 ${((Date.now() - started) / 1000).toFixed(0)}s`);
