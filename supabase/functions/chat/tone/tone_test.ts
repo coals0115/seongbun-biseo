@@ -19,6 +19,7 @@ Deno.test("톤 대화 감지: 톤 말이 있으면, 이어지는 답도. 자국�
 Deno.test("연구 설명과 카드에 없는 수치는 걸리고, 카드의 5%·12주는 통과한다", () => {
   assertEquals(badSentences("나이아신아마이드 5%를 써 보세요. 12주는 지켜봐야 해요.", ""), []);
   assertEquals(badSentences("여성 50명이 발랐어요.", "").length, 1);
+  assertEquals(badSentences("10%가 5%보다 더 좋은지는 직접 비교한 근거를 찾지 못했어요.", ""), []);
   assertEquals(badSentences("얼굴 반쪽씩 비교한 연구에서 더 줄었어요.", "").length, 1);
   assertEquals(badSentences("확인된 성분은 나이아신아마이드뿐이에요.", "").length, 1);
   assertEquals(badSentences("10%를 4주만 쓰면 돼요.", "").length, 1);

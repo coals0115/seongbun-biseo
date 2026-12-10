@@ -87,7 +87,7 @@ import {
 import { logError } from "./lib/log.ts";
 import { TONE_CARDS } from "./tone/cards.ts";
 import { isToneTalk, pickProducts, runTone, SERUM_CATS, toneData } from "./tone/tone.ts";
-import type { ToneProducts } from "./tone/tone.ts";
+import type { ToneOut, ToneProducts } from "./tone/tone.ts";
 
 export const RECURSION_LIMIT = 12;
 
@@ -880,13 +880,16 @@ export function buildGraph(deps: GraphDeps) {
 
   /** 톤 고민: 모델이 근거 카드만 읽고 되묻거나 답한다. 근거·제품은 코드가 붙인다. 글은 data-ground 없이 바로 보인다 */
   async function tone(s: S, config: Cfg) {
-    let out = null;
+    let out: ToneOut | null = null;
     try {
       out = await runTone(model, s.messages, config);
     } catch (e) {
       logError("tone_error", e);
     }
     if (!out) return { toneTalk: false };
+    // 근거·제품 칸은 갈래를 처음 답할 때만 붙인다: 첫 질문이거나 바로 앞 답이 되묻기(물음표로 끝남)
+    const prev = lastAI(s.messages);
+    if (prev && !textOf(prev).trim().endsWith("?")) out = { ...out, card: "none" };
     const card = out.card === "none" ? undefined : TONE_CARDS[out.card];
     let products: ToneProducts | undefined;
     if (card?.product) {

@@ -18,7 +18,7 @@ const NOT_TONE = /자국|흔적|흉터|기미|잡티|점\s*(을|이)\s*(빼|없)
 export function isToneTalk(messages: { role: string; text: string }[]): boolean {
   const users = messages.filter((m) => m.role === "user").map((m) => m.text.normalize("NFC"));
   if (!users.length || NOT_TONE.test(users.at(-1)!)) return false;
-  return users.slice(-4).some((t) => TONE_WORDS.test(t));
+  return users.slice(-8).some((t) => TONE_WORDS.test(t));
 }
 
 export const toneSchema = z.object({
@@ -53,6 +53,7 @@ export const TONE_PROMPT = [
   "- 갈래의 답은 무엇을 해 보면 되는지부터 말하고 세 문장을 넘기지 않는다.",
   "- 갈래의 답을 이미 한 뒤의 이어지는 질문(몇 번, 언제, 얼마나)에는 card 를 none 으로 하고 물은 것만 답한다.",
   "- 첫 되묻기에는 타고난 색 이야기를 넣지 않는다.",
+  "- 이어지는 질문(함량 종류, 더 높으면 좋은지 등)은 카드에 답이 있으면 pass 하지 않고 answer 한다. 첫 문장에서 물은 것에 바로 답하고(맞아요, 아니에요, 이런 것들이 있어요), 이유를 쉬운 말로 한두 문장 잇는다. 범위에 물결표를 쓰지 않는다.",
   "- 타고난 색보다 하얘지는 이야기는 사용자가 물을 때만 한다.",
   "- 카드에 없는 성분이 효과가 없다고 말하지 않는다. 「이것뿐이에요」, 「밖에 없어요」 같은 단정을 하지 않는다.",
   "- 「~습니다」, 「~ㅂ니다」로 끝내지 않는다.",
@@ -66,7 +67,7 @@ export const TONE_PROMPT = [
 ].join("\n");
 
 const splitSentences = (s: string): string[] => s.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
-const STUDY_TALK = /\d+\s*명|위약|대조군|이중\s*맹검|논문|임상\s*시험|P&G|J&J|연구에서|비교한|반쪽|뿐이|성분은[^.]*밖에/;
+const STUDY_TALK = /\d+\s*명|위약|대조군|이중\s*맹검|논문|임상\s*시험|P&G|J&J|연구에서|반쪽|뿐이|성분은[^.]*밖에/;
 
 /** 본문에 두면 안 되는 문장: 연구 설명, 카드·사용자 글에 없는 퍼센트·주 수 */
 export function badSentences(text: string, userText: string): string[] {
