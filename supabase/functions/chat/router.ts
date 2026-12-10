@@ -364,6 +364,8 @@ export function keywordRoute(
 
 export interface RouteDeps {
   embed: Embedder;
+  /** 예시를 임베딩하고 그 결과를 캐시하는 임베더. embed 가 요청마다 감싼 것일 때 모듈에서 한 번 만든 것을 넘긴다 */
+  exampleEmbed?: Embedder;
   /** prev: 앞 user 글 한두 개(오래된 것부터). 후속 질문의 맥락으로만 쓴다 */
   llmRoute?: (text: string, prev?: string[]) => Promise<Route | null>;
   threshold?: number;
@@ -422,7 +424,7 @@ export async function classify(
   // 2층: 길마다 최고 점수를 구해 1·2등을 본다
   const threshold = deps.threshold ?? 0.5;
   const margin = deps.margin ?? 0.03;
-  const [examples, [q]] = await Promise.all([examplesFor(deps.embed), deps.embed([text], "query")]);
+  const [examples, [q]] = await Promise.all([examplesFor(deps.exampleEmbed ?? deps.embed), deps.embed([text], "query")]);
   const best = new Map<Exclude<Route, "derm">, number>();
   for (const ex of examples) {
     const s = cosine(q, ex.vec);

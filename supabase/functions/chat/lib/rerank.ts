@@ -16,7 +16,8 @@ const schema = z.object({ ranking: z.array(z.number()).describe("질문에 답�
 
 /** 모델 응답이 못 쓸 것이면 던진다. 부르는 쪽이 검색 순서로 되돌린다 */
 export function llmReranker(model: BaseChatModel): Reranker {
-  const structured = model.withStructuredOutput(schema).withConfig({ tags: ["nostream"] });
+  // 태그 rerank 는 사용량 기록의 목적 이름이 된다(lib/usage.ts)
+  const structured = model.withStructuredOutput(schema).withConfig({ tags: ["nostream", "rerank"] });
   return async (query, hits) => {
     const prompt = [
       `검색 결과를 다시 줄 세운다. 질문에 직접 답하는 근거가 든 문서부터, 번호를 ${RERANK_TOP}개 고른다.`,

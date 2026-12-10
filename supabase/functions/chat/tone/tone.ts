@@ -8,6 +8,7 @@ import { z } from "zod";
 import { compareValue } from "../../_shared/core/mod.ts";
 import type { Product, RuleId } from "../../_shared/core/mod.ts";
 import { logError } from "../lib/log.ts";
+import { invokeStructured, skipCache } from "../lib/structured.ts";
 import { toHaeyo } from "../lib/haeyo.ts";
 import { todayLine, wrapData } from "../prompts.ts";
 import { searchEvidence } from "../tools.ts";
@@ -125,7 +126,7 @@ export async function runTone(deps: ToneDeps, messages: BaseMessage[], config?: 
   const talk = all.slice(-HISTORY_MESSAGES);
   const quiet = { tags: ["nostream"] };
   const planner = deps.checker.withStructuredOutput(planSchema).withConfig(quiet);
-  const plan = await planner.invoke([new SystemMessage(PLAN_PROMPT), ...talk], config) as z.infer<typeof planSchema>;
+  const plan = await invokeStructured<z.infer<typeof planSchema>>(planner, [new SystemMessage(PLAN_PROMPT), ...talk], config);
   if (plan.action === "handoff") return null;
   const answered = all.some((m) => m.getType() === "ai" && !String(m.content).trim().endsWith("?"));
   if (plan.action === "ask" && !answered) {
@@ -149,26 +150,29 @@ export async function runTone(deps: ToneDeps, messages: BaseMessage[], config?: 
   const base = [new SystemMessage(`${ANSWER_PROMPT}\n${todayLine()}\n\n${wrapData("근거", numbered(sources))}`), ...talk];
   let feedback = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const out = await writer.invoke(
+    const out = await invokeStructured<z.infer<typeof answerSchema>>(
+      writer,
       feedback ? [...base, new HumanMessage(`방금 답을 이렇게 고쳐 다시 써 주세요: ${feedback}`)] : base,
       config,
-    ) as z.infer<typeof answerSchema>;
+    );
     trace.push(`초안(${out.found}, ${out.sources.join(",")}): ${out.text}`);
     // 「못 찾았다」는 답도 근거 번호가 있으면 버리지 않고 대조에 넘긴다(무엇을 못 찾았는지가 답이다)
     if (!out.text.trim() || (out.found === "no" && !out.sources.length)) return nothing;
     // 없는 번호는 버린다
     const used = [...new Set(out.sources)].filter((n) => Number.isInteger(n) && n >= 1 && n <= sources.length).map((n) => sources[n - 1]);
     if (!used.length) {
+      skipCache(config);
       feedback = "근거 번호를 sources 에 넣어 주세요. 근거에 없는 말은 하지 않아요";
       continue;
     }
-    const check = await judge.invoke([
+    const check = await invokeStructured<z.infer<typeof verifySchema>>(judge, [
       new SystemMessage(VERIFY_PROMPT),
       new HumanMessage(`${wrapData("마지막 질문", `${last}\n(풀어 쓴 뜻: ${query})`)}\n${wrapData("답", out.text)}\n${wrapData("근거", numbered(used))}`),
-    ], config) as z.infer<typeof verifySchema>;
+    ], config);
     // 범위 표기의 물결표는 화면에서 취소선으로 읽힐 수 있어 붙임표로 바꾼다
     if (check.ok) return { action: "answer", text: toHaeyo(out.text.trim()).replaceAll("~", "-"), sources: used, branch: out.branch, trace };
     trace.push(`버림: ${check.problem}`);
+    skipCache(config);
     feedback = check.problem;
   }
   return nothing;

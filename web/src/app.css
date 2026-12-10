@@ -601,3 +601,21 @@ a{color:inherit;text-underline-offset:3px}
 a.ask-new{display:inline-flex;align-items:center}
 .composer button{min-width:68px}
 .composer button.stop{background:var(--fill2);color:var(--t1)}
+
+/* 운영 현황(/ops): 숫자 두 칸, 가로 막대, 줄 목록 */
+.ops-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px;margin:0}
+.ops-stats dt{font-size:13px;color:var(--t3)}
+.ops-stats dd{margin:2px 0 0;font-size:20px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ops-bars,.ops-rows{list-style:none;margin:0;padding:0;font-variant-numeric:tabular-nums}
+.ops-bars{display:grid;grid-template-columns:fit-content(40%) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px}
+.ops-bars li{display:contents}
+.ops-name{color:var(--t2)}
+.ops-track{height:12px;border-radius:6px;background:var(--fill);overflow:hidden}
+.ops-track i{display:block;height:100%;border-radius:6px;background:var(--accent)}
+.ops-val{text-align:right;font-weight:600}
+.ops-rows{margin:-10px 0}
+.ops-rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}
+.ops-rows li:first-child{border-top:0}
+.ops-rows b{font-size:15px;font-weight:600}
+.ops-rows span{font-size:14px;color:var(--t2);text-align:right}
+.ops-rows small{grid-column:1 / -1;font-size:13px;color:var(--t3)}

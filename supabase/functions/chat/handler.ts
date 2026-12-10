@@ -1,6 +1,7 @@
 // chat 함수의 요청 처리. index.ts 가 모델·임베딩을 한 번 만들어 넘기고, 여기는 요청마다 인증 → 본문 검사 →
 // 사용자 기준 읽기 → 그래프 실행 → AI SDK UI 메시지 스트림(SSE)을 한다.
 // 대화 저장은 하지 않는다(계획 4가 화면과 함께 conversations·messages 에 쓴다)
+import type { BaseCache } from "@langchain/core/caches";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AIMessageChunk, SystemMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
@@ -13,8 +14,15 @@ import { TOPIC } from "../_shared/core/mod.ts";
 import { buildGraph, textOf } from "./graph.ts";
 import type { GraphDeps } from "./graph.ts";
 import { classify, keywordRoute } from "./router.ts";
-import type { Route } from "./router.ts";
+import type { Route, RouteDeps } from "./router.ts";
+import { DUPLICATE_RESULT } from "./tools.ts";
 import type { ToolCtx } from "./tools.ts";
+import { BudgetGuard } from "./lib/budget.ts";
+import type { CacheDb } from "./lib/cache_db.ts";
+import { cachedEmbedder, RequestCache } from "./lib/llm_cache.ts";
+import { background, saveUsage } from "./lib/service.ts";
+import type { RequestRow, UsageSink } from "./lib/service.ts";
+import { UsageRecorder } from "./lib/usage.ts";
 import { llmReranker } from "./lib/rerank.ts";
 import type { DocHit } from "./lib/store.ts";
 import type { Store } from "./lib/store.ts";
@@ -26,14 +34,17 @@ import { NoKeyChatModel } from "./lib/nokey_model.ts";
 import { wrapData } from "./prompts.ts";
 
 export const NO_KEY_TEXT = "지금은 AI 답변을 쓸 수 없어요. 잠시 뒤 다시 물어봐 주세요.";
-export const ERROR_TEXT = "답을 만들지 못했어요. 잠시 뒤 다시 물어봐 주세요.";
+/** 답을 끝내지 못했을 때(그래프 오류·호출 상한). 찾은 출처가 있으면 partialText 가 앞에 붙인다 */
+export const ERROR_TEXT = "여기까지만 확인했어요. 답은 끝까지 만들지 못했어요. 잠시 뒤 다시 물어봐 주세요.";
 
 /** NVIDIA_API_KEY 가 있을 때만 만든다. 모듈에서 한 번(예시 임베딩 캐시가 임베더 인스턴스마다라서) */
 export interface Llm {
   model: BaseChatModel;
   checker: BaseChatModel;
   embed: Embedder;
-  llmRoute: (text: string) => Promise<Route | null>;
+  llmRoute: (text: string, prev?: string[]) => Promise<Route | null>;
+  /** 이 요청의 응답 캐시를 단 모델들(캐시는 모델 인스턴스 속성이라 요청마다 새로 만든다) */
+  cached?: (cache: BaseCache) => Pick<Llm, "model" | "checker" | "llmRoute">;
 }
 
 export interface HandlerDeps {
@@ -41,6 +52,10 @@ export interface HandlerDeps {
   store: (client: SupabaseClient) => Store;
   /** null 이면 키 없음: 1층 길(피부과 안내·되묻기 답)과 되묻기만 돌고, LLM 이 필요한 길은 NO_KEY_TEXT 로 끝난다 */
   llm: Llm | null;
+  /** 사용량 기록. 없으면(서비스 키 없음) 기록하지 않는다 */
+  record?: UsageSink | null;
+  /** 응답 캐시 저장소. 없으면(서비스 키 없음·LLM_CACHE=off) 캐시하지 않는다 */
+  cache?: CacheDb | null;
 }
 
 const noKeyModel = new NoKeyChatModel(NO_KEY_TEXT);
@@ -286,9 +301,36 @@ export function markTexts(nodes: ReadonlyMap<string, string>, noKey: boolean): T
   });
 }
 
+/** 중복 호출 안내는 모델용이다. 화면의 도구 카드(output-available 만 그린다)에는 보내지 않는다 */
+export function dropDuplicateOutputs(): TransformStream<UIMessageChunk, UIMessageChunk> {
+  return new TransformStream<UIMessageChunk, UIMessageChunk>({
+    transform(chunk, controller) {
+      if (chunk.type !== "tool-output-available" || chunk.output !== DUPLICATE_RESULT) controller.enqueue(chunk);
+    },
+  });
+}
+
+/** 부분 답에 넣을 출처 제목: 도구 결과 가운데 근거 문서(hits)의 제목 3개까지 */
+function sourceTitles(toolResults: string[]): string[] {
+  const titles = toolResults.flatMap((raw) => {
+    try {
+      return (JSON.parse(raw)?.hits ?? []).map((h: { title?: unknown }) => String(h.title ?? ""));
+    } catch {
+      return [];
+    }
+  });
+  return [...new Set<string>(titles.filter(Boolean))].slice(0, 3);
+}
+
+/** 코드가 조립하는 부분 답(모델을 더 부르지 않는다): 지금까지 찾은 것 + 못 했다는 말 */
+function partialText(titles: string[]): string {
+  if (!titles.length) return ERROR_TEXT;
+  return `찾아 둔 자료예요.\n${titles.map((t) => `- ${t}`).join("\n")}\n\n${ERROR_TEXT}`;
+}
+
 /**
- * 그래프 스트림을 감싼다. 반복 한도(GraphRecursionError)나 다른 오류가 나면 SSE 를 깨뜨리지 않고:
- * (1) 이미 흘렸는데 근거 검사 결과가 없는 초안은 data-ground pass=false 로 숨기고 (2) 고정 안내 글을 흘린다.
+ * 그래프 스트림을 감싼다. 호출 상한(BudgetError)·반복 한도(GraphRecursionError)나 다른 오류가 나면 SSE 를 깨뜨리지 않고:
+ * (1) 이미 흘렸는데 근거 검사 결과가 없는 초안은 data-ground pass=false 로 숨기고 (2) 부분 답을 고정 글로 흘린다.
  * 오류 내용은 화면에 보내지 않고 서버 로그(lib/log.ts, 한 줄 JSON)에만 남긴다
  */
 export async function* guarded(
@@ -298,6 +340,7 @@ export async function* guarded(
 ): AsyncGenerator<unknown> {
   const drafts = new Set<string>();
   const grounded = new Set<string>();
+  let toolResults: string[] = [];
   try {
     for await (const ev of await open()) {
       if (Array.isArray(ev) && ev.length === 2) {
@@ -310,6 +353,8 @@ export async function* guarded(
         } else if (mode === "custom") {
           const c = chunk as { type?: string; data?: { draftId?: string } };
           if (c?.type === "ground" && c.data?.draftId) grounded.add(c.data.draftId);
+        } else if (mode === "values") {
+          toolResults = (chunk as { toolResults?: string[] }).toolResults ?? toolResults;
         }
       }
       yield ev;
@@ -328,7 +373,7 @@ export async function* guarded(
     yield ["custom", { type: "progress", data: { step: "error", kind } }];
     const errorId = `fixed-error-${crypto.randomUUID()}`;
     nodes.set(errorId, "error");
-    yield ["messages", [new AIMessageChunk({ content: ERROR_TEXT, id: errorId }), { langgraph_node: "error" }]];
+    yield ["messages", [new AIMessageChunk({ content: partialText(sourceTitles(toolResults)), id: errorId }), { langgraph_node: "error" }]];
   }
 }
 
@@ -362,13 +407,13 @@ async function readLimited(req: Request, limit: number): Promise<string | null> 
   return new TextDecoder().decode(all);
 }
 
-function routeFor(llm: Llm | null): GraphDeps["route"] {
+function routeFor(deps: RouteDeps | null): GraphDeps["route"] {
   // 분류는 user 글만 본다(대화 기록의 assistant·tool 글은 믿지 않는다)
   const users = (msgs: { role: string; text: string }[]) => msgs.filter((m) => m.role === "user");
-  if (!llm) return (msgs) => Promise.resolve(keywordRoute(users(msgs)));
+  if (!deps) return (msgs) => Promise.resolve(keywordRoute(users(msgs)));
   return async (msgs) => {
     try {
-      return await classify(users(msgs), { embed: llm.embed, llmRoute: llm.llmRoute });
+      return await classify(users(msgs), deps);
     } catch (e) {
       // 임베딩이 안 되면 키 없음과 같은 낱말 분류로. 트러블 질문은 그래도 되묻기로 간다
       logError("classify_error", e, { fallback: "keywordRoute" });
@@ -380,10 +425,60 @@ function routeFor(llm: Llm | null): GraphDeps["route"] {
 /** 한 사람이 물어볼 수 있는 횟수: 10분에 20번, 하루 200번 */
 export const ASK_LIMIT_10MIN = 20;
 export const ASK_LIMIT_DAY = 200;
+/**
+ * 한 사람의 24시간 토큰 예산(물어보기의 모델·임베딩 입력+출력). 어림값: 질문 하나 3만(호출 4-6번 × 5천-1만) ×
+ * 하루 200번의 절반. 배포 뒤 ask_requests 의 평균으로 실측해 고친다. 캐시 적중은 0토큰이라 쓰지 않는다
+ */
+export const ASK_TOKEN_DAY = 3_000_000;
+
+interface Signal {
+  type?: string;
+  data?: { step?: string; route?: string; pass?: boolean; preamble?: boolean; empty?: boolean; replaces?: string; scrubbed?: string[]; fallback?: boolean; fixed?: boolean };
+}
+
+/**
+ * 근거 검사 결과가 「이 요청에는 떨어진 초안이 있었다」는 뜻인가: 검사 실패, 다시 쓰기, 문장 지우기, 빈 답 안내.
+ * 머리말(preamble)·빈 글(empty) 숨김은 정상 흐름이다
+ */
+const rejected = (d: NonNullable<Signal["data"]>): boolean =>
+  (d.pass === false && !d.preamble && !d.empty) || !!d.replaces || !!d.scrubbed?.length || !!d.fallback || !!d.fixed;
+
+/**
+ * 그래프 이벤트를 지켜본다: 떨어진 초안이 있으면 캐시를 버리고, 스트림이 끝나면(오류·끊김 포함) 어느 길이었고
+ * 어떻게 끝났는지 알려 준다
+ */
+async function* tracked(
+  events: AsyncIterable<unknown>,
+  signal: AbortSignal,
+  cache: RequestCache | null,
+  done: (route: string | null, status: RequestRow["status"]) => void,
+): AsyncGenerator<unknown> {
+  let route: string | null = null;
+  let status: RequestRow["status"] = "ok";
+  try {
+    for await (const ev of events) {
+      const [mode, chunk] = ev as [string, Signal];
+      if (mode === "custom") {
+        if (chunk.type === "ground" && chunk.data && rejected(chunk.data)) cache?.discard();
+        if (chunk.data?.step === "nocache") {
+          cache?.discard();
+          continue;
+        }
+        if (chunk.data?.step === "classify") route = chunk.data.route ?? route;
+        if (chunk.data?.step === "error") status = "error";
+      }
+      yield ev;
+    }
+  } finally {
+    if (signal.aborted) status = "aborted";
+    if (status !== "ok") cache?.discard();
+    done(route, status);
+  }
+}
 
 export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Response> {
-  const route = routeFor(deps.llm);
   return async (req) => {
+    const started = Date.now();
     if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
     if (req.method !== "POST") return errorResponse(405, "POST 만 받아요");
 
@@ -426,50 +521,74 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
     // 기록(ask_tick RPC)이 실패하면 막지 않고 지나간다: 횟수 표가 잠깐 안 되는 동안 모든 사용자의 질문을 막는 쪽이
     // 한도 없이 답하는 쪽보다 손해가 크다고 봤다(모델 호출은 30초 시간 제한·요청 크기 한도가 따로 막는다).
     // 대신 실패는 매번 한 줄 로그(ask_tick_error)로 남겨, 연속으로 실패하면 로그에서 바로 보이게 한다
+    const usage = new UsageRecorder();
+    const save = (route: string | null, status: RequestRow["status"]) =>
+      saveUsage(deps.record, { user_id: who.userId, fn: "chat", route, status, ms_total: Date.now() - started }, usage.rows);
+    const limited = (message: string, code: string) => {
+      save(null, "limited");
+      return errorResponse(429, message, code);
+    };
     if (deps.llm) {
+      // 토큰 합도 같이 읽는다. 못 읽으면 횟수 기록과 같은 이유로 막지 않는다
+      const spent = store.tokensToday().catch((e) => {
+        logError("token_budget_error", e);
+        return 0;
+      });
       try {
         const used = await store.askTick();
-        if (used.recent > ASK_LIMIT_10MIN) return errorResponse(429, "질문이 많아서 잠깐 쉬어 가요. 10분쯤 뒤에 다시 물어봐 주세요.", "limit_10min");
-        if (used.day > ASK_LIMIT_DAY) return errorResponse(429, "오늘 물어볼 수 있는 횟수를 다 썼어요. 내일 다시 물어봐 주세요.", "limit_day");
+        if (used.recent > ASK_LIMIT_10MIN) return limited("질문이 많아서 잠깐 쉬어 가요. 10분쯤 뒤에 다시 물어봐 주세요.", "limit_10min");
+        if (used.day > ASK_LIMIT_DAY) return limited("오늘 물어볼 수 있는 횟수를 다 썼어요. 내일 다시 물어봐 주세요.", "limit_day");
       } catch (e) {
         logError("ask_tick_error", e);
       }
+      // code 는 화면이 아는 limit_day 를 쓴다(「내일 다시」)
+      if (await spent >= ASK_TOKEN_DAY) return limited("오늘 쓸 수 있는 양을 다 썼어요. 내일 다시 물어봐 주세요.", "limit_day");
     }
     const lastPart = history.at(-1)!.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n");
     // 이 대화에서 사용자가 쓴 글 전부. 사용자가 말한 조건(알코올 없는 등)만 avoid 로 받는 데 쓴다
     const asked = history.filter((m) => m.role === "user")
       .map((m) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n")).join("\n");
     const llm = deps.llm;
+    const cache = llm?.cached && deps.cache ? new RequestCache(deps.cache, who.userId) : null;
+    const models = cache ? llm!.cached!(cache) : llm;
+    const embed = llm ? usage.embedder(cache ? cachedEmbedder(llm.embed, cache) : llm.embed) : noKeyEmbed;
     const ctx: ToolCtx = {
       store,
-      embed: llm?.embed ?? noKeyEmbed,
+      embed,
       rules: new Set(rules),
       question: lastPart,
       asked,
+      onTool: usage.tool,
       // 근거 검색 구성(tools.ts EVIDENCE_CONFIG)이 "rerank" 일 때만 부른다
-      ...(llm ? { rerank: (q: string, hits: DocHit[]) => llmReranker(llm.checker)(q, hits) } : {}),
+      ...(models ? { rerank: (q: string, hits: DocHit[]) => llmReranker(models.checker)(q, hits) } : {}),
     };
     const graph = buildGraph({
-      model: deps.llm?.model ?? noKeyModel,
-      checker: deps.llm?.checker ?? noKeyModel,
+      model: models?.model ?? noKeyModel,
+      checker: models?.checker ?? noKeyModel,
       ctx,
-      route,
+      route: routeFor(llm ? { embed, exampleEmbed: llm.embed, llmRoute: models!.llmRoute } : null),
     });
     const screen = screenContext(body.context);
     const input = screen ? [screen, ...messages] : messages;
     const nodes = new Map<string, string>();
-    const stream = guarded(
+    const events = guarded(
       () =>
         graph.stream(
           { messages: input },
-          { streamMode: ["values", "messages", "custom"], signal: req.signal },
+          { streamMode: ["values", "messages", "custom"], signal: req.signal, callbacks: [new BudgetGuard(), usage] },
         ) as Promise<AsyncIterable<unknown>>,
       nodes,
     );
+    // 캐시 쓰기와 기록은 답이 다 흐른 뒤에
+    const stream = tracked(events, req.signal, cache, (route, status) => {
+      if (cache) background(cache.flush());
+      save(route, status);
+    });
     return createUIMessageStreamResponse({
       // deno-lint-ignore no-explicit-any
       stream: toUIMessageStream(stream as any)
         .pipeThrough(dropReasoning<UIMessageChunk>())
+        .pipeThrough(dropDuplicateOutputs())
         .pipeThrough(markTexts(nodes, deps.llm === null)),
       headers: CORS,
     });

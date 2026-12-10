@@ -1,0 +1,1353 @@
+{
+  "at": "2026-12-10T16-04-17",
+  "dbChunks": 339,
+  "missingGold": [],
+  "summary": {
+    "vector": {
+      "dev": {
+        "n": 24,
+        "hit1": 0.7083333333333334,
+        "hit3": 0.8333333333333334,
+        "hit5": 0.9583333333333334,
+        "mrr": 0.7979166666666666,
+        "multiN": 4,
+        "multiAll5": 0.75,
+        "avgMs": 596
+      },
+      "test": {
+        "n": 0,
+        "hit1": 0,
+        "hit3": 0,
+        "hit5": 0,
+        "mrr": 0,
+        "multiN": 0,
+        "multiAll5": 0,
+        "avgMs": 0
+      }
+    },
+    "hybrid": {
+      "dev": {
+        "n": 24,
+        "hit1": 0.6666666666666666,
+        "hit3": 0.9583333333333334,
+        "hit5": 0.9583333333333334,
+        "mrr": 0.7986111111111112,
+        "multiN": 4,
+        "multiAll5": 0.75,
+        "avgMs": 497
+      },
+      "test": {
+        "n": 0,
+        "hit1": 0,
+        "hit3": 0,
+        "hit5": 0,
+        "mrr": 0,
+        "multiN": 0,
+        "multiAll5": 0,
+        "avgMs": 0
+      }
+    },
+    "rerank": {
+      "dev": {
+        "n": 24,
+        "hit1": 0.875,
+        "hit3": 0.9583333333333334,
+        "hit5": 0.9583333333333334,
+        "mrr": 0.9166666666666666,
+        "multiN": 4,
+        "multiAll5": 1,
+        "avgMs": 1517
+      },
+      "test": {
+        "n": 0,
+        "hit1": 0,
+        "hit3": 0,
+        "hit5": 0,
+        "mrr": 0,
+        "multiN": 0,
+        "multiAll5": 0,
+        "avgMs": 0
+      }
+    }
+  },
+  "rows": {
+    "vector": [
+      {
+        "id": "d01",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.64748631492695,
+        "ms": 734,
+        "titles": [
+          "PDRN 근거 정리 (성분 비서)",
+          "Pharmacological Activity and Clinical Use of PDRN.",
+          "The effect of PDRN, an adenosine receptor A2A agonist, on the healing of chronic diabetic foot ulcers: results of a clinical trial.",
+          "Pharmacological Activity and Clinical Use of PDRN.",
+          "여드름 자국 종류별 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d02",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.49916170524395,
+        "ms": 478,
+        "titles": [
+          "성분 설명: 나이아신아마이드 (성분 비서)",
+          "나이아신아마이드 근거 정리 (성분 비서)",
+          "A Double-Blind, Randomized Clinical Trial of Niacinamide 4% versus Hydroquinone 4% in the Treatment of Melasma.",
+          "The effect of niacinamide on reducing cutaneous pigmentation and suppression of melanosome transfer.",
+          "The effect of niacinamide on reducing cutaneous pigmentation and suppression of melanosome transfer."
+        ]
+      },
+      {
+        "id": "d03",
+        "split": "dev",
+        "type": "직접",
+        "rank": 2,
+        "topSimilarity": 0.730891274426006,
+        "ms": 473,
+        "titles": [
+          "화장품 사용할 때의 주의사항 및 알레르기 유발성분 표시에 관한 규정 제1조·제4조",
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "성분 설명: 리모넨 (성분 비서)",
+          "성분 설명: 제라니올 (성분 비서)",
+          "성분 설명: 리날룰 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d04",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.350064246179281,
+        "ms": 322,
+        "titles": [
+          "트러블 처치: 고름이 올라옴 (성분 비서)",
+          "트러블 처치: 깊고 단단하고 아픔 (성분 비서)",
+          "트러블 처치: 빨갛게 올라옴 (고름 없음) (성분 비서)",
+          "트러블 처치: 이미 짰음 (성분 비서)",
+          "트러블 처치: 하얀 좁쌀 · 블랙헤드 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d05",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.640648265390706,
+        "ms": 451,
+        "titles": [
+          "살리실산 근거 정리 (성분 비서)",
+          "Treatment of acne vulgaris with salicylic acid pads.",
+          "Clinical Efficacy of a Salicylic Acid-Containing Gel on Acne Management and Skin Barrier Function: A 21-Day Prospective Study.",
+          "Topical azelaic acid, salicylic acid, nicotinamide, sulphur, zinc and fruit acid (alpha-hydroxy acid) for acne.",
+          "2% supramolecular salicylic acid hydrogel vs. adapaline gel in mild to moderate acne vulgaris treatment: A multicenter, randomized, evaluator-blind, parallel-controlled trial."
+        ]
+      },
+      {
+        "id": "d06",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.707354001966564,
+        "ms": 435,
+        "titles": [
+          "판테놀 근거 정리 (성분 비서)",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+          "Skin moisturizing effects of panthenol-based formulations.",
+          "Effect of topically applied dexpanthenol on epidermal barrier function and stratum corneum hydration. Results of a human in vivo study."
+        ]
+      },
+      {
+        "id": "d07",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 2,
+        "topSimilarity": 0.433874890478849,
+        "ms": 407,
+        "titles": [
+          "Topical vitamin C protects porcine skin from ultraviolet radiation-induced damage.",
+          "Vitamin C Prevents Ultraviolet-induced Pigmentation in Healthy Volunteers: Bayesian Meta-analysis Results from 31 Randomized Controlled versus Vehicle Clinical Studies.",
+          "Vitamin C Prevents Ultraviolet-induced Pigmentation in Healthy Volunteers: Bayesian Meta-analysis Results from 31 Randomized Controlled versus Vehicle Clinical Studies.",
+          "비타민C 근거 정리 (성분 비서)",
+          "Epidermis and serum protect retinol but not retinyl esters from sunlight-induced photodegradation."
+        ]
+      },
+      {
+        "id": "d08",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 5,
+        "topSimilarity": 0.265512825997439,
+        "ms": 457,
+        "titles": [
+          "Epidermis and serum protect retinol but not retinyl esters from sunlight-induced photodegradation.",
+          "Epidermis and serum protect retinol but not retinyl esters from sunlight-induced photodegradation.",
+          "트러블 처치: 이미 짰음 (성분 비서)",
+          "Epidermis and serum protect retinol but not retinyl esters from sunlight-induced photodegradation.",
+          "Topical glycolic acid enhances photodamage by ultraviolet light."
+        ]
+      },
+      {
+        "id": "d09",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.423256477718897,
+        "ms": 434,
+        "titles": [
+          "Photodegradation of retinol and anti-aging effectiveness of two commercial emulsions.",
+          "레티놀 근거 정리 (성분 비서)",
+          "AHA 근거 정리 (성분 비서)",
+          "Chemical stability of adapalene and tretinoin when combined with benzoyl peroxide in presence and in absence of visible light and ultraviolet radiation.",
+          "Characterization of esterase and alcohol dehydrogenase activity in skin. Metabolism of retinyl palmitate to retinol (vitamin A) during percutaneous absorption."
+        ]
+      },
+      {
+        "id": "d10",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.386325612355125,
+        "ms": 472,
+        "titles": [
+          "Use of a specific anti-stretch mark cream for preventing or reducing the severity of striae gravidarum. Randomized, double-blind, controlled trial.",
+          "Use of a specific anti-stretch mark cream for preventing or reducing the severity of striae gravidarum. Randomized, double-blind, controlled trial.",
+          "Use of a specific anti-stretch mark cream for preventing or reducing the severity of striae gravidarum. Randomized, double-blind, controlled trial.",
+          "트러블 처치: 빨갛게 올라옴 (고름 없음) (성분 비서)",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation."
+        ]
+      },
+      {
+        "id": "d11",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 4,
+        "topSimilarity": 0.254565502510676,
+        "ms": 428,
+        "titles": [
+          "트러블 처치: 고름이 올라옴 (성분 비서)",
+          "트러블 처치: 하얀 좁쌀 · 블랙헤드 (성분 비서)",
+          "트러블 처치: 깊고 단단하고 아픔 (성분 비서)",
+          "트러블 처치: 이미 짰음 (성분 비서)",
+          "트러블 처치: 빨갛게 올라옴 (고름 없음) (성분 비서)"
+        ]
+      },
+      {
+        "id": "d12",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.469626383194589,
+        "ms": 431,
+        "titles": [
+          "Opinion of the Scientific Committee on Consumer Safety (SCCS)--Opinion on the safety of the use of β-arbutin in cosmetic products.",
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량",
+          "Opinion of the Scientific Committee on Consumer safety (SCCS)--Opinion on the safety of the use of α-arbutin in cosmetic products.",
+          "알부틴 근거 정리 (성분 비서)",
+          "트라넥삼산 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d13",
+        "split": "dev",
+        "type": "식별자",
+        "rank": null,
+        "topSimilarity": 0.190605499109614,
+        "ms": 403,
+        "titles": [
+          "Tranexamic acid as a therapeutic option for melasma management: meta-analysis and systematic review of randomized controlled trials.",
+          "The Efficacy of Topical Cosmetic Containing Alpha-Arbutin 5% and Kojic Acid 2% Compared With Triple Combination Cream for the Treatment of Melasma: A Split-Face, Evaluator-Blinded Randomized Pilot Study.",
+          "Efficacy and safety of tranexamic acid in the treatment of adult melasma: An updated meta-analysis of randomized controlled trials.",
+          "Efficacy of topical vitamin C in melasma and photoaging: A systematic review.",
+          "A systematic review to evaluate the efficacy of azelaic acid in the management of acne, rosacea, melasma and skin aging."
+        ]
+      },
+      {
+        "id": "d14",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 1,
+        "topSimilarity": 0.245184337143115,
+        "ms": 445,
+        "titles": [
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "성분 설명: 이소프로필미리스테이트 (성분 비서)",
+          "기능성화장품 심사에 관한 규정 별표 4 제1호 자외선 차단 성분 및 최대 함량",
+          "성분 설명: 라놀린 (성분 비서)",
+          "성분 설명: 호모살레이트 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d15",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 1,
+        "topSimilarity": 0.404943706888798,
+        "ms": 404,
+        "titles": [
+          "A Clinical Study Evaluating the Efficacy of Topical Bakuchiol (UP256) Cream on Facial Acne.",
+          "A Clinical Study Evaluating the Efficacy of Topical Bakuchiol (UP256) Cream on Facial Acne.",
+          "The Efficacy of Topical Cosmetic Containing Alpha-Arbutin 5% and Kojic Acid 2% Compared With Triple Combination Cream for the Treatment of Melasma: A Split-Face, Evaluator-Blinded Randomized Pilot Study.",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+          "알부틴 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d16",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 5,
+        "topSimilarity": 0.464671755695177,
+        "ms": 420,
+        "titles": [
+          "기능성화장품 심사에 관한 규정 별표 4 제1호 자외선 차단 성분 및 최대 함량",
+          "화장품 사용할 때의 주의사항 및 알레르기 유발성분 표시에 관한 규정 제1조·제4조",
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량",
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "기능성화장품 심사에 관한 규정 별표 4 제3호 주름개선 성분 및 함량"
+        ]
+      },
+      {
+        "id": "d17",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 1,
+        "topSimilarity": 0.496204862926624,
+        "ms": 475,
+        "titles": [
+          "Opinion of the Scientific Committee on Consumer Safety (SCCS)--Opinion on the safety of the use of β-arbutin in cosmetic products.",
+          "Opinion of the Scientific Committee on Consumer safety (SCCS)--Opinion on the safety of the use of α-arbutin in cosmetic products.",
+          "A double-blind, placebo-controlled randomized trial of Serratulae quinquefoliae folium, a new source of β-arbutin, in selected skin hyperpigmentations.",
+          "A double-blind, placebo-controlled randomized trial of Serratulae quinquefoliae folium, a new source of β-arbutin, in selected skin hyperpigmentations.",
+          "알부틴 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d18",
+        "split": "dev",
+        "type": "다중 근거",
+        "rank": 2,
+        "allAt5": false,
+        "topSimilarity": 0.580466726637,
+        "ms": 465,
+        "titles": [
+          "나이아신아마이드 근거 정리 (성분 비서)",
+          "The effect of niacinamide on reducing cutaneous pigmentation and suppression of melanosome transfer.",
+          "Topical niacinamide reduces yellowing, wrinkling, red blotchiness, and hyperpigmented spots in aging facial skin.",
+          "Reduction in the appearance of facial hyperpigmentation after use of moisturizers with a combination of topical niacinamide and N-acetyl glucosamine: results of a randomized, double-blind, vehicle-controlled trial.",
+          "성분 설명: 나이아신아마이드 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d19",
+        "split": "dev",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": true,
+        "topSimilarity": 0.700359003426397,
+        "ms": 431,
+        "titles": [
+          "같이 쓰기 근거: BPO + 레티놀 (성분 비서)",
+          "Absence of Degradation of Tretinoin When Benzoyl Peroxide is Combined with an Optimized Formulation of Tretinoin Gel (0.05%).",
+          "Absence of Degradation of Tretinoin When Benzoyl Peroxide is Combined with an Optimized Formulation of Tretinoin Gel (0.05%).",
+          "Absence of Degradation of Tretinoin When Benzoyl Peroxide is Combined with an Optimized Formulation of Tretinoin Gel (0.05%).",
+          "Chemical stability of adapalene and tretinoin when combined with benzoyl peroxide in presence and in absence of visible light and ultraviolet radiation."
+        ]
+      },
+      {
+        "id": "d20",
+        "split": "dev",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": true,
+        "topSimilarity": 0.566970351332333,
+        "ms": 542,
+        "titles": [
+          "Topical glycolic acid enhances photodamage by ultraviolet light.",
+          "The effects of topically applied glycolic acid and salicylic acid on ultraviolet radiation-induced erythema, DNA damage and sunburn cell formation in human skin.",
+          "Topical glycolic acid enhances photodamage by ultraviolet light.",
+          "The effects of topically applied glycolic acid and salicylic acid on ultraviolet radiation-induced erythema, DNA damage and sunburn cell formation in human skin.",
+          "The effects of topically applied glycolic acid and salicylic acid on ultraviolet radiation-induced erythema, DNA damage and sunburn cell formation in human skin."
+        ]
+      },
+      {
+        "id": "d21",
+        "split": "dev",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": true,
+        "topSimilarity": 0.525316582087773,
+        "ms": 2507,
+        "titles": [
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "화장품 사용할 때의 주의사항 및 알레르기 유발성분 표시에 관한 규정 제1조·제4조",
+          "성분 설명: 리모넨 (성분 비서)",
+          "기능성화장품 심사에 관한 규정 별표 4 제1호 자외선 차단 성분 및 최대 함량",
+          "성분 설명: 제라니올 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d22",
+        "split": "dev",
+        "type": "대화 의존",
+        "rank": 1,
+        "topSimilarity": 0.601491515920615,
+        "ms": 671,
+        "titles": [
+          "레티놀 근거 정리 (성분 비서)",
+          "기능성화장품 심사에 관한 규정 별표 4 제3호 주름개선 성분 및 함량",
+          "A comparative study of the effects of retinol and retinoic acid on histological, molecular, and clinical properties of human skin.",
+          "Unoccluded retinol penetrates human skin in vivo more effectively than unoccluded retinyl palmitate or retinoic acid.",
+          "바쿠치올 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d23",
+        "split": "dev",
+        "type": "대화 의존",
+        "rank": 1,
+        "topSimilarity": 0.466792759504879,
+        "ms": 657,
+        "titles": [
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "여드름 자국 종류별 근거 정리 (성분 비서)",
+          "Comparative efficacy and safety of tranexamic acid for melasma by different administration methods: A systematic review and network meta-analysis.",
+          "A Randomized Controlled Study Comparing the Efficacy of Topical 5% Tranexamic Acid Solution versus 3% Hydroquinone Cream in Melasma."
+        ]
+      },
+      {
+        "id": "d24",
+        "split": "dev",
+        "type": "대화 의존",
+        "rank": 1,
+        "topSimilarity": 0.708216723486596,
+        "ms": 712,
+        "titles": [
+          "아젤라익산 근거 정리 (성분 비서)",
+          "AHA 근거 정리 (성분 비서)",
+          "A systematic review to evaluate the efficacy of azelaic acid in the management of acne, rosacea, melasma and skin aging.",
+          "Topical azelaic acid, salicylic acid, nicotinamide, sulphur, zinc and fruit acid (alpha-hydroxy acid) for acne.",
+          "The treatment of melasma. 20% azelaic acid versus 4% hydroquinone cream."
+        ]
+      },
+      {
+        "id": "d25",
+        "split": "dev",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.272849530978917,
+        "ms": 773,
+        "titles": [
+          "The effect of niacinamide on reducing cutaneous pigmentation and suppression of melanosome transfer.",
+          "레티놀 근거 정리 (성분 비서)",
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "The effect of niacinamide on reducing cutaneous pigmentation and suppression of melanosome transfer.",
+          "Topical azelaic acid, salicylic acid, nicotinamide, sulphur, zinc and fruit acid (alpha-hydroxy acid) for acne."
+        ]
+      },
+      {
+        "id": "d26",
+        "split": "dev",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.375400651862845,
+        "ms": 508,
+        "titles": [
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+          "Enhancement of stratum corneum lipid structure improves skin barrier function and protects against irritation in adults with dry, eczema-prone skin.",
+          "히알루론산 근거 정리 (성분 비서)",
+          "A daily regimen of a ceramide-dominant moisturizing cream and cleanser restores the skin permeability barrier in adults with moderate eczema: A randomized trial."
+        ]
+      },
+      {
+        "id": "d27",
+        "split": "dev",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.331946811640847,
+        "ms": 1153,
+        "titles": [
+          "성분 설명: 라놀린 (성분 비서)",
+          "성분 설명: 이소프로필미리스테이트 (성분 비서)",
+          "트러블 처치: 하얀 좁쌀 · 블랙헤드 (성분 비서)",
+          "The Efficacy of Moisturisers Containing Ceramide Compared with Other Moisturisers in the Management of Atopic Dermatitis: A Systematic Literature Review and Meta-Analysis.",
+          "성분 설명: 알란토인 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d28",
+        "split": "dev",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.18836420243518,
+        "ms": 587,
+        "titles": [
+          "알부틴 근거 정리 (성분 비서)",
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "Final report of the safety assessment of L-Ascorbic Acid, Calcium Ascorbate, Magnesium Ascorbate, Magnesium Ascorbyl Phosphate, Sodium Ascorbate, and Sodium Ascorbyl Phosphate as used in cosmetics.",
+          "성분 설명: 알란토인 (성분 비서)",
+          "Final report of the safety assessment of L-Ascorbic Acid, Calcium Ascorbate, Magnesium Ascorbate, Magnesium Ascorbyl Phosphate, Sodium Ascorbate, and Sodium Ascorbyl Phosphate as used in cosmetics."
+        ]
+      }
+    ],
+    "hybrid": [
+      {
+        "id": "d01",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.64748631492695,
+        "ms": 724,
+        "titles": [
+          "PDRN 근거 정리 (성분 비서)",
+          "여드름 자국 종류별 근거 정리 (성분 비서)",
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "히알루론산 근거 정리 (성분 비서)",
+          "판테놀 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d02",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.49916170524395,
+        "ms": 565,
+        "titles": [
+          "성분 설명: 나이아신아마이드 (성분 비서)",
+          "나이아신아마이드 근거 정리 (성분 비서)",
+          "같이 쓰기 근거: 비타민C + 나이아신아마이드 (성분 비서)",
+          "A Double-Blind, Randomized Clinical Trial of Niacinamide 4% versus Hydroquinone 4% in the Treatment of Melasma.",
+          "살리실산 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d03",
+        "split": "dev",
+        "type": "직접",
+        "rank": 3,
+        "topSimilarity": 0.730891274426006,
+        "ms": 571,
+        "titles": [
+          "화장품 사용할 때의 주의사항 및 알레르기 유발성분 표시에 관한 규정 제1조·제4조",
+          "성분 설명: 리모넨 (성분 비서)",
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "성분 설명: 제라니올 (성분 비서)",
+          "성분 설명: 리날룰 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d04",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.350064246179281,
+        "ms": 509,
+        "titles": [
+          "트러블 처치: 고름이 올라옴 (성분 비서)",
+          "트러블 처치: 빨갛게 올라옴 (고름 없음) (성분 비서)",
+          "트러블 처치: 깊고 단단하고 아픔 (성분 비서)",
+          "트러블 처치: 이미 짰음 (성분 비서)",
+          "여드름 자국 종류별 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d05",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.640648265390706,
+        "ms": 514,
+        "titles": [
+          "살리실산 근거 정리 (성분 비서)",
+          "여드름 자국 종류별 근거 정리 (성분 비서)",
+          "아젤라익산 근거 정리 (성분 비서)",
+          "병풀·시카 근거 정리 (성분 비서)",
+          "성분 설명: 벤조일퍼옥사이드 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d06",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.707354001966564,
+        "ms": 560,
+        "titles": [
+          "판테놀 근거 정리 (성분 비서)",
+          "성분 설명: 판테놀 (성분 비서)",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+          "병풀·시카 근거 정리 (성분 비서)",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation."
+        ]
+      },
+      {
+        "id": "d07",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.433874890478849,
+        "ms": 668,
+        "titles": [
+          "비타민C 근거 정리 (성분 비서)",
+          "성분 설명: 나이아신아마이드 (성분 비서)",
+          "Topical vitamin C protects porcine skin from ultraviolet radiation-induced damage.",
+          "판테놀 근거 정리 (성분 비서)",
+          "병풀·시카 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d08",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": null,
+        "topSimilarity": 0.265512825997439,
+        "ms": 585,
+        "titles": [
+          "트러블 처치: 이미 짰음 (성분 비서)",
+          "여드름 자국 종류별 근거 정리 (성분 비서)",
+          "Epidermis and serum protect retinol but not retinyl esters from sunlight-induced photodegradation.",
+          "Epidermis and serum protect retinol but not retinyl esters from sunlight-induced photodegradation.",
+          "바쿠치올 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d09",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.423256477718897,
+        "ms": 465,
+        "titles": [
+          "레티놀 근거 정리 (성분 비서)",
+          "AHA 근거 정리 (성분 비서)",
+          "같이 쓰기 근거: BPO + 레티놀 (성분 비서)",
+          "비타민C 근거 정리 (성분 비서)",
+          "Photodegradation of retinol and anti-aging effectiveness of two commercial emulsions."
+        ]
+      },
+      {
+        "id": "d10",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 2,
+        "topSimilarity": 0.282608284257922,
+        "ms": 456,
+        "titles": [
+          "AHA 근거 정리 (성분 비서)",
+          "병풀·시카 근거 정리 (성분 비서)",
+          "트러블 처치: 빨갛게 올라옴 (고름 없음) (성분 비서)",
+          "트러블 처치: 이미 짰음 (성분 비서)",
+          "살리실산 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d11",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 2,
+        "topSimilarity": 0.254565502510676,
+        "ms": 475,
+        "titles": [
+          "트러블 처치: 하얀 좁쌀 · 블랙헤드 (성분 비서)",
+          "트러블 처치: 이미 짰음 (성분 비서)",
+          "트러블 처치: 빨갛게 올라옴 (고름 없음) (성분 비서)",
+          "살리실산 근거 정리 (성분 비서)",
+          "트러블 처치: 고름이 올라옴 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d12",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.430541010811501,
+        "ms": 546,
+        "titles": [
+          "알부틴 근거 정리 (성분 비서)",
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량",
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "기능성화장품 심사에 관한 규정 별표 4 제1호 자외선 차단 성분 및 최대 함량",
+          "AHA 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d13",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 2,
+        "topSimilarity": 0.190605499109614,
+        "ms": 447,
+        "titles": [
+          "Tranexamic acid as a therapeutic option for melasma management: meta-analysis and systematic review of randomized controlled trials.",
+          "여드름 자국 종류별 근거 정리 (성분 비서)",
+          "The Efficacy of Topical Cosmetic Containing Alpha-Arbutin 5% and Kojic Acid 2% Compared With Triple Combination Cream for the Treatment of Melasma: A Split-Face, Evaluator-Blinded Randomized Pilot Study.",
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "세라마이드 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d14",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 1,
+        "topSimilarity": 0.245184337143115,
+        "ms": 488,
+        "titles": [
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "성분 설명: 이소프로필미리스테이트 (성분 비서)",
+          "Propionibacterium acnes related anti-inflammation and skin hydration activities of madecassoside, a pentacyclic triterpene saponin from Centella asiatica.",
+          "Centella asiatica (Indian pennywort), an effective therapeutic but a weak sensitizer.",
+          "Effect of topically applied dexpanthenol on epidermal barrier function and stratum corneum hydration. Results of a human in vivo study."
+        ]
+      },
+      {
+        "id": "d15",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 2,
+        "topSimilarity": 0.404943706888798,
+        "ms": 459,
+        "titles": [
+          "AHA 근거 정리 (성분 비서)",
+          "A Clinical Study Evaluating the Efficacy of Topical Bakuchiol (UP256) Cream on Facial Acne.",
+          "A Clinical Study Evaluating the Efficacy of Topical Bakuchiol (UP256) Cream on Facial Acne.",
+          "알부틴 근거 정리 (성분 비서)",
+          "트라넥삼산 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d16",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 3,
+        "topSimilarity": 0.464671755695177,
+        "ms": 441,
+        "titles": [
+          "기능성화장품 심사에 관한 규정 별표 4 제1호 자외선 차단 성분 및 최대 함량",
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량",
+          "기능성화장품 심사에 관한 규정 별표 4 제3호 주름개선 성분 및 함량",
+          "화장품 사용할 때의 주의사항 및 알레르기 유발성분 표시에 관한 규정 제1조·제4조",
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종"
+        ]
+      },
+      {
+        "id": "d17",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 1,
+        "topSimilarity": 0.496204862926624,
+        "ms": 399,
+        "titles": [
+          "Opinion of the Scientific Committee on Consumer Safety (SCCS)--Opinion on the safety of the use of β-arbutin in cosmetic products.",
+          "Opinion of the Scientific Committee on Consumer safety (SCCS)--Opinion on the safety of the use of α-arbutin in cosmetic products.",
+          "알부틴 근거 정리 (성분 비서)",
+          "A double-blind, placebo-controlled randomized trial of Serratulae quinquefoliae folium, a new source of β-arbutin, in selected skin hyperpigmentations.",
+          "A double-blind, placebo-controlled randomized trial of Serratulae quinquefoliae folium, a new source of β-arbutin, in selected skin hyperpigmentations."
+        ]
+      },
+      {
+        "id": "d18",
+        "split": "dev",
+        "type": "다중 근거",
+        "rank": 2,
+        "allAt5": false,
+        "topSimilarity": 0.580466726637,
+        "ms": 447,
+        "titles": [
+          "나이아신아마이드 근거 정리 (성분 비서)",
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량",
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "성분 설명: 나이아신아마이드 (성분 비서)",
+          "같이 쓰기 근거: 비타민C + 나이아신아마이드 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d19",
+        "split": "dev",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": true,
+        "topSimilarity": 0.700359003426397,
+        "ms": 423,
+        "titles": [
+          "같이 쓰기 근거: BPO + 레티놀 (성분 비서)",
+          "트러블 처치: 빨갛게 올라옴 (고름 없음) (성분 비서)",
+          "성분 설명: 벤조일퍼옥사이드 (성분 비서)",
+          "Absence of Degradation of Tretinoin When Benzoyl Peroxide is Combined with an Optimized Formulation of Tretinoin Gel (0.05%).",
+          "살리실산 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d20",
+        "split": "dev",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": true,
+        "topSimilarity": 0.566970351332333,
+        "ms": 417,
+        "titles": [
+          "AHA 근거 정리 (성분 비서)",
+          "살리실산 근거 정리 (성분 비서)",
+          "Topical glycolic acid enhances photodamage by ultraviolet light.",
+          "The effects of topically applied glycolic acid and salicylic acid on ultraviolet radiation-induced erythema, DNA damage and sunburn cell formation in human skin.",
+          "Topical glycolic acid enhances photodamage by ultraviolet light."
+        ]
+      },
+      {
+        "id": "d21",
+        "split": "dev",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": true,
+        "topSimilarity": 0.525316582087773,
+        "ms": 441,
+        "titles": [
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "기능성화장품 심사에 관한 규정 별표 4 제1호 자외선 차단 성분 및 최대 함량",
+          "화장품 사용할 때의 주의사항 및 알레르기 유발성분 표시에 관한 규정 제1조·제4조",
+          "성분 설명: 리모넨 (성분 비서)",
+          "성분 설명: 징크옥사이드 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d22",
+        "split": "dev",
+        "type": "대화 의존",
+        "rank": 1,
+        "topSimilarity": 0.601491515920615,
+        "ms": 407,
+        "titles": [
+          "레티놀 근거 정리 (성분 비서)",
+          "기능성화장품 심사에 관한 규정 별표 4 제3호 주름개선 성분 및 함량",
+          "바쿠치올 근거 정리 (성분 비서)",
+          "A comparative study of the effects of retinol and retinoic acid on histological, molecular, and clinical properties of human skin.",
+          "PDRN 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d23",
+        "split": "dev",
+        "type": "대화 의존",
+        "rank": 1,
+        "topSimilarity": 0.466792759504879,
+        "ms": 427,
+        "titles": [
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "여드름 자국 종류별 근거 정리 (성분 비서)",
+          "알부틴 근거 정리 (성분 비서)",
+          "Comparative efficacy and safety of tranexamic acid for melasma by different administration methods: A systematic review and network meta-analysis."
+        ]
+      },
+      {
+        "id": "d24",
+        "split": "dev",
+        "type": "대화 의존",
+        "rank": 1,
+        "topSimilarity": 0.708216723486596,
+        "ms": 402,
+        "titles": [
+          "아젤라익산 근거 정리 (성분 비서)",
+          "여드름 자국 종류별 근거 정리 (성분 비서)",
+          "살리실산 근거 정리 (성분 비서)",
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "AHA 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d25",
+        "split": "dev",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.271710863801363,
+        "ms": 390,
+        "titles": [
+          "병풀·시카 근거 정리 (성분 비서)",
+          "레티놀 근거 정리 (성분 비서)",
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "아젤라익산 근거 정리 (성분 비서)",
+          "트라넥삼산 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d26",
+        "split": "dev",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.315395603711546,
+        "ms": 403,
+        "titles": [
+          "히알루론산 근거 정리 (성분 비서)",
+          "병풀·시카 근거 정리 (성분 비서)",
+          "판테놀 근거 정리 (성분 비서)",
+          "AHA 근거 정리 (성분 비서)",
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량"
+        ]
+      },
+      {
+        "id": "d27",
+        "split": "dev",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.331946811640847,
+        "ms": 889,
+        "titles": [
+          "성분 설명: 이소프로필미리스테이트 (성분 비서)",
+          "성분 설명: 라놀린 (성분 비서)",
+          "트러블 처치: 하얀 좁쌀 · 블랙헤드 (성분 비서)",
+          "트러블 처치: 고름이 올라옴 (성분 비서)",
+          "트러블 처치: 빨갛게 올라옴 (고름 없음) (성분 비서)"
+        ]
+      },
+      {
+        "id": "d28",
+        "split": "dev",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.18836420243518,
+        "ms": 406,
+        "titles": [
+          "알부틴 근거 정리 (성분 비서)",
+          "트러블 처치: 이미 짰음 (성분 비서)",
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "Final report of the safety assessment of L-Ascorbic Acid, Calcium Ascorbate, Magnesium Ascorbate, Magnesium Ascorbyl Phosphate, Sodium Ascorbate, and Sodium Ascorbyl Phosphate as used in cosmetics.",
+          "성분 설명: 알란토인 (성분 비서)"
+        ]
+      }
+    ],
+    "rerank": [
+      {
+        "id": "d01",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.64748631492695,
+        "ms": 1100,
+        "titles": [
+          "PDRN 근거 정리 (성분 비서)",
+          "성분 설명: 소듐디엔에이 (성분 비서)",
+          "Pharmacological Activity and Clinical Use of PDRN.",
+          "The Effectiveness of Polynucleotides in Esthetic Medicine: A Systematic Review.",
+          "The effect of PDRN, an adenosine receptor A2A agonist, on the healing of chronic diabetic foot ulcers: results of a clinical trial."
+        ]
+      },
+      {
+        "id": "d02",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.49916170524395,
+        "ms": 931,
+        "titles": [
+          "성분 설명: 나이아신아마이드 (성분 비서)",
+          "나이아신아마이드 근거 정리 (성분 비서)",
+          "The effect of 2% niacinamide on facial sebum production.",
+          "Niacinamide - mechanisms of action and its topical use in dermatology.",
+          "Niacinamide: a review on dermal delivery strategies and clinical evidence."
+        ]
+      },
+      {
+        "id": "d03",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.730891274426006,
+        "ms": 969,
+        "titles": [
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "성분 설명: 리모넨 (성분 비서)",
+          "화장품 사용할 때의 주의사항 및 알레르기 유발성분 표시에 관한 규정 제1조·제4조",
+          "성분 설명: 향료 (성분 비서)",
+          "성분 설명: 제라니올 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d04",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.350064246179281,
+        "ms": 883,
+        "titles": [
+          "트러블 처치: 고름이 올라옴 (성분 비서)",
+          "트러블 처치: 깊고 단단하고 아픔 (성분 비서)",
+          "트러블 처치: 이미 짰음 (성분 비서)",
+          "트러블 처치: 빨갛게 올라옴 (고름 없음) (성분 비서)",
+          "트러블 처치: 하얀 좁쌀 · 블랙헤드 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d05",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.640648265390706,
+        "ms": 822,
+        "titles": [
+          "살리실산 근거 정리 (성분 비서)",
+          "Treatment of acne vulgaris with salicylic acid pads.",
+          "2% supramolecular salicylic acid hydrogel vs. adapaline gel in mild to moderate acne vulgaris treatment: A multicenter, randomized, evaluator-blind, parallel-controlled trial.",
+          "Clinical Efficacy of a Salicylic Acid-Containing Gel on Acne Management and Skin Barrier Function: A 21-Day Prospective Study.",
+          "Clinical Efficacy of a Salicylic Acid-Containing Gel on Acne Management and Skin Barrier Function: A 21-Day Prospective Study."
+        ]
+      },
+      {
+        "id": "d06",
+        "split": "dev",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.707354001966564,
+        "ms": 848,
+        "titles": [
+          "판테놀 근거 정리 (성분 비서)",
+          "Effect of topically applied dexpanthenol on epidermal barrier function and stratum corneum hydration. Results of a human in vivo study.",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+          "Efficacy of dexpanthenol in skin protection against irritation: a double-blind, placebo-controlled study."
+        ]
+      },
+      {
+        "id": "d07",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.433874890478849,
+        "ms": 1373,
+        "titles": [
+          "Vitamin C Prevents Ultraviolet-induced Pigmentation in Healthy Volunteers: Bayesian Meta-analysis Results from 31 Randomized Controlled versus Vehicle Clinical Studies.",
+          "Vitamin C Prevents Ultraviolet-induced Pigmentation in Healthy Volunteers: Bayesian Meta-analysis Results from 31 Randomized Controlled versus Vehicle Clinical Studies.",
+          "비타민C 근거 정리 (성분 비서)",
+          "Topical vitamin C protects porcine skin from ultraviolet radiation-induced damage.",
+          "Topical Vitamin C and the Skin: Mechanisms of Action and Clinical Applications."
+        ]
+      },
+      {
+        "id": "d08",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.265512825997439,
+        "ms": 1023,
+        "titles": [
+          "Topical glycolic acid enhances photodamage by ultraviolet light.",
+          "Topical glycolic acid enhances photodamage by ultraviolet light.",
+          "Topical glycolic acid enhances photodamage by ultraviolet light.",
+          "The effects of topically applied glycolic acid and salicylic acid on ultraviolet radiation-induced erythema, DNA damage and sunburn cell formation in human skin.",
+          "Effects of glycolic acid on light-induced skin pigmentation in Asian and caucasian subjects."
+        ]
+      },
+      {
+        "id": "d09",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.423256477718897,
+        "ms": 955,
+        "titles": [
+          "레티놀 근거 정리 (성분 비서)",
+          "Epidermis and serum protect retinol but not retinyl esters from sunlight-induced photodegradation.",
+          "Photodegradation of retinol and anti-aging effectiveness of two commercial emulsions.",
+          "Epidermis and serum protect retinol but not retinyl esters from sunlight-induced photodegradation.",
+          "Chemical stability of adapalene and tretinoin when combined with benzoyl peroxide in presence and in absence of visible light and ultraviolet radiation."
+        ]
+      },
+      {
+        "id": "d10",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.386325612355125,
+        "ms": 881,
+        "titles": [
+          "Use of a specific anti-stretch mark cream for preventing or reducing the severity of striae gravidarum. Randomized, double-blind, controlled trial.",
+          "Use of a specific anti-stretch mark cream for preventing or reducing the severity of striae gravidarum. Randomized, double-blind, controlled trial.",
+          "병풀·시카 근거 정리 (성분 비서)",
+          "Use of a specific anti-stretch mark cream for preventing or reducing the severity of striae gravidarum. Randomized, double-blind, controlled trial.",
+          "Efficacy of cream-based novel formulations of hyaluronic acid of different molecular weights in anti-wrinkle treatment."
+        ]
+      },
+      {
+        "id": "d11",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.254565502510676,
+        "ms": 875,
+        "titles": [
+          "트러블 처치: 이미 짰음 (성분 비서)",
+          "여드름 자국 종류별 근거 정리 (성분 비서)",
+          "트러블 처치: 고름이 올라옴 (성분 비서)",
+          "성분 설명: 하이드로콜로이드 (성분 비서)",
+          "트러블 처치: 빨갛게 올라옴 (고름 없음) (성분 비서)"
+        ]
+      },
+      {
+        "id": "d12",
+        "split": "dev",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.469626383194589,
+        "ms": 891,
+        "titles": [
+          "Opinion of the Scientific Committee on Consumer Safety (SCCS)--Opinion on the safety of the use of β-arbutin in cosmetic products.",
+          "Opinion of the Scientific Committee on Consumer safety (SCCS)--Opinion on the safety of the use of α-arbutin in cosmetic products.",
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량",
+          "알부틴 근거 정리 (성분 비서)",
+          "트라넥삼산 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d13",
+        "split": "dev",
+        "type": "식별자",
+        "rank": null,
+        "topSimilarity": 0.190605499109614,
+        "ms": 1092,
+        "titles": [
+          "Tranexamic acid as a therapeutic option for melasma management: meta-analysis and systematic review of randomized controlled trials.",
+          "Efficacy and safety of tranexamic acid in the treatment of adult melasma: An updated meta-analysis of randomized controlled trials.",
+          "A Randomized Controlled Study Comparing the Efficacy of Topical 5% Tranexamic Acid Solution versus 3% Hydroquinone Cream in Melasma.",
+          "A Randomized Controlled Study Comparing the Efficacy of Topical 5% Tranexamic Acid Solution versus 3% Hydroquinone Cream in Melasma.",
+          "Tranexamic acid as a therapeutic option for melasma management: meta-analysis and systematic review of randomized controlled trials."
+        ]
+      },
+      {
+        "id": "d14",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 2,
+        "topSimilarity": 0.245184337143115,
+        "ms": 1082,
+        "titles": [
+          "성분 설명: 리날룰 (성분 비서)",
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "성분 설명: 시트로넬올 (성분 비서)",
+          "성분 설명: 리모넨 (성분 비서)",
+          "성분 설명: 히드로코르티손 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d15",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 1,
+        "topSimilarity": 0.404943706888798,
+        "ms": 1133,
+        "titles": [
+          "A Clinical Study Evaluating the Efficacy of Topical Bakuchiol (UP256) Cream on Facial Acne.",
+          "A Clinical Study Evaluating the Efficacy of Topical Bakuchiol (UP256) Cream on Facial Acne.",
+          "The Efficacy of Topical Cosmetic Containing Alpha-Arbutin 5% and Kojic Acid 2% Compared With Triple Combination Cream for the Treatment of Melasma: A Split-Face, Evaluator-Blinded Randomized Pilot Study.",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+          "알부틴 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d16",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 1,
+        "topSimilarity": 0.464671755695177,
+        "ms": 899,
+        "titles": [
+          "기능성화장품 심사에 관한 규정 별표 4 제3호 주름개선 성분 및 함량",
+          "기능성화장품 심사에 관한 규정 별표 4 제1호 자외선 차단 성분 및 최대 함량",
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량",
+          "화장품 사용할 때의 주의사항 및 알레르기 유발성분 표시에 관한 규정 제1조·제4조",
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종"
+        ]
+      },
+      {
+        "id": "d17",
+        "split": "dev",
+        "type": "식별자",
+        "rank": 1,
+        "topSimilarity": 0.496204862926624,
+        "ms": 899,
+        "titles": [
+          "Opinion of the Scientific Committee on Consumer Safety (SCCS)--Opinion on the safety of the use of β-arbutin in cosmetic products.",
+          "Opinion of the Scientific Committee on Consumer safety (SCCS)--Opinion on the safety of the use of α-arbutin in cosmetic products.",
+          "A double-blind, placebo-controlled randomized trial of Serratulae quinquefoliae folium, a new source of β-arbutin, in selected skin hyperpigmentations.",
+          "Efficiency of ellagic acid and arbutin in melasma: a randomized, prospective, open-label study.",
+          "Efficiency of ellagic acid and arbutin in melasma: a randomized, prospective, open-label study."
+        ]
+      },
+      {
+        "id": "d18",
+        "split": "dev",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": true,
+        "topSimilarity": 0.580466726637,
+        "ms": 976,
+        "titles": [
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량",
+          "A Double-Blind, Randomized Clinical Trial of Niacinamide 4% versus Hydroquinone 4% in the Treatment of Melasma.",
+          "The effect of niacinamide on reducing cutaneous pigmentation and suppression of melanosome transfer.",
+          "A Double-Blind, Randomized Clinical Trial of Niacinamide 4% versus Hydroquinone 4% in the Treatment of Melasma.",
+          "Reduction in the appearance of facial hyperpigmentation after use of moisturizers with a combination of topical niacinamide and N-acetyl glucosamine: results of a randomized, double-blind, vehicle-controlled trial."
+        ]
+      },
+      {
+        "id": "d19",
+        "split": "dev",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": true,
+        "topSimilarity": 0.700359003426397,
+        "ms": 1214,
+        "titles": [
+          "Absence of Degradation of Tretinoin When Benzoyl Peroxide is Combined with an Optimized Formulation of Tretinoin Gel (0.05%).",
+          "Absence of Degradation of Tretinoin When Benzoyl Peroxide is Combined with an Optimized Formulation of Tretinoin Gel (0.05%).",
+          "같이 쓰기 근거: BPO + 레티놀 (성분 비서)",
+          "Chemical stability of adapalene and tretinoin when combined with benzoyl peroxide in presence and in absence of visible light and ultraviolet radiation.",
+          "Retinoid stability and degradation kinetics in commercial cosmetic products."
+        ]
+      },
+      {
+        "id": "d20",
+        "split": "dev",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": true,
+        "topSimilarity": 0.566970351332333,
+        "ms": 811,
+        "titles": [
+          "Topical glycolic acid enhances photodamage by ultraviolet light.",
+          "The effects of topically applied glycolic acid and salicylic acid on ultraviolet radiation-induced erythema, DNA damage and sunburn cell formation in human skin.",
+          "Topical glycolic acid enhances photodamage by ultraviolet light.",
+          "The effects of topically applied glycolic acid and salicylic acid on ultraviolet radiation-induced erythema, DNA damage and sunburn cell formation in human skin.",
+          "Effects of glycolic acid on light-induced skin pigmentation in Asian and caucasian subjects."
+        ]
+      },
+      {
+        "id": "d21",
+        "split": "dev",
+        "type": "다중 근거",
+        "rank": 2,
+        "allAt5": true,
+        "topSimilarity": 0.525316582087773,
+        "ms": 885,
+        "titles": [
+          "성분 설명: 리모넨 (성분 비서)",
+          "기능성화장품 심사에 관한 규정 별표 4 제1호 자외선 차단 성분 및 최대 함량",
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "화장품 사용할 때의 주의사항 및 알레르기 유발성분 표시에 관한 규정 제1조·제4조",
+          "성분 설명: 향료 (성분 비서)"
+        ]
+      },
+      {
+        "id": "d22",
+        "split": "dev",
+        "type": "대화 의존",
+        "rank": 1,
+        "topSimilarity": 0.601491515920615,
+        "ms": 1401,
+        "titles": [
+          "레티놀 근거 정리 (성분 비서)",
+          "Efficacy and Tolerability of Topical 0.1% Stabilized Bioactive Retinol for Photoaging: A Vehicle-Controlled Integrated Analysis.",
+          "Improvement of photoaged facial skin in middle-aged Japanese females by topical retinol (vitamin A alcohol): a vehicle-controlled, double-blind study.",
+          "Improvement of naturally aged skin with vitamin A (retinol).",
+          "Randomized parallel control trial checking the efficacy and impact of two concentrations of retinol in the original formula on the aging skin condition: Pilot study."
+        ]
+      },
+      {
+        "id": "d23",
+        "split": "dev",
+        "type": "대화 의존",
+        "rank": 1,
+        "topSimilarity": 0.466792759504879,
+        "ms": 15508,
+        "titles": [
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "Efficacy and safety of tranexamic acid in the treatment of adult melasma: An updated meta-analysis of randomized controlled trials.",
+          "A Randomized Controlled Study Comparing the Efficacy of Topical 5% Tranexamic Acid Solution versus 3% Hydroquinone Cream in Melasma.",
+          "Therapeutic Effects of Topical Tranexamic Acid in Comparison with Hydroquinone in Treatment of Women with Melasma."
+        ]
+      },
+      {
+        "id": "d24",
+        "split": "dev",
+        "type": "대화 의존",
+        "rank": 1,
+        "topSimilarity": 0.708216723486596,
+        "ms": 898,
+        "titles": [
+          "아젤라익산 근거 정리 (성분 비서)",
+          "Efficacy of topical azelaic acid gel in the treatment of mild-moderate acne vulgaris.",
+          "Efficacy and safety of a novel anhydrous 0.1% retinal and 10% azelaic acid concentrate for blemish-prone skin: An eight-week randomized prospective split-face, vehicle-controlled study.",
+          "Efficacy and safety of a novel anhydrous 0.1% retinal and 10% azelaic acid concentrate for blemish-prone skin: An eight-week randomized prospective split-face, vehicle-controlled study.",
+          "A systematic review to evaluate the efficacy of azelaic acid in the management of acne, rosacea, melasma and skin aging."
+        ]
+      },
+      {
+        "id": "d25",
+        "split": "dev",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.272849530978917,
+        "ms": 1179,
+        "titles": [
+          "트라넥삼산 근거 정리 (성분 비서)",
+          "나이아신아마이드 근거 정리 (성분 비서)",
+          "A systematic review to evaluate the efficacy of azelaic acid in the management of acne, rosacea, melasma and skin aging.",
+          "아젤라익산 근거 정리 (성분 비서)",
+          "A Double-Blind, Randomized Clinical Trial of Niacinamide 4% versus Hydroquinone 4% in the Treatment of Melasma."
+        ]
+      },
+      {
+        "id": "d26",
+        "split": "dev",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.375400651862845,
+        "ms": 770,
+        "titles": [
+          "판테놀 근거 정리 (성분 비서)",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation.",
+          "Improvement of naturally aged skin with vitamin A (retinol)."
+        ]
+      },
+      {
+        "id": "d27",
+        "split": "dev",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.331946811640847,
+        "ms": 1244,
+        "titles": [
+          "성분 설명: 라놀린 (성분 비서)",
+          "성분 설명: 이소프로필미리스테이트 (성분 비서)",
+          "트러블 처치: 하얀 좁쌀 · 블랙헤드 (성분 비서)",
+          "트러블 처치: 고름이 올라옴 (성분 비서)",
+          "트러블 처치: 빨갛게 올라옴 (고름 없음) (성분 비서)"
+        ]
+      },
+      {
+        "id": "d28",
+        "split": "dev",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.18836420243518,
+        "ms": 924,
+        "titles": [
+          "알부틴 근거 정리 (성분 비서)",
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "Final report of the safety assessment of L-Ascorbic Acid, Calcium Ascorbate, Magnesium Ascorbate, Magnesium Ascorbyl Phosphate, Sodium Ascorbate, and Sodium Ascorbyl Phosphate as used in cosmetics.",
+          "성분 설명: 알란토인 (성분 비서)",
+          "Final report of the safety assessment of L-Ascorbic Acid, Calcium Ascorbate, Magnesium Ascorbate, Magnesium Ascorbyl Phosphate, Sodium Ascorbate, and Sodium Ascorbyl Phosphate as used in cosmetics."
+        ]
+      }
+    ]
+  }
+}

@@ -67,6 +67,10 @@ export interface ToolCtx {
   evidence?: EvidenceConfig;
   /** mode 가 "rerank" 일 때 후보를 다시 줄 세운다. 없으면 검색 순서 그대로 */
   rerank?: Reranker;
+  /** 이 요청에서 이미 부른 도구(이름 + 인자). 있으면 같은 호출을 다시 실행하지 않는다 */
+  seen?: Set<string>;
+  /** 도구 실행 기록(lib/usage.ts) */
+  onTool?: (name: string, ms: number, argsLength: number, error?: unknown) => void;
 }
 
 export type EvidenceMode = "vector" | "hybrid" | "rerank";
@@ -1082,17 +1086,31 @@ const CARE_STATES = Object.keys(CARE) as [CareState, ...CareState[]];
 
 /** 도구가 실패했을 때 모델·화면에 주는 글 */
 export const TOOL_ERROR = "제품 정보를 불러오지 못했어요";
+/** 같은 도구를 같은 인자로 다시 불렀을 때 모델에 주는 결과. 화면에는 보내지 않는다(handler.ts dropDuplicateOutputs) */
+export const DUPLICATE_RESULT = JSON.stringify({ note: "이미 같은 인자로 호출했어요. 앞 결과를 쓰거나 다른 검색어를 쓰세요" });
+
+/** 키 순서가 달라도 같은 인자는 같은 글 */
+const sortedJson = (x: unknown): string =>
+  JSON.stringify(x, (_k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v);
 
 export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
   // 저장소·임베딩 오류 글(테이블 이름·HTTP 상태 등)은 모델·화면에 보내지 않는다. 서버 로그에만 남긴다
   const wrap =
     <I>(name: string, fn: (input: I) => unknown) => async (input: I) => {
+      const key = `${name}:${sortedJson(input)}`;
+      if (ctx.seen?.has(key)) return DUPLICATE_RESULT;
+      ctx.seen?.add(key);
       progress(ctx, name);
+      const started = Date.now();
+      let failed: unknown;
       try {
         return JSON.stringify(await fn(input));
       } catch (e) {
+        failed = e;
         logError("tool_error", e, { tool: name });
         return JSON.stringify({ error: TOOL_ERROR });
+      } finally {
+        ctx.onTool?.(name, Date.now() - started, JSON.stringify(input).length, failed);
       }
     };
   return [

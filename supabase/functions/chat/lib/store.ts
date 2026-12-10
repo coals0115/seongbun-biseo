@@ -33,6 +33,8 @@ export interface Store {
   drugs(): Promise<Drug[]>;
   /** 질문 하나를 기록하고 최근 10분·24시간 질문 수(방금 것 포함)를 돌려준다 */
   askTick(): Promise<{ recent: number; day: number }>;
+  /** 지난 24시간 내 물어보기가 쓴 토큰 합(하루 토큰 예산) */
+  tokensToday(): Promise<number>;
 }
 
 /** ingredientNames 가 돌려주는 이름 수 */
@@ -146,5 +148,6 @@ export function memoryStore(
     shelfIds: () => Promise.resolve([...user.shelf]),
     drugs: () => Promise.resolve([...drugs]),
     askTick: () => Promise.resolve({ recent: 1, day: 1 }),
+    tokensToday: () => Promise.resolve(0),
   };
 }

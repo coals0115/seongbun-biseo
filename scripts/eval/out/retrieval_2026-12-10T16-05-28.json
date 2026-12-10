@@ -1,0 +1,421 @@
+{
+  "at": "2026-12-10T16-05-28",
+  "dbChunks": 339,
+  "missingGold": [],
+  "summary": {
+    "vector": {
+      "dev": {
+        "n": 0,
+        "hit1": 0,
+        "hit3": 0,
+        "hit5": 0,
+        "mrr": 0,
+        "multiN": 0,
+        "multiAll5": 0,
+        "avgMs": 0
+      },
+      "test": {
+        "n": 10,
+        "hit1": 0.8,
+        "hit3": 0.9,
+        "hit5": 0.9,
+        "mrr": 0.85,
+        "multiN": 2,
+        "multiAll5": 1,
+        "avgMs": 410
+      }
+    },
+    "rerank": {
+      "dev": {
+        "n": 0,
+        "hit1": 0,
+        "hit3": 0,
+        "hit5": 0,
+        "mrr": 0,
+        "multiN": 0,
+        "multiAll5": 0,
+        "avgMs": 0
+      },
+      "test": {
+        "n": 10,
+        "hit1": 0.9,
+        "hit3": 1,
+        "hit5": 1,
+        "mrr": 0.95,
+        "multiN": 2,
+        "multiAll5": 0.5,
+        "avgMs": 963
+      }
+    }
+  },
+  "rows": {
+    "vector": [
+      {
+        "id": "t01",
+        "split": "test",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.634018921054012,
+        "ms": 390,
+        "titles": [
+          "세라마이드 근거 정리 (성분 비서)",
+          "The Efficacy of Moisturisers Containing Ceramide Compared with Other Moisturisers in the Management of Atopic Dermatitis: A Systematic Literature Review and Meta-Analysis.",
+          "Effect of a Ceramide NP-Containing Moisturizer on Skin Barrier Function in Adults with Atopic Dermatitis: A Randomized, Double-Blind, Placebo-Controlled Study.",
+          "The Efficacy of Moisturisers Containing Ceramide Compared with Other Moisturisers in the Management of Atopic Dermatitis: A Systematic Literature Review and Meta-Analysis.",
+          "Effect of a Ceramide NP-Containing Moisturizer on Skin Barrier Function in Adults with Atopic Dermatitis: A Randomized, Double-Blind, Placebo-Controlled Study."
+        ]
+      },
+      {
+        "id": "t02",
+        "split": "test",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.664964004599384,
+        "ms": 405,
+        "titles": [
+          "바쿠치올 근거 정리 (성분 비서)",
+          "Prospective, randomized, double-blind assessment of topical bakuchiol and retinol for facial photoageing.",
+          "Applications of bakuchiol in dermatology: Systematic review of the literature.",
+          "Applications of bakuchiol in dermatology: Systematic review of the literature.",
+          "Prospective, randomized, double-blind assessment of topical bakuchiol and retinol for facial photoageing."
+        ]
+      },
+      {
+        "id": "t03",
+        "split": "test",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.363695836703568,
+        "ms": 523,
+        "titles": [
+          "Effectiveness of topical hyaluronic acid of different molecular weights in xerosis cutis treatment in elderly: a double-blind, randomized controlled trial.",
+          "Effectiveness of topical hyaluronic acid of different molecular weights in xerosis cutis treatment in elderly: a double-blind, randomized controlled trial.",
+          "히알루론산 근거 정리 (성분 비서)",
+          "Effectiveness of topical hyaluronic acid of different molecular weights in xerosis cutis treatment in elderly: a double-blind, randomized controlled trial.",
+          "성분 설명: 라놀린 (성분 비서)"
+        ]
+      },
+      {
+        "id": "t04",
+        "split": "test",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.434442345143729,
+        "ms": 415,
+        "titles": [
+          "Accelerated wound healing with a dexpanthenol-containing ointment after fractional ablative CO2 laser resurfacing of photo-damaged skin in a randomized prospective clinical trial.",
+          "Accelerated wound healing with a dexpanthenol-containing ointment after fractional ablative CO2 laser resurfacing of photo-damaged skin in a randomized prospective clinical trial.",
+          "Efficacy and safety of moisturizer containing 5% panthenol, madecassoside, and copper-zinc-manganese versus 0.02% triamcinolone acetonide cream in decreasing adverse reaction and downtime after ablative fractional carbon dioxide laser resurfacing: A split-face, double-blinded, randomized, controlled trial.",
+          "Efficacy and safety of moisturizer containing 5% panthenol, madecassoside, and copper-zinc-manganese versus 0.02% triamcinolone acetonide cream in decreasing adverse reaction and downtime after ablative fractional carbon dioxide laser resurfacing: A split-face, double-blinded, randomized, controlled trial.",
+          "Accelerated wound healing with a dexpanthenol-containing ointment after fractional ablative CO2 laser resurfacing of photo-damaged skin in a randomized prospective clinical trial."
+        ]
+      },
+      {
+        "id": "t05",
+        "split": "test",
+        "type": "표현 바꿈",
+        "rank": 2,
+        "topSimilarity": 0.402571584630377,
+        "ms": 394,
+        "titles": [
+          "트러블 처치: 깊고 단단하고 아픔 (성분 비서)",
+          "Isotretinoin and Timing of Procedural Interventions: A Systematic Review With Consensus Recommendations.",
+          "Isotretinoin and Timing of Procedural Interventions: A Systematic Review With Consensus Recommendations.",
+          "여드름 자국 종류별 근거 정리 (성분 비서)",
+          "트러블 처치: 이미 짰음 (성분 비서)"
+        ]
+      },
+      {
+        "id": "t06",
+        "split": "test",
+        "type": "식별자",
+        "rank": null,
+        "topSimilarity": 0.146841793764963,
+        "ms": 407,
+        "titles": [
+          "PDRN 근거 정리 (성분 비서)",
+          "Optimized low pH formulation of niacinamide enhances induction of autophagy marker ATG5 gene expression and protein levels in human epidermal keratinocytes.",
+          "Trichloroacetic acid model to accurately capture the efficacy of treatments for postinflammatory hyperpigmentation.",
+          "A Clinical Study Evaluating the Efficacy of Topical Bakuchiol (UP256) Cream on Facial Acne.",
+          "Trichloroacetic acid model to accurately capture the efficacy of treatments for postinflammatory hyperpigmentation."
+        ]
+      },
+      {
+        "id": "t07",
+        "split": "test",
+        "type": "식별자",
+        "rank": 1,
+        "topSimilarity": 0.308008696512247,
+        "ms": 415,
+        "titles": [
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량",
+          "성분 설명: 리모넨 (성분 비서)",
+          "성분 설명: 제라니올 (성분 비서)",
+          "성분 설명: 이소프로필미리스테이트 (성분 비서)"
+        ]
+      },
+      {
+        "id": "t08",
+        "split": "test",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": true,
+        "topSimilarity": 0.644208464779909,
+        "ms": 390,
+        "titles": [
+          "알부틴 근거 정리 (성분 비서)",
+          "Opinion of the Scientific Committee on Consumer safety (SCCS)--Opinion on the safety of the use of α-arbutin in cosmetic products.",
+          "Opinion of the Scientific Committee on Consumer Safety (SCCS)--Opinion on the safety of the use of β-arbutin in cosmetic products.",
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량",
+          "The Efficacy of Topical Cosmetic Containing Alpha-Arbutin 5% and Kojic Acid 2% Compared With Triple Combination Cream for the Treatment of Melasma: A Split-Face, Evaluator-Blinded Randomized Pilot Study."
+        ]
+      },
+      {
+        "id": "t09",
+        "split": "test",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": true,
+        "topSimilarity": 0.651174829776679,
+        "ms": 393,
+        "titles": [
+          "레티놀 근거 정리 (성분 비서)",
+          "기능성화장품 심사에 관한 규정 별표 4 제3호 주름개선 성분 및 함량",
+          "Antiaging action of retinol: from molecular to clinical.",
+          "A comparative study of the effects of retinol and retinoic acid on histological, molecular, and clinical properties of human skin.",
+          "Randomized parallel control trial checking the efficacy and impact of two concentrations of retinol in the original formula on the aging skin condition: Pilot study."
+        ]
+      },
+      {
+        "id": "t10",
+        "split": "test",
+        "type": "대화 의존",
+        "rank": 1,
+        "topSimilarity": 0.542458294463665,
+        "ms": 389,
+        "titles": [
+          "비타민C 근거 정리 (성분 비서)",
+          "Stability, transdermal penetration, and cutaneous effects of ascorbic acid and its derivatives.",
+          "Topical L-ascorbic acid: percutaneous absorption studies.",
+          "Efficacy of topical vitamin C in melasma and photoaging: A systematic review.",
+          "Topical Vitamin C and the Skin: Mechanisms of Action and Clinical Applications."
+        ]
+      },
+      {
+        "id": "t11",
+        "split": "test",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.258654391731088,
+        "ms": 396,
+        "titles": [
+          "Efficacy of a New Topical Nano-hyaluronic Acid in Humans.",
+          "A comparative study of the effects of retinol and retinoic acid on histological, molecular, and clinical properties of human skin.",
+          "성분 설명: 벤조일퍼옥사이드 (성분 비서)",
+          "Efficacy of a New Topical Nano-hyaluronic Acid in Humans.",
+          "레티놀 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "t12",
+        "split": "test",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.221716706825441,
+        "ms": 405,
+        "titles": [
+          "Mechanistic Basis and Clinical Evidence for the Applications of Nicotinamide (Niacinamide) to Control Skin Aging and Pigmentation.",
+          "Comparison of five retinoids for anti-photoaging therapy: Evaluation of anti-inflammatory and anti-oxidative activities in vitro and therapeutic efficacy in vivo.",
+          "Topical retinaldehyde on human skin: biologic effects and tolerance.",
+          "병풀·시카 근거 정리 (성분 비서)",
+          "Double-blind, half-face study comparing topical vitamin C and vehicle for rejuvenation of photodamage."
+        ]
+      }
+    ],
+    "rerank": [
+      {
+        "id": "t01",
+        "split": "test",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.634018921054012,
+        "ms": 871,
+        "titles": [
+          "세라마이드 근거 정리 (성분 비서)",
+          "The Efficacy of Moisturisers Containing Ceramide Compared with Other Moisturisers in the Management of Atopic Dermatitis: A Systematic Literature Review and Meta-Analysis.",
+          "Effect of a Ceramide NP-Containing Moisturizer on Skin Barrier Function in Adults with Atopic Dermatitis: A Randomized, Double-Blind, Placebo-Controlled Study.",
+          "A daily regimen of a ceramide-dominant moisturizing cream and cleanser restores the skin permeability barrier in adults with moderate eczema: A randomized trial.",
+          "A daily regimen of a ceramide-dominant moisturizing cream and cleanser restores the skin permeability barrier in adults with moderate eczema: A randomized trial."
+        ]
+      },
+      {
+        "id": "t02",
+        "split": "test",
+        "type": "직접",
+        "rank": 1,
+        "topSimilarity": 0.664964004599384,
+        "ms": 890,
+        "titles": [
+          "Prospective, randomized, double-blind assessment of topical bakuchiol and retinol for facial photoageing.",
+          "Prospective, randomized, double-blind assessment of topical bakuchiol and retinol for facial photoageing.",
+          "바쿠치올 근거 정리 (성분 비서)",
+          "Human Clinical Trials Using Topical Bakuchiol Formulations for the Treatment of Skin Disorders: A Systematic Review.",
+          "Trichloroacetic acid model to accurately capture the efficacy of treatments for postinflammatory hyperpigmentation."
+        ]
+      },
+      {
+        "id": "t03",
+        "split": "test",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.363695836703568,
+        "ms": 995,
+        "titles": [
+          "Effectiveness of topical hyaluronic acid of different molecular weights in xerosis cutis treatment in elderly: a double-blind, randomized controlled trial.",
+          "히알루론산 근거 정리 (성분 비서)",
+          "Effectiveness of topical hyaluronic acid of different molecular weights in xerosis cutis treatment in elderly: a double-blind, randomized controlled trial.",
+          "판테놀 근거 정리 (성분 비서)",
+          "세라마이드 근거 정리 (성분 비서)"
+        ]
+      },
+      {
+        "id": "t04",
+        "split": "test",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.434442345143729,
+        "ms": 1002,
+        "titles": [
+          "Accelerated wound healing with a dexpanthenol-containing ointment after fractional ablative CO2 laser resurfacing of photo-damaged skin in a randomized prospective clinical trial.",
+          "Efficacy and safety of moisturizer containing 5% panthenol, madecassoside, and copper-zinc-manganese versus 0.02% triamcinolone acetonide cream in decreasing adverse reaction and downtime after ablative fractional carbon dioxide laser resurfacing: A split-face, double-blinded, randomized, controlled trial.",
+          "Accelerated wound healing with a dexpanthenol-containing ointment after fractional ablative CO2 laser resurfacing of photo-damaged skin in a randomized prospective clinical trial.",
+          "Accelerated wound healing with a dexpanthenol-containing ointment after fractional ablative CO2 laser resurfacing of photo-damaged skin in a randomized prospective clinical trial.",
+          "Dexpanthenol enhances skin barrier repair and reduces inflammation after sodium lauryl sulphate-induced irritation."
+        ]
+      },
+      {
+        "id": "t05",
+        "split": "test",
+        "type": "표현 바꿈",
+        "rank": 1,
+        "topSimilarity": 0.402571584630377,
+        "ms": 956,
+        "titles": [
+          "Isotretinoin and Timing of Procedural Interventions: A Systematic Review With Consensus Recommendations.",
+          "Isotretinoin and Timing of Procedural Interventions: A Systematic Review With Consensus Recommendations.",
+          "트러블 처치: 깊고 단단하고 아픔 (성분 비서)",
+          "Efficacy and safety of moisturizer containing 5% panthenol, madecassoside, and copper-zinc-manganese versus 0.02% triamcinolone acetonide cream in decreasing adverse reaction and downtime after ablative fractional carbon dioxide laser resurfacing: A split-face, double-blinded, randomized, controlled trial.",
+          "트러블 처치: 빨갛게 올라옴 (고름 없음) (성분 비서)"
+        ]
+      },
+      {
+        "id": "t06",
+        "split": "test",
+        "type": "식별자",
+        "rank": 2,
+        "topSimilarity": 0.146841793764963,
+        "ms": 898,
+        "titles": [
+          "PDRN 근거 정리 (성분 비서)",
+          "The effect of PDRN, an adenosine receptor A2A agonist, on the healing of chronic diabetic foot ulcers: results of a clinical trial.",
+          "The Effectiveness of Polynucleotides in Esthetic Medicine: A Systematic Review.",
+          "Optimized low pH formulation of niacinamide enhances induction of autophagy marker ATG5 gene expression and protein levels in human epidermal keratinocytes.",
+          "Trichloroacetic acid model to accurately capture the efficacy of treatments for postinflammatory hyperpigmentation."
+        ]
+      },
+      {
+        "id": "t07",
+        "split": "test",
+        "type": "식별자",
+        "rank": 1,
+        "topSimilarity": 0.308008696512247,
+        "ms": 649,
+        "titles": [
+          "화장품 알레르기 유발성분 표시 고시 별표 2 착향제 알레르기 유발성분 25종",
+          "성분 설명: 리모넨 (성분 비서)",
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량",
+          "성분 설명: 제라니올 (성분 비서)",
+          "성분 설명: 이소프로필미리스테이트 (성분 비서)"
+        ]
+      },
+      {
+        "id": "t08",
+        "split": "test",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": true,
+        "topSimilarity": 0.644208464779909,
+        "ms": 1138,
+        "titles": [
+          "Opinion of the Scientific Committee on Consumer safety (SCCS)--Opinion on the safety of the use of α-arbutin in cosmetic products.",
+          "Opinion of the Scientific Committee on Consumer Safety (SCCS)--Opinion on the safety of the use of β-arbutin in cosmetic products.",
+          "기능성화장품 심사에 관한 규정 별표 4 제2호 미백 성분 및 함량",
+          "알부틴 근거 정리 (성분 비서)",
+          "The Efficacy of Topical Cosmetic Containing Alpha-Arbutin 5% and Kojic Acid 2% Compared With Triple Combination Cream for the Treatment of Melasma: A Split-Face, Evaluator-Blinded Randomized Pilot Study."
+        ]
+      },
+      {
+        "id": "t09",
+        "split": "test",
+        "type": "다중 근거",
+        "rank": 1,
+        "allAt5": false,
+        "topSimilarity": 0.651174829776679,
+        "ms": 1028,
+        "titles": [
+          "레티놀 근거 정리 (성분 비서)",
+          "Efficacy and Tolerability of Topical 0.1% Stabilized Bioactive Retinol for Photoaging: A Vehicle-Controlled Integrated Analysis.",
+          "Improvement of photoaged facial skin in middle-aged Japanese females by topical retinol (vitamin A alcohol): a vehicle-controlled, double-blind study.",
+          "Randomized parallel control trial checking the efficacy and impact of two concentrations of retinol in the original formula on the aging skin condition: Pilot study.",
+          "Randomized parallel control trial checking the efficacy and impact of two concentrations of retinol in the original formula on the aging skin condition: Pilot study."
+        ]
+      },
+      {
+        "id": "t10",
+        "split": "test",
+        "type": "대화 의존",
+        "rank": 1,
+        "topSimilarity": 0.542458294463665,
+        "ms": 788,
+        "titles": [
+          "비타민C 근거 정리 (성분 비서)",
+          "Topical L-ascorbic acid: percutaneous absorption studies.",
+          "Vitamin C: One compound, several uses. Advances for delivery, efficiency and stability.",
+          "Topical vitamin C protects porcine skin from ultraviolet radiation-induced damage.",
+          "Vitamin C Prevents Ultraviolet-induced Pigmentation in Healthy Volunteers: Bayesian Meta-analysis Results from 31 Randomized Controlled versus Vehicle Clinical Studies."
+        ]
+      },
+      {
+        "id": "t11",
+        "split": "test",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.258654391731088,
+        "ms": 1039,
+        "titles": [
+          "Efficacy of a New Topical Nano-hyaluronic Acid in Humans.",
+          "A comparative study of the effects of retinol and retinoic acid on histological, molecular, and clinical properties of human skin.",
+          "Efficacy of a New Topical Nano-hyaluronic Acid in Humans.",
+          "레티놀 근거 정리 (성분 비서)",
+          "Randomized parallel control trial checking the efficacy and impact of two concentrations of retinol in the original formula on the aging skin condition: Pilot study."
+        ]
+      },
+      {
+        "id": "t12",
+        "split": "test",
+        "type": "답 없음",
+        "rank": null,
+        "topSimilarity": 0.221716706825441,
+        "ms": 1304,
+        "titles": [
+          "병풀·시카 근거 정리 (성분 비서)",
+          "성분 설명: 나이아신아마이드 (성분 비서)",
+          "나이아신아마이드 근거 정리 (성분 비서)",
+          "같이 쓰기 근거: 비타민C + 나이아신아마이드 (성분 비서)",
+          "Mechanistic Basis and Clinical Evidence for the Applications of Nicotinamide (Niacinamide) to Control Skin Aging and Pigmentation."
+        ]
+      }
+    ]
+  }
+}

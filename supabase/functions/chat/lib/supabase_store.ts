@@ -150,6 +150,12 @@ export function supabaseStore(client: SupabaseClient): Store {
       const row = (Array.isArray(data) ? data[0] : data) as { recent?: number; day?: number } | null;
       return { recent: Number(row?.recent ?? 0), day: Number(row?.day ?? 0) };
     },
+    async tokensToday() {
+      // 답보다 먼저 부르므로 DB 가 느리면 기다리지 않는다(부르는 쪽이 0 으로 본다)
+      const { data, error } = await client.rpc("my_chat_tokens").abortSignal(AbortSignal.timeout(500));
+      if (error) throw new Error(`my_chat_tokens 실패: ${error.message}`);
+      return Number(data ?? 0);
+    },
     async drugs() {
       const { data, error } = await client.from("drugs").select(
         "id, name, company, ingredients, efficacy, class",

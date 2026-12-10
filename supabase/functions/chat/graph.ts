@@ -86,7 +86,8 @@ import {
   wrapData,
 } from "./prompts.ts";
 import { logError, logInfo } from "./lib/log.ts";
-import { BRANCH_PRODUCT, isToneTalk, pickProducts, runTone, SERUM_CATS, toneData } from "./tone/tone.ts";
+import { invokeStructured, skipCache } from "./lib/structured.ts";
+import { BRANCH_PRODUCT, HISTORY_MESSAGES, isToneTalk, pickProducts, runTone, SERUM_CATS, toneData } from "./tone/tone.ts";
 import type { ToneProducts, ToneResult } from "./tone/tone.ts";
 
 // 도구 3번 + 다시 쓰기 + 문장 지우기까지 가면 12단계로는 모자라 지운 답 뒤에 오류 안내가 붙었다
@@ -486,6 +487,17 @@ function forModel(messages: BaseMessage[]): BaseMessage[] {
   });
 }
 
+/**
+ * 모델에 보낼 대화: 화면 맥락(system) + 앞 5턴 + 이번 질문부터 끝까지(이번 턴의 도구 호출·결과 짝은 그대로).
+ * 지시어 풀이·사용자 조건 수집처럼 코드가 보는 곳은 전체 대화를 쓴다
+ */
+function recentTurns(messages: BaseMessage[]): BaseMessage[] {
+  const system = messages.filter((m) => m.getType() === "system");
+  const talk = messages.filter((m) => m.getType() !== "system");
+  const question = talk.findLastIndex((m) => m.getType() === "human");
+  return [...system, ...talk.slice(Math.max(0, question - (HISTORY_MESSAGES - 1)))];
+}
+
 const lastUserText = (messages: BaseMessage[]): string => {
   const m = [...messages].reverse().find((x) => x.getType() === "human");
   return m ? textOf(m) : "";
@@ -810,6 +822,8 @@ export function buildGraph(deps: GraphDeps) {
   const groundModel = checker
     .withStructuredOutput(z.object({ unsupported: z.array(z.string()) }))
     .withConfig({ tags: ["nostream"] });
+  /** 이 요청에서 이미 부른 도구(이름 + 인자). 그래프는 요청마다 새로 만든다 */
+  const seen = new Set<string>();
 
   async function classify(s: S, config: Cfg) {
     const msgs = s.messages.map((m) => ({ role: roleOf(m), text: textOf(m) }));
@@ -888,6 +902,7 @@ export function buildGraph(deps: GraphDeps) {
       out = await runTone({ model, checker, ctx: deps.ctx }, s.messages, config);
     } catch (e) {
       logError("tone_error", e);
+      skipCache(config);
     }
     if (!out) return { toneTalk: false };
     if (out.action === "answer" && out.trace) logInfo("tone_trace", { trace: out.trace });
@@ -933,7 +948,7 @@ export function buildGraph(deps: GraphDeps) {
     // 이번 턴에 아직 도구 결과가 없으면 도구부터 부르게 한다(처치 길은 care 노드가 이미 결과를 넣었다)
     const first = s.toolResults.length === 0;
     if (first && s.route && ROUTE_HINT[s.route]) prompt.push(new SystemMessage(ROUTE_HINT[s.route]));
-    prompt.push(...forModel(s.messages));
+    prompt.push(...forModel(recentTurns(s.messages)));
     const isEmpty = (m: AIMessage) => !textOf(m).trim() && !m.tool_calls?.length;
     const runner = first ? boundMust : bound;
     let out = await invokeWithId(runner, prompt, config);
@@ -960,7 +975,7 @@ export function buildGraph(deps: GraphDeps) {
 
   async function tools(s: S, config: Cfg) {
     // 도구 안의 진행 상황(ctx.writer)이 그래프의 custom 스트림으로 가게 이번 실행의 writer 를 묶는다
-    const node = new ToolNode(makeTools({ ...deps.ctx, writer: config.writer }));
+    const node = new ToolNode(makeTools({ ...deps.ctx, writer: config.writer, seen }));
     const out = await node.invoke({ messages: s.messages }, config) as { messages: ToolMessage[] };
     return { messages: out.messages, toolResults: out.messages.map((m) => textOf(m)) };
   }
@@ -972,7 +987,7 @@ export function buildGraph(deps: GraphDeps) {
       new SystemMessage(GROUND_PROMPT),
       new HumanMessage(`답:\n${wrapData("답", textOf(draft))}\n\n도구 결과:\n${evidence}`),
     ];
-    const r = await groundModel.invoke(input, config) as { unsupported?: string[] };
+    const r = await invokeStructured<{ unsupported?: string[] }>(groundModel, input, config);
     // 코드 대조로 잡는 문장(비교·허락·권고, 틀린 순서 이름). 이것만 걸리면 다시 쓰기 없이 지운다
     const advice = [
       ...baselessAdvice(textOf(draft), evidence),

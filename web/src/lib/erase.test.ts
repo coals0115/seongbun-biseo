@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ERASE_TABLES, eraseMine } from "./erase";
 
-function fake(uid: string | null, failOn?: string) {
+function fake(uid: string | null, failOn?: string, rpcResult: () => Promise<{ error: unknown }> = async () => ({ error: null })) {
   const calls: [string, string][] = [];
   const client = {
+    rpc: (name: string) => {
+      calls.push(["rpc", name]);
+      return rpcResult();
+    },
     auth: { getUser: async () => ({ data: { user: uid ? { id: uid } : null } }) },
     from: (t: string) => ({
       delete: () => ({
@@ -21,7 +25,17 @@ describe("eraseMine", () => {
   it("내 행만, 대화 글 → 대화 → 담은 제품 → 내 피부 순서로 지운다", async () => {
     const f = fake("u1");
     expect(await eraseMine(f.client)).toEqual({ ok: true });
-    expect(f.calls).toEqual(ERASE_TABLES.map((t) => [t, "user_id=u1"]));
+    expect(f.calls).toEqual([...ERASE_TABLES.map((t) => [t, "user_id=u1"]), ["rpc", "erase_my_cache"]]);
+  });
+  it("저장해 둔 답 지우기 함수가 없어도 지우기는 성공", async () => {
+    const f = fake("u1", undefined, async () => ({ error: { code: "PGRST202", message: "없음" } }));
+    expect(await eraseMine(f.client)).toEqual({ ok: true });
+  });
+  it("저장해 둔 답 지우기가 던져도 지우기는 성공", async () => {
+    const f = fake("u1", undefined, async () => {
+      throw new Error("network");
+    });
+    expect(await eraseMine(f.client)).toEqual({ ok: true });
   });
   it("세션이 없으면 아무것도 지우지 않는다", async () => {
     const f = fake(null);

@@ -258,6 +258,13 @@ describe("내 피부 /me", () => {
     expect(document.activeElement).toBe(list.closest("div[tabindex]"));
   });
 
+  it("맨 아래에 작은 「운영 현황」 링크가 있다", () => {
+    const { getByRole, container } = renderAt("/me", "/me", <Me />, fakeData());
+    const link = getByRole("link", { name: "운영 현황" });
+    expect(link).toHaveAttribute("href", "/ops");
+    expect(container.querySelector("main")!.lastElementChild!.contains(link)).toBe(true);
+  });
+
   it("판정이 바뀐 제품이 없으면 없다고 알린다", async () => {
     const { getByRole, findByText } = renderAt("/me", "/me", <Me />, fakeData({ products: [] }));
     fireEvent.click(getByRole("switch", { name: /향이 들어간 건 피하고 싶어요/ }));

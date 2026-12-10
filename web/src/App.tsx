@@ -19,6 +19,7 @@ import Care from "./screens/Care";
 import Privacy from "./screens/Privacy";
 import Ingredient from "./screens/Ingredient";
 import Check from "./screens/Check";
+import Ops from "./screens/Ops";
 import Welcome from "./screens/Welcome";
 import { AccountReturn } from "./components/AccountReturn";
 import { isOAuthReturn } from "./lib/link";
@@ -51,6 +52,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/privacy/, "개인정보 처리 안내"],
   [/^\/ing\//, "성분"],
   [/^\/check/, "전성분 확인"],
+  [/^\/ops$/, "운영 현황"],
 ];
 const APP_NAME = "성분 비서";
 export function titleOf(pathname: string): string {
@@ -199,6 +201,7 @@ function Shell() {
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/ing/:name" element={<Ingredient />} />
         <Route path="/check" element={<Check />} />
+        <Route path="/ops" element={<Ops />} />
         {/* 옛 주소 */}
         <Route path="/criteria" element={<CriteriaRedirect />} />
         <Route path="/topic/:id" element={<TopicRedirect />} />

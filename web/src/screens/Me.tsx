@@ -2,6 +2,7 @@
 // → 판정 보는 법 → 저장해 두기 → 방금 판정이 바뀐 제품. 스위치를 바꾸면 판정이 바뀐 제품 수를 바로 알린다
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "react-router-dom";
 import {
   AVOID,
   customRule,
@@ -380,6 +381,9 @@ export default function Me() {
             </div>
           )
           : null}
+        <p className="note privacy-link">
+          <Link to="/ops">운영 현황</Link>
+        </p>
       </main>
       {toast ? <Toast msg={toast} onDone={clearToast} /> : null}
       {diffToast ? <DiffToast msg={diffToast} onView={viewChanged} onDone={clearDiff} /> : null}
