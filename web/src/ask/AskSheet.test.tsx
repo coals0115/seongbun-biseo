@@ -6,7 +6,7 @@ import { AppDataContext } from "../state";
 import { judge } from "@core/mod.ts";
 import type { AppData } from "../state";
 import { fakeData, TEST_PRODUCTS } from "../screens/testkit";
-import { AskSheet, forgetAsk, SessionError } from "./AskSheet";
+import { AskSheet, forgetAsk, SessionError, STOPPED_TEXT } from "./AskSheet";
 import type { AskContext } from "./transport";
 import { UNCONFIRMED_TEXT } from "./ground";
 import { TOOL_BROKEN, ToolBoundary } from "./parts";
@@ -411,7 +411,7 @@ describe("AskSheet", () => {
     expect(document.querySelector(".ctx")!.textContent).toBe("나이아신아마이드 보는 중 · 피하는 것 1개로 확인해요");
   });
 
-  it("기준 저장을 기다리는 동안 보내기는 바쁨, 그 사이 닫으면 보내지 않는다", async () => {
+  it("기준 저장을 기다리는 동안은 바쁨(보내기 자리에 「중단」), 그 사이 닫으면 보내지 않는다", async () => {
     let release!: () => void;
     const flush = vi.fn(() => new Promise<void>((r) => (release = r)));
     const { t, calls } = fakeTransport([askReply]);
@@ -425,10 +425,155 @@ describe("AskSheet", () => {
       </AppDataContext.Provider>,
     );
     ask("턱에 뭐 났어");
-    expect(screen.getByRole("button", { name: "보내기" })).toBeDisabled();
+    screen.getByRole("button", { name: "중단" });
+    expect(screen.queryByRole("button", { name: "보내기" })).toBeNull();
     unmount();
     release();
     await new Promise((r) => setTimeout(r, 20));
     expect(calls).toHaveLength(0);
+  });
+});
+
+/** 중단할 수 있는 응답: 첫 요청은 청크를 보낸 채 멈춰 있고(abortSignal 이 오면 끊긴다), 그다음부터는 바로 끝난다 */
+function hangingTransport(first: UIMessageChunk[], then: UIMessageChunk[]) {
+  const calls: Call[] = [];
+  const t: ChatTransport<UIMessage> = {
+    async sendMessages({ messages, body, abortSignal }) {
+      calls.push({ messages: structuredClone(messages), body });
+      const hang = calls.length === 1;
+      return new ReadableStream<UIMessageChunk>({
+        start(c) {
+          (hang ? first : then).forEach((x) => c.enqueue(x));
+          if (!hang) return c.close();
+          abortSignal?.addEventListener("abort", () => c.error(new DOMException("aborted", "AbortError")));
+        },
+      });
+    },
+    async reconnectToStream() {
+      return null;
+    },
+  };
+  return { t, calls };
+}
+const answer = (id: string, text: string): UIMessageChunk[] => [{ type: "start" }, ...fixedText(id, text), { type: "finish" }];
+
+describe("AskSheet 중단", () => {
+  beforeEach(() => forgetAsk());
+
+  it("답을 기다리는 동안 「중단」이 보내기 자리에 있고, 누르면 확인 전 초안은 사라지고 다음 질문이 간다", async () => {
+    const { t, calls } = hangingTransport([{ type: "start" }, ...draftText("d1", "확인 전 초안")], answer("f2", "두 번째 답"));
+    renderSheet(t);
+    ask("첫 질문");
+    await screen.findByText("확인 전 초안");
+    expect(screen.queryByRole("button", { name: "보내기" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "중단" }));
+    await screen.findByText(STOPPED_TEXT);
+    expect(screen.queryByText("확인 전 초안")).toBeNull();
+    expect(screen.queryByText(UNCONFIRMED_TEXT)).toBeNull();
+    expect(screen.getByRole("button", { name: "보내기" })).toBeEnabled();
+    ask("다음 질문");
+    await screen.findByText("두 번째 답");
+    expect(screen.queryByText(STOPPED_TEXT)).toBeNull();
+    expect(lastUserText(calls[1])).toBe("다음 질문");
+    expect(JSON.stringify(calls[1].messages)).not.toContain("확인 전 초안");
+  });
+
+  it("내 기준을 저장하는 동안 중단하면 보내지 않고 질문을 입력 칸에 되돌려 둔다", async () => {
+    let release = () => {};
+    const flush = () => new Promise<void>((r) => { release = r; });
+    const { t, calls } = fakeTransport([answer("f1", "답")]);
+    renderSheet(t, undefined, fakeData({ flush }));
+    ask("보내기 전 질문");
+    fireEvent.click(screen.getByRole("button", { name: "중단" }));
+    release();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls).toHaveLength(0);
+    expect(screen.getByLabelText("질문")).toHaveValue("보내기 전 질문");
+    expect(screen.getByRole("button", { name: "보내기" })).toBeEnabled();
+  });
+});
+
+describe("첫 화면: 최근 대화 복원", () => {
+  beforeEach(() => forgetAsk());
+
+  const saved: UIMessage[] = [
+    { id: "u1", role: "user", parts: [{ type: "text", text: "지난 질문" }] },
+    {
+      id: "a1",
+      role: "assistant",
+      parts: [
+        { type: "text", text: "지난 답", providerMetadata: { seongbun: { id: "s1", kind: "fixed" } } },
+        { type: "data-tone", id: "tone-1", data: { type: "tone", id: "tone-1", data: { options: ["기미", "여드름 자국"] } } },
+      ],
+    } as UIMessage,
+  ];
+  type Latest = NonNullable<Parameters<typeof AskSheet>[0]["loadLatest"]>;
+  function renderPage(loadLatest: Latest, t: ChatTransport<UIMessage>, page = true) {
+    return render(
+      <AppDataContext.Provider value={fakeData()}>
+        <MemoryRouter>
+          <div className="phone">
+            <AskSheet page={page} context={{}} onClose={() => {}} transport={t} loadLatest={loadLatest} />
+          </div>
+        </MemoryRouter>
+      </AppDataContext.Provider>,
+    );
+  }
+  const resumed = (save = vi.fn(async () => {})) => vi.fn(async () => ({ messages: saved, store: { save } }));
+
+  it("지난 대화와 선택지를 보이고, 이어 물으면 같은 저장소에 저장한다", async () => {
+    const save = vi.fn(async () => {});
+    const { t, calls } = fakeTransport([answer("f2", "새 답")]);
+    renderPage(resumed(save), t);
+    await screen.findByText("지난 답");
+    screen.getByText("지난 질문");
+    expect(screen.getByRole("button", { name: "기미" })).toBeEnabled();
+    ask("이어서");
+    await screen.findByText("새 답");
+    expect(calls[0].messages.map((m) => m.id).slice(0, 2)).toEqual(["u1", "a1"]);
+    await waitFor(() => expect(save).toHaveBeenCalled());
+  });
+
+  it("「새 대화」로 비우고, 화면을 다시 열어도 지난 대화를 되살리지 않는다", async () => {
+    const load = resumed();
+    const { t } = fakeTransport([[]]);
+    const a = renderPage(load, t);
+    await screen.findByText("지난 답");
+    fireEvent.click(screen.getByRole("button", { name: "새 대화" }));
+    expect(screen.queryByText("지난 답")).toBeNull();
+    a.unmount();
+    renderPage(load, t);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText("지난 답")).toBeNull();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("읽기에 실패하면 조용히 빈 대화이고 새 질문은 간다", async () => {
+    const { t } = fakeTransport([answer("f1", "답")]);
+    renderPage(vi.fn(async () => Promise.reject(new Error("x"))), t);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole("alert")).toBeNull();
+    ask("질문");
+    await screen.findByText("답");
+  });
+
+  it("읽는 사이에 먼저 물었으면 늦게 온 지난 대화로 덮지 않는다", async () => {
+    let give = () => {};
+    const load = vi.fn(() => new Promise<Awaited<ReturnType<Latest>>>((r) => { give = () => r({ messages: saved, store: { save: async () => {} } }); }));
+    const { t } = fakeTransport([answer("f1", "새 답")]);
+    renderPage(load, t);
+    ask("먼저 물음");
+    await screen.findByText("새 답");
+    give();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText("지난 답")).toBeNull();
+    screen.getByText("먼저 물음");
+  });
+
+  it("시트(첫 화면이 아닌 곳)에서는 읽지 않는다", () => {
+    const load = resumed();
+    const { t } = fakeTransport([[]]);
+    renderPage(load, t, false);
+    expect(load).not.toHaveBeenCalled();
   });
 });

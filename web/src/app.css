@@ -592,3 +592,12 @@ a{color:inherit;text-underline-offset:3px}
 .tool-card .row .tx+.pr{grid-row:2}
 .tool-card .row .art{grid-row:1 / span 2}
 .chat-page .msg.bot,.chat-page>.msg.bot{background:var(--card)}
+
+/* 첫 화면 채팅 아래에 탭이 있다: 아래 안전 영역은 탭이 맡고, 알림은 입력 칸 위에 띄운다 */
+.chat-page{padding-top:calc(14px + env(safe-area-inset-top,0px));padding-bottom:16px}
+.phone>.composer{flex:none;background:var(--card);padding-bottom:10px}
+.phone:has(>.composer) .toast,.phone:has(>.composer) .askfail{bottom:calc(144px + env(safe-area-inset-bottom,0px))}
+.chat-page .ask-top .ctx{flex:1}
+a.ask-new{display:inline-flex;align-items:center}
+.composer button{min-width:68px}
+.composer button.stop{background:var(--fill2);color:var(--t1)}

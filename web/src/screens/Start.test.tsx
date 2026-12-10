@@ -95,10 +95,10 @@ describe("첫 진입 /start", () => {
     expect(where(r)).toBe("/concern/dry");
   });
 
-  it("고민이 2개 이상이면 홈으로 간다", async () => {
+  it("고민이 2개 이상이면 고민별 제품 화면(/concern)으로 간다", async () => {
     const r = start({ concerns: ["acne", "dry"] });
     await press(r.getByRole("button", { name: "맞는 제품 보기" }));
-    expect(where(r)).toBe("/");
+    expect(where(r)).toBe("/concern");
   });
 
   it("넘어갈 때 방문 기록을 바꿔 써서, 뒤로 가도 이 화면으로 돌아오지 않는다", async () => {
@@ -112,7 +112,7 @@ describe("첫 진입 /start", () => {
   it.each<[string, ConcernId[], string]>([
     ["건너뛰기", ["red"], "/concern/red"],
     ["없어요, 그냥 볼게요", ["red"], "/concern/red"],
-    ["건너뛰기", ["red", "pore"], "/"],
+    ["건너뛰기", ["red", "pore"], "/concern"],
     ["없어요, 그냥 볼게요", [], "/"],
   ])("「%s」는 아무것도 저장하지 않고 떨어지는 곳으로 간다 (%j → %s)", async (name, concerns, to) => {
     const r = start({ concerns });

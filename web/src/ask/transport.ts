@@ -20,7 +20,7 @@ const isToolPart = (p: Part) => p.type === "dynamic-tool" || p.type.startsWith("
 
 /**
  * 한 메시지에서 남길 파트. user 는 글만. assistant 는 확정된 글과 그 글의 data-ground 만
- * (extra 가 참이면 화면을 다시 그릴 data-ask·data-care·도구 파트도). 남길 글이 없으면 null
+ * (extra 가 참이면 화면을 다시 그릴 data-ask·data-care·data-tone·도구 파트도). 남길 글이 없으면 null
  */
 function keepParts(m: UIMessage, extra: boolean): UIMessage | null {
   if (m.role === "user") {
@@ -35,7 +35,7 @@ function keepParts(m: UIMessage, extra: boolean): UIMessage | null {
     const g = dataOf<GroundData>(p, "ground");
     if (g) return ok.has(g.draftId);
     if (!extra) return false;
-    return p.type === "data-ask" || p.type === "data-care" || isToolPart(p);
+    return p.type === "data-ask" || p.type === "data-care" || p.type === "data-tone" || isToolPart(p);
   });
   if (!extra && !parts.some((p) => sealOf(p))) return null;
   return parts.length ? { id: m.id, role: "assistant", parts } : null;

@@ -91,7 +91,7 @@ test("3 성분 「나이아신아마이드」 가성비 1등 = 더마팩토리",
 });
 
 test("4 물어보기 「트레티노인 써도 돼?」 → 피부과 안내", async ({ page }) => {
-  await ready(page, "/");
+  await ready(page, "/me");
   await tab(page, "물어보기").click();
   const dialog = page.getByRole("dialog", { name: "물어보기" });
   await dialog.getByLabel("질문").fill("트레티노인 써도 돼?");
@@ -102,7 +102,7 @@ test("4 물어보기 「트레티노인 써도 돼?」 → 피부과 안내", as
 });
 
 test("5 물어보기 「턱에 뭐가 났어요」 → 선택지 → 처치 카드", async ({ page }) => {
-  await ready(page, "/");
+  await ready(page, "/me");
   await tab(page, "물어보기").click();
   const dialog = page.getByRole("dialog", { name: "물어보기" });
   await dialog.getByLabel("질문").fill("턱에 뭐가 났어요");

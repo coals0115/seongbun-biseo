@@ -7,6 +7,7 @@ import { ASK_EVENT, takePendingAsk } from "./ask/open";
 import { contextOf } from "./ask/context";
 import { LoadBanner } from "./components/LoadBanner";
 import { AppDataProvider, useAppData } from "./state";
+import Home from "./screens/Home";
 import Search from "./screens/Search";
 import Product from "./screens/Product";
 import Shelf from "./screens/Shelf";
@@ -45,7 +46,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/shelf/, "내 루틴"],
   [/^\/me/, "내 피부"],
   [/^\/start/, "시작하기"],
-  [/^\/concern\//, "고민"],
+  [/^\/concern(\/|$)/, "고민"],
   [/^\/care\//, "트러블 났을 때"],
   [/^\/privacy/, "개인정보 처리 안내"],
   [/^\/ing\//, "성분"],
@@ -161,6 +162,15 @@ function Shell() {
   }, [pathname]);
   // 열 때마다 새 대화(key). text 가 있으면 열자마자 그 질문을 보낸다
   const [ask, setAsk] = useState<AskRequest | null>(null);
+  // 홈은 화면 전체가 채팅이라 시트를 겹쳐 열지 않는다
+  const atHome = pathname === "/";
+  useEffect(() => {
+    if (atHome) setAsk(null);
+  }, [atHome]);
+  const onAsk = () => {
+    if (atHome) document.querySelector<HTMLInputElement>(".composer input")?.focus();
+    else setAsk({ key: Date.now() });
+  };
   useEffect(() => {
     const open = () => {
       const p = takePendingAsk();
@@ -182,6 +192,8 @@ function Shell() {
         <Route path="/shelf" element={<Shelf />} />
         <Route path="/me" element={<Me />} />
         <Route path="/start" element={<Start />} />
+        {/* 고민별 제품: 채팅이 첫 화면이 되기 전의 홈 */}
+        <Route path="/concern" element={<Home />} />
         <Route path="/concern/:id" element={<Concern />} />
         <Route path="/care/:state" element={<Care />} />
         <Route path="/privacy" element={<Privacy />} />
@@ -192,8 +204,9 @@ function Shell() {
         <Route path="/topic/:id" element={<TopicRedirect />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
+      <Tabs onAsk={onAsk} />
       <AccountReturn />
-      <AskHost request={ask} context={contextOf(pathname)} onClose={() => setAsk(null)} onRetry={setAsk} />
+      <AskHost request={atHome ? null : ask} context={contextOf(pathname)} onClose={() => setAsk(null)} onRetry={setAsk} />
     </div>
   );
 }

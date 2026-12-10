@@ -2,6 +2,7 @@
 // RLS 가 본인 행만, messages 는 본인 대화에 속한 것만 쓰게 한다. 숨긴 초안은 부르는 쪽(AskSheet)이
 // forStorage 로 빼고 넘긴다
 import type { UIMessage } from "ai";
+import { forStorage } from "../ask/transport";
 import { defaultDeps, type ProfileDeps } from "./profile";
 
 export interface ConversationSaver {
@@ -15,10 +16,13 @@ const titleOf = (messages: UIMessage[]): string | null => {
   return t ? t.slice(0, 60) : null;
 };
 
-/** 대화 하나를 저장하는 저장소. 시트를 새로 열면 새로 만든다 */
-export function conversationStore(deps: ProfileDeps = defaultDeps): ConversationSaver & { id(): string | null } {
-  let conversationId: string | null = null;
-  const saved = new Set<string>();
+/** 대화 하나를 저장하는 저장소. 시트를 새로 열면 새로 만든다. resume 을 주면 그 대화에 이어서 저장한다 */
+export function conversationStore(
+  deps: ProfileDeps = defaultDeps,
+  resume?: { id: string; saved: string[] },
+): ConversationSaver & { id(): string | null } {
+  let conversationId: string | null = resume?.id ?? null;
+  const saved = new Set<string>(resume?.saved);
   let queue: Promise<void> = Promise.resolve();
 
   async function run(messages: UIMessage[]) {
@@ -29,9 +33,18 @@ export function conversationStore(deps: ProfileDeps = defaultDeps): Conversation
       if (error) throw new Error(`conversations 저장 실패: ${error.message}`);
       conversationId = (data as { id: string }).id;
     }
+    // 한 번에 넣는 행은 DB 기본값(now())이면 시각이 같아 다시 읽을 때 순서를 잃는다. 1ms 씩 벌려 넣는다
+    const at = Date.now();
     const rows = messages
       .filter((m) => !saved.has(m.id))
-      .map((m) => ({ id: m.id, conversation_id: conversationId, user_id, role: m.role, parts: m.parts }));
+      .map((m, i) => ({
+        id: m.id,
+        conversation_id: conversationId,
+        user_id,
+        role: m.role,
+        parts: m.parts,
+        created_at: new Date(at + i).toISOString(),
+      }));
     if (!rows.length) return;
     const { error } = await deps.client.from("messages").upsert(rows);
     if (error) throw new Error(`messages 저장 실패: ${error.message}`);
@@ -47,4 +60,32 @@ export function conversationStore(deps: ProfileDeps = defaultDeps): Conversation
       return next;
     },
   };
+}
+
+export interface ResumedConversation {
+  messages: UIMessage[];
+  store: ConversationSaver;
+}
+
+/**
+ * 가장 최근 대화를 읽는다. 없으면 null, 읽기 오류는 던진다.
+ * 저장된 행도 forStorage 로 한 번 더 걸러 검사를 통과하지 못한 초안은 되살리지 않는다
+ */
+export async function loadLatestConversation(deps: ProfileDeps = defaultDeps): Promise<ResumedConversation | null> {
+  const user_id = await deps.getUserId();
+  const latest = await deps.client.from("conversations").select("id")
+    .eq("user_id", user_id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (latest.error) throw new Error(`conversations 읽기 실패: ${latest.error.message}`);
+  const id = (latest.data as { id: string } | null)?.id;
+  if (!id) return null;
+  const { data, error } = await deps.client.from("messages").select("id,role,parts,created_at")
+    .eq("conversation_id", id).order("created_at");
+  if (error) throw new Error(`messages 읽기 실패: ${error.message}`);
+  const rows = (data ?? []) as (UIMessage & { created_at: string })[];
+  // 시각이 같은 옛 행(한 번에 저장한 질문과 답)은 질문을 앞에 둔다
+  const messages = [...rows]
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || Number(b.role === "user") - Number(a.role === "user"))
+    .map((r) => forStorage({ id: r.id, role: r.role, parts: r.parts }))
+    .filter((m): m is UIMessage => m !== null);
+  return messages.length ? { messages, store: conversationStore(deps, { id, saved: rows.map((r) => r.id) }) } : null;
 }

@@ -30,7 +30,7 @@ async function runConversation(turns, n) {
     await page.getByRole("button", { name: "보내기" }).click();
     const at = Date.now();
     await page.waitForFunction((k) => document.querySelectorAll(".answer").length > k, before, { timeout: 90000 }).catch(() => {});
-    await page.waitForFunction(() => !document.querySelector(".composer button[disabled]"), null, { timeout: 90000 }).catch(() => {});
+    await page.waitForFunction(() => !document.querySelector(".composer button.stop"), null, { timeout: 90000 }).catch(() => {});
     await page.waitForTimeout(300);
     const answer = page.locator(".answer").last();
     const text = (await answer.locator(".msg.bot").first().innerText().catch(() => "")).trim();

@@ -27,6 +27,7 @@ export const PHOTO_FAIL = "사진을 읽지 못했어요. 잠시 뒤 다시 찍�
 export function labelErrorText(status: number, code?: string): string {
   if (status === 401 || status === 403) return "연결이 끊겼어요. 새로고침한 뒤 다시 찍어 주세요.";
   if (status === 413) return "사진이 너무 커요. 전성분 부분만 가까이 찍어 주세요.";
+  if (status === 422 && code === "truncated") return "글이 길어 다 읽지 못했어요. 나눠 찍어 주세요.";
   if (status === 422) return "사진에서 전성분을 찾지 못했어요. 전성분 글자가 크게 보이게 다시 찍어 주세요.";
   if (status === 429) {
     return code === "limit_day"

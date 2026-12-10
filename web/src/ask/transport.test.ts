@@ -88,3 +88,18 @@ describe("makeTransport", () => {
     });
   });
 });
+
+describe("톤 카드·선택지 파트", () => {
+  const m = {
+    id: "a",
+    role: "assistant",
+    parts: [
+      { type: "text", text: "답", providerMetadata: { seongbun: { id: "s", kind: "fixed" } } },
+      { type: "data-tone", id: "tone-1", data: { type: "tone", id: "tone-1", data: { options: ["기미"] } } },
+    ],
+  } as UIMessage;
+  it("저장에는 넣고 함수에 보내는 기록에서는 뺀다", () => {
+    expect(forStorage(m)!.parts.map((p) => p.type)).toEqual(["text", "data-tone"]);
+    expect(forServer([m])[0].parts.map((p) => p.type)).toEqual(["text"]);
+  });
+});

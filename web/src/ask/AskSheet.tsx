@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useChat } from "@ai-sdk/react";
 import type { ChatTransport, UIMessage } from "ai";
+import { Link } from "react-router-dom";
 import { judge, TOPIC } from "@core/mod.ts";
 import { Sheet } from "../components/layout";
-import { conversationStore, type ConversationSaver } from "../data/conversations";
+import { conversationStore, loadLatestConversation, type ConversationSaver, type ResumedConversation } from "../data/conversations";
 import { ensureSession } from "../lib/session";
 import { supabase } from "../lib/supabase";
 import { useAppData, useProductMap } from "../state";
@@ -40,6 +41,7 @@ function defaultTransport(): ChatTransport<UIMessage> {
   });
 }
 
+export const STOPPED_TEXT = "답을 중단했어요.";
 export const TOO_LONG_TEXT = "대화가 길어졌어요. 새 대화를 눌러 이어서 물어봐 주세요.";
 export const SEND_FAIL_TEXT = "질문을 보내지 못했어요. 새로고침한 뒤 다시 보내 주세요.";
 export const LIMIT_10MIN_TEXT = "질문이 많아서 잠깐 쉬어 가요. 10분쯤 뒤에 다시 물어봐 주세요.";
@@ -85,9 +87,12 @@ interface Kept {
   store: ConversationSaver | null;
 }
 let kept: Kept | null = null;
+/** 이번 방문에 「새 대화」를 눌렀으면 저장해 둔 지난 대화를 되살리지 않는다 */
+let cleared = false;
 /** 남겨 둔 대화를 지운다(시험용) */
 export function forgetAsk(): void {
   kept = null;
+  cleared = false;
 }
 
 export interface AskSheetProps {
@@ -99,16 +104,23 @@ export interface AskSheetProps {
   saver?: ConversationSaver;
   /** 첫 화면: 시트가 아니라 화면 전체가 채팅이다 */
   page?: boolean;
+  /** 첫 화면을 열 때 가장 최근 대화를 읽는다 */
+  loadLatest?: () => Promise<ResumedConversation | null>;
 }
 
-export function AskSheet({ context, initialText, onClose, transport, saver, page }: AskSheetProps) {
+export function AskSheet({ context, initialText, onClose, transport, saver, page, loadLatest = loadLatestConversation }: AskSheetProps) {
   const map = useProductMap();
   const { flush, rules, concerns } = useAppData();
   const t = useMemo(() => transport ?? defaultTransport(), [transport]);
   // 닫았다 다시 연 대화는 앞에서 쓰던 저장소를 이어 쓴다. 「새 대화」를 누르면 저장소도 새로 만든다(대화 행이 새로 생긴다)
   const [first] = useState(() => kept);
   const [chatNo, setChatNo] = useState(0);
-  const store = useMemo(() => saver ?? (chatNo === 0 ? first?.store : null) ?? conversationStore(), [saver, chatNo, first]);
+  // 저장해 둔 지난 대화를 읽어 왔으면 그 대화 행에 이어서 저장한다
+  const [resumed, setResumed] = useState<ConversationSaver | null>(null);
+  const store = useMemo(
+    () => saver ?? (chatNo === 0 ? resumed ?? first?.store : null) ?? conversationStore(),
+    [saver, chatNo, first, resumed],
+  );
   const storeRef = useRef(store);
   storeRef.current = store;
   const ctxRef = useRef(context);
@@ -118,8 +130,9 @@ export function AskSheet({ context, initialText, onClose, transport, saver, page
   const turn = useRef(first?.turn ?? 0);
   const [, bump] = useState(0);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [stopped, setStopped] = useState(false);
 
-  const { messages, sendMessage, regenerate, setMessages, clearError, status, error } = useChat({
+  const { messages, sendMessage, regenerate, setMessages, clearError, stop, status, error } = useChat({
     transport: t,
     messages: first?.messages,
     onData: (part) => {
@@ -131,7 +144,17 @@ export function AskSheet({ context, initialText, onClose, transport, saver, page
       bump((n) => n + 1);
     },
     onFinish: ({ messages: all, isAbort, isDisconnect, isError }) => {
-      if (isAbort || isDisconnect || isError) return;
+      if (isAbort) {
+        // 끊긴 답은 확정된 글이 있을 때만 남긴다(검사 전 초안은 버린다)
+        const tail = all.at(-1);
+        if (tail?.role === "assistant") {
+          const k = forStorage(tail);
+          setMessages(k?.parts.some((p) => sealOf(p)) ? [...all.slice(0, -1), k] : all.slice(0, -1));
+        }
+        setStopped(true);
+        return;
+      }
+      if (isDisconnect || isError) return;
       // 숨긴 초안·검사 중 글은 빼고 저장한다
       const keep = all.map(forStorage).filter((m): m is UIMessage => m !== null);
       storeRef.current.save(keep).then(() => setSaveFailed(false), () => setSaveFailed(true));
@@ -148,16 +171,21 @@ export function AskSheet({ context, initialText, onClose, transport, saver, page
       alive.current = false;
     };
   }, []);
+  // 기준 저장을 기다리는 동안 중단하면 번호가 바뀌어 보내지 않는다
+  const queued = useRef({ no: 0, text: "" });
   const send = useCallback((text: string) => {
     const v = text.trim();
     if (!v) return;
+    const no = queued.current.no + 1;
+    queued.current = { no, text: v };
+    setStopped(false);
     turn.current += 1;
     progress.current.set(turn.current, []);
     setFlushing(true);
     // 서버는 profiles 에서 내 기준을 읽는다. 방금 바꾼 기준이 저장된 뒤에 보낸다(저장 실패여도 보낸다).
     // 기다리는 사이 시트를 닫았으면 보내지 않는다
     void flush().catch(() => {}).then(() => {
-      if (!alive.current) return;
+      if (!alive.current || queued.current.no !== no) return;
       setFlushing(false);
       void sendMessage({ text: v }, { body: { context: ctxRef.current } });
     });
@@ -168,6 +196,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver, page
     if ((error as { statusCode?: number }).statusCode === 401 && !transport) {
       await supabase.auth.refreshSession().catch(() => {});
     }
+    setStopped(false);
     progress.current.set(turn.current, []);
     await flush().catch(() => {});
     void regenerate({ body: { context: ctxRef.current } });
@@ -185,10 +214,27 @@ export function AskSheet({ context, initialText, onClose, transport, saver, page
     progress.current = new Map();
     turn.current = 0;
     kept = null;
+    cleared = true;
+    setStopped(false);
     setSaveFailed(false);
     setChatNo((n) => n + 1);
   };
   const tooLong = (error as { statusCode?: number } | undefined)?.statusCode === 413;
+
+  // 첫 화면은 가장 최근 대화를 읽어 보여 준다. 실패하면 조용히 빈 대화, 읽는 사이에 먼저 물었으면 덮지 않는다
+  useEffect(() => {
+    if (!page || first || cleared) return;
+    let on = true;
+    loadLatest().then((r) => {
+      if (!on || !r || turn.current !== 0) return;
+      turn.current = r.messages.filter((m) => m.role === "user").length;
+      setResumed(r.store);
+      setMessages(r.messages);
+    }).catch((e) => console.warn("[성분 비서] 지난 대화를 읽지 못했다:", e));
+    return () => {
+      on = false;
+    };
+  }, []);
 
   const sentInitial = useRef(false);
   useEffect(() => {
@@ -209,6 +255,15 @@ export function AskSheet({ context, initialText, onClose, transport, saver, page
     if (busy) return;
     send(input);
     setInput("");
+  };
+
+  const halt = () => {
+    if (!flushing) return void stop();
+    // 아직 보내기 전이면 질문을 입력 칸에 돌려 둔다
+    queued.current.no += 1;
+    turn.current -= 1;
+    setFlushing(false);
+    setInput((v) => v || queued.current.text);
   };
 
   // 어느 화면에서 열었는지는 제품·성분을 볼 때만 적는다(검색 탭에서 열어도 「홈」이라고 나왔다)
@@ -237,13 +292,18 @@ export function AskSheet({ context, initialText, onClose, transport, saver, page
         value={input}
         onChange={(e) => setInput(e.target.value)}
       />
-      <button type="submit" disabled={busy}>보내기</button>
+      {/* key 를 달리해야 「중단」을 누른 클릭이 바뀐 보내기 버튼의 전송으로 이어지지 않는다 */}
+      {busy
+        ? <button key="stop" type="button" className="stop" onClick={halt}>중단</button>
+        : <button key="send" type="submit">보내기</button>}
     </form>
   );
   const body = (
     <>
       <div className="ask-top">
         <span className="ctx">{[ctxLabel, rulesLabel].filter(Boolean).join(" · ")}</span>
+        {/* 첫 화면에서 고민별 제품(예전 홈)으로 가는 길 */}
+        {page ? <Link to="/concern" className="ask-new">고민별 제품</Link> : null}
         {/* 닫았다 열어도 대화가 이어지므로, 처음부터 다시 묻는 길을 늘 둔다 */}
         {messages.length && !tooLong ? <button type="button" className="ask-new" disabled={busy} onClick={newChat}>새 대화</button> : null}
       </div>
@@ -302,6 +362,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver, page
         );
       })}
       {waiting && !error ? <div className="typing">근거 찾는 중…</div> : null}
+      {stopped && !busy ? <p className="note" role="status">{STOPPED_TEXT}</p> : null}
       {error
         ? (
           <div className="ask-err">
