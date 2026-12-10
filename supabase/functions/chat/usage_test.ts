@@ -45,17 +45,14 @@ Deno.test("답이 끝나면 요청 한 행과 호출마다 한 행(모델·도�
   assertEquals([request.user_id, request.fn, request.status], ["u1", "chat", "ok"]);
   assertEquals(request.route, "category");
   const llm = rows.filter((x) => x.kind === "llm");
-  assertEquals(llm.map((x) => x.purpose), ["agent", "agent", "ground"]);
+  assertEquals(llm.map((x) => x.purpose), ["read", "agent", "agent", "answer", "check"]);
   assertEquals([llm[0].usage_source, llm[0].input_tokens, llm[0].output_tokens, llm[0].model], [
     "api",
     100,
     10,
     "nvidia/nemotron-3.5-super-vl-120b-a12b",
   ]);
-  // 요청 합계에는 임베딩(분류의 질문 임베딩) 토큰도 들어간다
-  const embed = rows.filter((x) => x.kind === "embed");
-  assertEquals([embed.length, embed[0].purpose, embed[0].usage_source], [1, "embed", "estimate"]);
-  assertEquals([request.llm_calls, request.input_tokens, request.output_tokens], [3, 300 + embed[0].input_tokens, 30]);
+  assertEquals([request.llm_calls, request.input_tokens, request.output_tokens], [5, 500, 50]);
   const tool = rows.filter((x) => x.kind === "tool");
   assertEquals([tool.length, tool[0].name, tool[0].error, tool[0].args_len! > 0], [1, "findCategory", null, true]);
   const written = JSON.stringify(s.saved);

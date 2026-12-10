@@ -5,7 +5,7 @@ import { OutputParserException } from "@langchain/core/output_parsers";
 import type { RunnableConfig } from "@langchain/core/runnables";
 
 /** 모델 글이 JSON·스키마에 안 맞을 때 나는 오류. 통신 오류는 여기서 다시 부르지 않는다(lib/retry.ts 가 한다) */
-const isFormatError = (e: unknown): e is Error =>
+export const isFormatError = (e: unknown): e is Error =>
   e instanceof OutputParserException || e instanceof SyntaxError || (e instanceof Error && e.name === "ZodError");
 
 /** 이 요청의 응답을 캐시에 남기지 말라는 신호(형식 오류, 대조에 떨어진 초안). handler.ts 가 받고 화면에는 안 보낸다 */

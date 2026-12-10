@@ -21,6 +21,7 @@ import {
   searchEvidence,
   spokenIngredients,
   CAT_SCAN,
+  lookupBasics,
 } from "./tools.ts";
 import type { ToolCtx } from "./tools.ts";
 
@@ -184,6 +185,7 @@ Deno.test("상세페이지 문구는 판정을 못 바꾼다", async () => {
 Deno.test("getProduct: 없는 제품은 notFound, topic 은 주 성분 주제", async () => {
   assertEquals(await getProduct(ctx, { query: "goodsNo=A999999999999" }), {
     notFound: true,
+    query: "goodsNo=A999999999999",
   });
   const a = await getProduct(ctx, { query: "goodsNo=A000000225217" });
   assert("product" in a);
@@ -386,7 +388,7 @@ Deno.test("fakeEmbedder 는 결정적이고 2048 차원", async () => {
   assertEquals(a, b);
 });
 
-Deno.test("makeTools: 이름 9개, 부르면 progress 를 보내고 JSON 글을 돌려준다", async () => {
+Deno.test("makeTools: 이름 10개, 부르면 progress 를 보내고 JSON 글을 돌려준다", async () => {
   const sent: unknown[] = [];
   const tools = makeTools({ ...ctx, writer: (c) => sent.push(c) });
   assertEquals(tools.map((t) => t.name), [
@@ -398,6 +400,7 @@ Deno.test("makeTools: 이름 9개, 부르면 progress 를 보내고 JSON 글을 
     "checkRoutine",
     "checkIngredients",
     "ingredientUse",
+    "lookupBasics",
     "careFor",
   ]);
   const fp = tools.find((t) => t.name === "findProducts")!;
@@ -557,17 +560,6 @@ Deno.test("findCategory: 붉은기·민감 고민이면 향 피하기를 안 켰
   assertEquals([dry.autoAvoid, dry.avoid], [undefined, []]);
 });
 
-Deno.test("findCategory: listed 는 화면 카드 머리와 같은 「몇 개 중 몇 개」(통과 목록의 전체 개수)", async () => {
-  const none: ToolCtx = { ...ctx, rules: new Set() };
-  for (const r of [await findCategory(none, { concern: "건조해요" }), await findCategory(ctx, { category: "세럼" })]) {
-    const shown = Math.min(r.pass.length, 5);
-    assertEquals(r.listed, r.passTotal > shown ? `${r.passTotal}개 중 ${shown}개` : "");
-  }
-  const dry = await findCategory(none, { concern: "건조해요" });
-  assert(dry.total >= dry.passTotal);
-  assert(!dry.listed.startsWith(`${dry.total}개`) || dry.total === dry.passTotal, dry.listed);
-});
-
 Deno.test("getProduct: 붉은기·민감 고민을 물으면 제품에 든 향 성분(frag)을 싣는다", async () => {
   const withFrag = PRODUCTS.find((p) => p.inci.includes("향료") && ["토너", "세럼", "크림"].includes(p.cat))!;
   const a = await getProduct({ ...ctx, question: "이거 붉은기에 괜찮아?" }, { query: `goodsNo=${withFrag.id}` });
@@ -614,25 +606,6 @@ Deno.test("josa: 받침에 맞는 조사", () => {
     "AHA를",
   ]);
 });
-
-Deno.test("findProducts: 카드 머리와 같은 셈의 「N개 중 5개」(listed·listedAll)를 준다", async () => {
-  const r = await findProducts({ ...ctx, rules: new Set<RuleId>() }, { ingredient: "나이아신아마이드" });
-  const heads = [
-    ...r.groups.flatMap((g) => [[g.known.length, g.knownTotal], [g.unknown.length, g.unknownTotal]]),
-    [r.others.length, r.othersTotal],
-  ].filter(([shown, total]) => shown > 0 && total > 5).map(([, total]) => `${total}개 중 5개`);
-  assertEquals(r.listedAll, heads);
-  // 첫 목록의 머리(5개 이하라 머리가 없으면 빈 글)
-  const first = [
-    ...r.groups.flatMap((g) => [[g.known.length, g.knownTotal], [g.unknown.length, g.unknownTotal]]),
-    [r.others.length, r.othersTotal],
-  ].find(([shown]) => shown > 0)!;
-  assertEquals(r.listed, first[1] > 5 ? `${first[1]}개 중 5개` : "");
-  const none = await findProducts(ctx, { ingredient: "없는성분이름xyz" });
-  assertEquals([none.listed, none.listedAll], ["", []]);
-});
-
-// ---- 검색 구성(벡터·하이브리드·리랭킹·임계값) ----
 
 /** 벡터로는 가깝지만 낱말이 없는 문서 6개 + 벡터는 멀지만 식별자가 든 문서 1개 */
 async function mixedDocs(query: string) {
@@ -709,4 +682,11 @@ Deno.test("findCategory(고민): 종류를 안 말해도 전체 제품을 읽지
   const r = await findCategory(counting, { concern: "건조" });
   assert(r.pass.length + r.cut.length > 0);
   assertEquals(reads, ["세럼", "크림", "로션", "토너"].map((cat) => ({ cat, limit: CAT_SCAN })));
+});
+
+Deno.test("lookupBasics: 태그로 바르는 법 항목을 고르고, 톤 말에는 피부톤 근거를 준다. 맞는 것이 없으면 빈 목록", () => {
+  assertEquals(lookupBasics(ctx, { query: "바르는 순서" }).basics[0].title, "바르는 순서");
+  assert(lookupBasics(ctx, { query: "각질 제거 빈도" }).basics.some((b) => b.title === "각질 제거 빈도"));
+  assert(lookupBasics(ctx, { query: "얼굴이 칙칙하고 누런 느낌" }).basics.some((b) => b.title.includes("나이아신아마이드")));
+  assertEquals(lookupBasics(ctx, { query: "점심 메뉴" }).basics, []);
 });

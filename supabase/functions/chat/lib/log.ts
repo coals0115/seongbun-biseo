@@ -10,8 +10,3 @@ export function logError(event: string, err: unknown, extra: Record<string, unkn
     : { name: "NonError", message: String(err) };
   console.error(JSON.stringify({ level: "error", fn: "chat", event, ...extra, error, at: new Date().toISOString() }));
 }
-
-/** 오류가 아닌 기록. 화면에 보내지 않는 디버그 값(tone_trace 등)을 남긴다 */
-export function logInfo(event: string, extra: Record<string, unknown> = {}): void {
-  console.log(JSON.stringify({ level: "info", fn: "chat", event, ...extra, at: new Date().toISOString() }));
-}

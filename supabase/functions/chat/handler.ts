@@ -12,10 +12,6 @@ import type { UIMessage, UIMessageChunk } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TOPIC } from "../_shared/core/mod.ts";
 import { buildGraph, textOf } from "./graph.ts";
-import type { GraphDeps } from "./graph.ts";
-import { classify, keywordRoute } from "./router.ts";
-import type { Route, RouteDeps } from "./router.ts";
-import { DUPLICATE_RESULT } from "./tools.ts";
 import type { ToolCtx } from "./tools.ts";
 import { BudgetGuard } from "./lib/budget.ts";
 import type { CacheDb } from "./lib/cache_db.ts";
@@ -30,27 +26,25 @@ import type { Embedder } from "./lib/embed.ts";
 import { CORS, errorResponse } from "./lib/http.ts";
 import { logError } from "./lib/log.ts";
 import { toHaeyo } from "./lib/haeyo.ts";
-import { NoKeyChatModel } from "./lib/nokey_model.ts";
-import { wrapData } from "./prompts.ts";
+import { NO_KEY_TEXT, wrapData } from "./prompts.ts";
 
-export const NO_KEY_TEXT = "지금은 AI 답변을 쓸 수 없어요. 잠시 뒤 다시 물어봐 주세요.";
+export { NO_KEY_TEXT };
 /** 답을 끝내지 못했을 때(그래프 오류·호출 상한). 찾은 출처가 있으면 partialText 가 앞에 붙인다 */
 export const ERROR_TEXT = "여기까지만 확인했어요. 답은 끝까지 만들지 못했어요. 잠시 뒤 다시 물어봐 주세요.";
 
-/** NVIDIA_API_KEY 가 있을 때만 만든다. 모듈에서 한 번(예시 임베딩 캐시가 임베더 인스턴스마다라서) */
+/** NVIDIA_API_KEY 가 있을 때만 만든다 */
 export interface Llm {
   model: BaseChatModel;
   checker: BaseChatModel;
   embed: Embedder;
-  llmRoute: (text: string, prev?: string[]) => Promise<Route | null>;
   /** 이 요청의 응답 캐시를 단 모델들(캐시는 모델 인스턴스 속성이라 요청마다 새로 만든다) */
-  cached?: (cache: BaseCache) => Pick<Llm, "model" | "checker" | "llmRoute">;
+  cached?: (cache: BaseCache) => Pick<Llm, "model" | "checker">;
 }
 
 export interface HandlerDeps {
   auth: (req: Request) => Promise<{ client: SupabaseClient; userId: string } | Response>;
   store: (client: SupabaseClient) => Store;
-  /** null 이면 키 없음: 1층 길(피부과 안내·되묻기 답)과 되묻기만 돌고, LLM 이 필요한 길은 NO_KEY_TEXT 로 끝난다 */
+  /** null 이면 키 없음: 코드가 답하는 안전 안내·인사만 돌고, 나머지는 NO_KEY_TEXT 로 끝난다 */
   llm: Llm | null;
   /** 사용량 기록. 없으면(서비스 키 없음) 기록하지 않는다 */
   record?: UsageSink | null;
@@ -58,7 +52,6 @@ export interface HandlerDeps {
   cache?: CacheDb | null;
 }
 
-const noKeyModel = new NoKeyChatModel(NO_KEY_TEXT);
 const noKeyEmbed: Embedder = () => Promise.reject(new Error("NVIDIA_API_KEY 가 없다"));
 
 interface Body {
@@ -192,20 +185,15 @@ export function dropReasoning<T extends { type: string }>(): TransformStream<T, 
 }
 
 /** 답 글을 흘리는 노드. 이 노드의 글은 data-ground 가 와야 확정된다(graph.ts 화면 약속) */
-const DRAFT_NODES = new Set(["agent", "rewrite"]);
-/** 고정 글을 흘리는 노드(피부과 안내·되묻기 안내·빈 답 안내·지운 글·오류 안내). 이 밖의 노드 글은 화면에 안 보낸다 */
-const FIXED_NODES = new Set(["derm", "other", "ask", "tone", "fallback", "scrub", "error"]);
+const DRAFT_NODES = new Set(["render"]);
+/** 고정 글을 흘리는 노드(피부과 안내·서비스 안내·키 없음·오류 안내). 이 밖의 노드(모델이 쓰는 중인 글)는 화면에 안 보낸다 */
+const FIXED_NODES = new Set(["derm", "hello", "error"]);
 
 export type TextKind = "draft" | "fixed";
 
-/**
- * 글 파트의 종류. agent·rewrite 노드가 모델로 낸 글은 draft(키 없음 고정 문장·`fixed-` id 는 fixed),
- * FIXED_NODES 의 글은 fixed. 그 밖의 노드(분류 등)나 모르는 id 의 글은 null: 화면에 보내지 않는다
- */
-export function textKind(node: string | undefined, id: string, noKey: boolean): TextKind | null {
+export function textKind(node: string | undefined): TextKind | null {
   if (FIXED_NODES.has(node ?? "")) return "fixed";
-  if (DRAFT_NODES.has(node ?? "")) return noKey || id.startsWith("fixed-") ? "fixed" : "draft";
-  return null;
+  return DRAFT_NODES.has(node ?? "") ? "draft" : null;
 }
 
 export { toHaeyo };
@@ -240,13 +228,10 @@ function groundOf(chunk: UIMessageChunk): { draftId: string; pass: boolean } | n
  * 종류가 null 인 글(정해진 노드가 아님)은 text-start·delta·end 를 모두 버린다.
  * nodes 는 guarded 가 messages 스트림에서 모은 「메시지 id → 노드」
  *
- * 초안(kind "draft") 글은 바로 내보내지 않고 쥐고 있다가, 같은 id 의 data-ground 가 오면:
- * - pass=true: 쥔 글 파트를 먼저 내보내고 data-ground 를 내보낸다(검사를 통과한 답이 한 번에 보인다)
- * - pass=false(근거 검사 실패·머리말·빈 글·오류): 글은 버리고 data-ground 만 내보낸다
- * 스트림이 끝날 때까지 data-ground 가 안 온 초안은 버린다. 그래서 버려질 주장이나 지시문을 옮긴 초안이 화면에 안 간다.
- * 생각(reasoning)을 끈 뒤로 답 하나가 1-3초라 첫 글자가 그만큼 늦는 것은 받아들인다(2026-12-07 결정)
+ * 초안(kind "draft") 글은 쥐고 있다가 같은 id 의 data-ground 가 pass=true 면 내보내고, false 면 버린다.
+ * 끝까지 data-ground 가 안 온 초안도 버린다
  */
-export function markTexts(nodes: ReadonlyMap<string, string>, noKey: boolean): TransformStream<UIMessageChunk, UIMessageChunk> {
+export function markTexts(nodes: ReadonlyMap<string, string>): TransformStream<UIMessageChunk, UIMessageChunk> {
   const dropped = new Set<string>();
   /** 초안 id → 쥐고 있는 글 파트 청크. 풀어 준(released) 초안은 여기서 빠진다 */
   const held = new Map<string, UIMessageChunk[]>();
@@ -255,7 +240,7 @@ export function markTexts(nodes: ReadonlyMap<string, string>, noKey: boolean): T
   return new TransformStream<UIMessageChunk, UIMessageChunk>({
     transform(chunk, controller) {
       if (chunk.type === "text-start") {
-        const kind = textKind(nodes.get(chunk.id), chunk.id, noKey);
+        const kind = textKind(nodes.get(chunk.id));
         if (!kind) {
           dropped.add(chunk.id);
           return;
@@ -301,11 +286,19 @@ export function markTexts(nodes: ReadonlyMap<string, string>, noKey: boolean): T
   });
 }
 
-/** 중복 호출 안내는 모델용이다. 화면의 도구 카드(output-available 만 그린다)에는 보내지 않는다 */
-export function dropDuplicateOutputs(): TransformStream<UIMessageChunk, UIMessageChunk> {
+/**
+ * 조사에 쓴 도구의 결과는 화면에 보내지 않는다(조회한 목록 전체가 카드로 쏟아진다). 그래프가 낸 data-cards(고른 제품만)를
+ * 화면이 이미 그릴 줄 아는 findCategory 결과 파트 하나로 바꿔 보낸다(web ask/parts.tsx ToolPart)
+ */
+export function productCards(): TransformStream<UIMessageChunk, UIMessageChunk> {
   return new TransformStream<UIMessageChunk, UIMessageChunk>({
     transform(chunk, controller) {
-      if (chunk.type !== "tool-output-available" || chunk.output !== DUPLICATE_RESULT) controller.enqueue(chunk);
+      if (chunk.type === "tool-output-available" || chunk.type === "tool-output-error") return;
+      if (chunk.type !== "data-cards") return controller.enqueue(chunk);
+      const toolCallId = `cards-${crypto.randomUUID()}`;
+      const output = JSON.stringify((chunk as { data?: { data?: unknown } }).data?.data);
+      controller.enqueue({ type: "tool-input-available", toolCallId, toolName: "findCategory", input: {}, dynamic: true });
+      controller.enqueue({ type: "tool-output-available", toolCallId, output, dynamic: true });
     },
   });
 }
@@ -349,7 +342,7 @@ export async function* guarded(
           const [msg, meta] = chunk as [BaseMessage, { langgraph_node?: string } | undefined];
           const node = meta?.langgraph_node ?? "";
           if (msg?.id && !nodes.has(msg.id)) nodes.set(msg.id, node);
-          if (msg?.id && DRAFT_NODES.has(node) && !msg.id.startsWith("fixed-") && textOf(msg)) drafts.add(msg.id);
+          if (msg?.id && DRAFT_NODES.has(node) && textOf(msg)) drafts.add(msg.id);
         } else if (mode === "custom") {
           const c = chunk as { type?: string; data?: { draftId?: string } };
           if (c?.type === "ground" && c.data?.draftId) grounded.add(c.data.draftId);
@@ -405,21 +398,6 @@ async function readLimited(req: Request, limit: number): Promise<string | null> 
     at += c.byteLength;
   }
   return new TextDecoder().decode(all);
-}
-
-function routeFor(deps: RouteDeps | null): GraphDeps["route"] {
-  // 분류는 user 글만 본다(대화 기록의 assistant·tool 글은 믿지 않는다)
-  const users = (msgs: { role: string; text: string }[]) => msgs.filter((m) => m.role === "user");
-  if (!deps) return (msgs) => Promise.resolve(keywordRoute(users(msgs)));
-  return async (msgs) => {
-    try {
-      return await classify(users(msgs), deps);
-    } catch (e) {
-      // 임베딩이 안 되면 키 없음과 같은 낱말 분류로. 트러블 질문은 그래도 되묻기로 간다
-      logError("classify_error", e, { fallback: "keywordRoute" });
-      return keywordRoute(users(msgs));
-    }
-  };
 }
 
 /** 한 사람이 물어볼 수 있는 횟수: 10분에 20번, 하루 200번 */
@@ -562,12 +540,7 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
       // 근거 검색 구성(tools.ts EVIDENCE_CONFIG)이 "rerank" 일 때만 부른다
       ...(models ? { rerank: (q: string, hits: DocHit[]) => llmReranker(models.checker)(q, hits) } : {}),
     };
-    const graph = buildGraph({
-      model: models?.model ?? noKeyModel,
-      checker: models?.checker ?? noKeyModel,
-      ctx,
-      route: routeFor(llm ? { embed, exampleEmbed: llm.embed, llmRoute: models!.llmRoute } : null),
-    });
+    const graph = buildGraph({ model: models?.model, checker: models?.checker, ctx });
     const screen = screenContext(body.context);
     const input = screen ? [screen, ...messages] : messages;
     const nodes = new Map<string, string>();
@@ -588,8 +561,8 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
       // deno-lint-ignore no-explicit-any
       stream: toUIMessageStream(stream as any)
         .pipeThrough(dropReasoning<UIMessageChunk>())
-        .pipeThrough(dropDuplicateOutputs())
-        .pipeThrough(markTexts(nodes, deps.llm === null)),
+        .pipeThrough(productCards())
+        .pipeThrough(markTexts(nodes)),
       headers: CORS,
     });
   };

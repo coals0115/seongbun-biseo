@@ -1,0 +1,39 @@
+// answer 단계와 check 단계의 구조화 출력. 답을 글이 아니라 칸으로 받아서, 확인도 칸 단위로 하고 걸린 칸만 고친다
+import { z } from "zod";
+import type { Read } from "./read.ts";
+
+export const answerSchema = z.object({
+  understood: z.string(),
+  answers: z.array(z.object({ ask: z.string(), verdict: z.string(), why: z.string() })),
+  skip: z.string(),
+  todo: z.string(),
+  products: z.array(z.object({ id: z.string(), reason: z.string() })),
+  next: z.array(z.string()),
+  outOfScopeNote: z.string(),
+  sources: z.array(z.string()),
+});
+export type Answer = z.infer<typeof answerSchema>;
+
+export const checkSchema = z.object({
+  problems: z.array(z.object({ item: z.string(), reason: z.string() })),
+});
+export type Problem = z.infer<typeof checkSchema>["problems"][number];
+
+export const MAX_PRODUCTS = 3;
+export const MAX_NEXT = 3;
+
+/**
+ * 모델이 낸 답을 약속에 맞춘다(코드): 제품은 사 달라고 했을 때만, 조회에서 나온 id 중 제외가 아닌 것 3개까지.
+ * 답 칸이 비었으면 물은 것마다 모른다고 채운다
+ */
+export function shape(a: Answer, read: Read, rows: ReadonlyMap<string, { level: string }>, unknown: string): Answer {
+  const seen = new Set<string>();
+  const products = (read.wantsProducts ? a.products : []).filter((p) => {
+    const row = rows.get(p.id);
+    if (!row || row.level === "out" || seen.has(p.id)) return false;
+    seen.add(p.id);
+    return true;
+  }).slice(0, MAX_PRODUCTS);
+  const answers = a.answers.length ? a.answers : read.asks.map((x) => ({ ask: x.text, verdict: unknown, why: "" }));
+  return { ...a, answers, products, next: a.next.map((x) => x.trim()).filter(Boolean).slice(0, MAX_NEXT) };
+}
