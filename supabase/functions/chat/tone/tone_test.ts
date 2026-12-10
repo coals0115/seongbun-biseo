@@ -1,13 +1,19 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { AIMessage, HumanMessage } from "@langchain/core/messages";
 import { loadProducts } from "../../_shared/core/testdata/load.ts";
+import { fakeEmbedder } from "../lib/embed.ts";
 import { ScriptedChatModel } from "../lib/scripted_model.ts";
-import { TONE_CARDS } from "./cards.ts";
-import { badSentences, isToneTalk, pickProducts, runTone, toneData } from "./tone.ts";
+import { memoryStore } from "../lib/store.ts";
+import type { ToolCtx } from "../tools.ts";
+import { BRANCH_PRODUCT, isToneTalk, NOT_FOUND_TEXT, pickProducts, runTone, toneData } from "./tone.ts";
 
 const u = (text: string) => ({ role: "user", text });
-const out = (x: Record<string, unknown>) =>
-  new AIMessage(JSON.stringify({ action: "answer", text: "", question: "", options: [], card: "none", ...x }));
+const json = (x: unknown) => new AIMessage(JSON.stringify(x));
+const plan = (x: Record<string, unknown>) => json({ action: "search", query: "누런기 나이아신아마이드", text: "", question: "", options: [], ...x });
+const answer = (x: Record<string, unknown>) => json({ found: "yes", text: "5%를 써 보세요.", sources: [1], branch: "yellow", ...x });
+const ctx = (): ToolCtx => ({ store: memoryStore([], [], { rules: [], shelf: [] }), embed: fakeEmbedder(), rules: new Set() });
+const talk = [new HumanMessage("누런 느낌이야")];
+const deps = (model: AIMessage[], checker: AIMessage[]) => ({ model: new ScriptedChatModel(model), checker: new ScriptedChatModel(checker), ctx: ctx() });
 
 Deno.test("톤 대화 감지: 톤 말이 있으면, 이어지는 답도. 자국·기미를 물으면 아니다", () => {
   assert(isToneTalk([u("칙칙한 피부톤 개선하고 싶어")]));
@@ -16,36 +22,51 @@ Deno.test("톤 대화 감지: 톤 말이 있으면, 이어지는 답도. 자국�
   assert(!isToneTalk([u("턱에 뭐가 났어")]));
 });
 
-Deno.test("연구 설명과 카드에 없는 수치는 걸리고, 카드의 5%·12주는 통과한다", () => {
-  assertEquals(badSentences("나이아신아마이드 5%를 써 보세요. 12주는 지켜봐야 해요.", ""), []);
-  assertEquals(badSentences("여성 50명이 발랐어요.", "").length, 1);
-  assertEquals(badSentences("10%가 5%보다 더 좋은지는 직접 비교한 근거를 찾지 못했어요.", ""), []);
-  assertEquals(badSentences("얼굴 반쪽씩 비교한 연구에서 더 줄었어요.", "").length, 1);
-  assertEquals(badSentences("확인된 성분은 나이아신아마이드뿐이에요.", "").length, 1);
-  assertEquals(badSentences("10%를 4주만 쓰면 돼요.", "").length, 1);
+Deno.test("handoff 면 null, ask 면 선택지를 주고 답 모델을 부르지 않는다", async () => {
+  assertEquals(await runTone(deps([], [plan({ action: "handoff" })]), talk), null);
+  const d = deps([], [plan({ action: "ask", text: "원인에 따라 달라요.", question: "어느 쪽?", options: ["a", "b", "c"] })]);
+  const r = await runTone(d, talk);
+  assert(r?.action === "ask");
+  assertEquals(r.options.length, 3);
+  assertEquals(d.model.calls, 0);
 });
 
-Deno.test("pass 면 null, 나쁜 문장은 다시 시키고 남으면 지운다", async () => {
-  assertEquals(await runTone(new ScriptedChatModel([out({ action: "pass" })]), [new HumanMessage("날씨")]), null);
-  const model = new ScriptedChatModel([
-    out({ text: "여성 50명이 발랐어요. 나이아신아마이드 5%를 써 보세요.", card: "yellow" }),
-    out({ text: "여성 50명이 발랐어요. 나이아신아마이드 5%를 써 보세요.", card: "yellow" }),
-  ]);
-  const r = await runTone(model, [new HumanMessage("누런 느낌이야")]);
-  assertEquals(model.calls, 2);
-  assertEquals(r?.text, "나이아신아마이드 5%를 써 보세요.");
+Deno.test("갈래 답을 한 뒤에는 모델이 되묻겠다고 해도 검색해서 답한다", async () => {
+  const d = deps([answer({ branch: "none" })], [plan({ action: "ask", text: "저녁에 한 번만 바르세요.", question: "써 봤어요?" }), json({ ok: true, problem: "" })]);
+  const r = await runTone(d, [new HumanMessage("누런 느낌"), new AIMessage("5%를 써 보세요."), new HumanMessage("하루에 몇 번 발라?")]);
+  assertEquals(r?.action, "answer");
 });
 
-Deno.test("answer 의 카드는 근거를 붙이고 ask 는 선택지만 붙인다", () => {
-  const answer = toneData({ action: "answer", text: "x", question: "", options: [], card: "yellow" });
-  assertEquals(answer.card?.strength, "보통");
-  const ask = toneData({ action: "ask", text: "x", question: "어느 쪽?", options: ["a", "b", "c"], card: "none" });
-  assertEquals(ask.card, undefined);
-  assertEquals(ask.options.length, 3);
+Deno.test("검색 → 답 → 대조 통과: 없는 근거 번호는 버린다", async () => {
+  const r = await runTone(deps([answer({ sources: [1, 99] })], [plan({}), json({ ok: true, problem: "" })]), talk);
+  assert(r?.action === "answer");
+  assertEquals(r.sources.length, 1);
+  assertEquals(r.branch, "yellow");
+});
+
+Deno.test("대조를 두 번 못 넘으면 지어낸 답 대신 못 찾았다고 한다", async () => {
+  const d = deps([answer({}), answer({})], [plan({}), json({ ok: false, problem: "빈도는 근거에 없어요" }), json({ ok: false, problem: "여전히" })]);
+  const r = await runTone(d, talk);
+  assert(r?.action === "answer");
+  assertEquals(r.text, NOT_FOUND_TEXT);
+  assertEquals(r.sources, []);
+  assertEquals(d.model.calls, 2);
+});
+
+Deno.test("근거 보기는 답이 쓴 근거만, 강도 한 줄은 headline 일 때만", () => {
+  const out = {
+    action: "answer" as const,
+    text: "x",
+    branch: "yellow" as const,
+    sources: [{ title: "t", content: "c", strength: "보통" as const, caveat: "회사 연구", detail: "d", url: "https://example.org" }],
+  };
+  assertEquals(toneData(out).card?.strength, "보통");
+  assertEquals(toneData(out, undefined, false).card?.strength, undefined);
+  assertEquals(toneData(out).card?.links.length, 1);
 });
 
 Deno.test("제품: 5% 이상이 적힌 것과 기능성 표시만 있는 것을 나눠 ml당 싼 순서로", () => {
-  const p = pickProducts(Object.values(loadProducts()), TONE_CARDS.yellow, new Set());
+  const p = pickProducts(Object.values(loadProducts()), BRANCH_PRODUCT.yellow!, new Set());
   assert(p.confirmed.every((r) => Number(r.amount!.slice(0, -1)) >= 5));
   assert(p.functional.every((r) => r.amount!.startsWith("기능성")));
   const order = (list: typeof p.confirmed) => list.map((r) => [Number(r.outOfRange), r.perMl!] as const);

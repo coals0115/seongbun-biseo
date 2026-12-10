@@ -4,8 +4,8 @@ import { ToolRowCard, type ToolRow } from "./parts";
 export interface ToneData {
   options: string[];
   card?: {
-    strength: string;
-    caveat: string;
+    strength?: string;
+    caveat?: string;
     detail: string[];
     links: { label: string; url: string }[];
     products?: {
@@ -45,13 +45,13 @@ export function TonePart({ d, onPick, disabled }: { d: ToneData; onPick: (label:
       {card
         ? (
           <div className="tone-card">
-            <p className="note">근거 {card.strength} · {card.caveat}</p>
+            {card.strength ? <p className="note">근거 {card.strength} · {card.caveat}</p> : null}
             <details>
               <summary>근거 보기</summary>
               <div className="msg bot">
-                {card.detail.map((x) => <p key={x}>{x}</p>)}
+                {card.detail.map((x, i) => <p key={i}>{x}</p>)}
                 {card.links.map((l) => (
-                  <p key={l.url}><a className="src" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a></p>
+                  <p key={l.url + l.label}><a className="src" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a></p>
                 ))}
               </div>
             </details>

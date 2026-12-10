@@ -85,9 +85,8 @@ import {
   wrapData,
 } from "./prompts.ts";
 import { logError } from "./lib/log.ts";
-import { TONE_CARDS } from "./tone/cards.ts";
-import { isToneTalk, pickProducts, runTone, SERUM_CATS, toneData } from "./tone/tone.ts";
-import type { ToneOut, ToneProducts } from "./tone/tone.ts";
+import { BRANCH_PRODUCT, isToneTalk, pickProducts, runTone, SERUM_CATS, toneData } from "./tone/tone.ts";
+import type { ToneProducts, ToneResult } from "./tone/tone.ts";
 
 export const RECURSION_LIMIT = 12;
 
@@ -878,31 +877,30 @@ export function buildGraph(deps: GraphDeps) {
     return { toolResults: [JSON.stringify({ ingredientUse: data })] };
   }
 
-  /** 톤 고민: 모델이 근거 카드만 읽고 되묻거나 답한다. 근거·제품은 코드가 붙인다. 글은 data-ground 없이 바로 보인다 */
+  /** 톤 고민: 되묻기 또는 근거 검색 → 답 → 근거 대조(tone/tone.ts). 대조를 마친 글이라 data-ground 없이 바로 보인다 */
   async function tone(s: S, config: Cfg) {
-    let out: ToneOut | null = null;
+    let out: ToneResult | null = null;
     try {
-      out = await runTone(model, s.messages, config);
+      out = await runTone({ model, checker, ctx: deps.ctx }, s.messages, config);
     } catch (e) {
       logError("tone_error", e);
     }
     if (!out) return { toneTalk: false };
-    // 근거·제품 칸은 갈래를 처음 답할 때만 붙인다: 첫 질문이거나 바로 앞 답이 되묻기(물음표로 끝남)
+    // 제품 목록과 근거 강도 한 줄은 갈래를 처음 답할 때만: 바로 앞 답이 되묻기(물음표로 끝남)였거나 첫 답
     const prev = lastAI(s.messages);
-    if (prev && !textOf(prev).trim().endsWith("?")) out = { ...out, card: "none" };
-    const card = out.card === "none" ? undefined : TONE_CARDS[out.card];
+    const first = !prev || textOf(prev).trim().endsWith("?");
+    const want = out.action === "answer" && first ? BRANCH_PRODUCT[out.branch] : undefined;
     let products: ToneProducts | undefined;
-    if (card?.product) {
+    if (want) {
       try {
-        const inci = [card.product.inci];
-        const found = await Promise.all(SERUM_CATS.map((cat) => deps.ctx.store.productsWithInci(inci, cat)));
-        products = pickProducts(found.flat(), card, deps.ctx.rules);
+        const found = await Promise.all(SERUM_CATS.map((cat) => deps.ctx.store.productsWithInci([want.inci], cat)));
+        products = pickProducts(found.flat(), want, deps.ctx.rules);
       } catch (e) {
         logError("tool_error", e, { tool: "toneProducts" });
       }
     }
-    config.writer?.({ type: "tone", id: `tone-${s.messages.length}`, data: toneData(out, products) });
-    const content = [out.text, out.question].filter(Boolean).join("\n");
+    config.writer?.({ type: "tone", id: `tone-${s.messages.length}`, data: toneData(out, products, first) });
+    const content = out.action === "ask" ? [out.text, out.question].filter(Boolean).join("\n") : out.text;
     return { messages: [new AIMessageChunk({ content, id: `fixed-${crypto.randomUUID()}` })] };
   }
 
