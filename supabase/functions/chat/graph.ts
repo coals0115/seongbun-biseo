@@ -84,6 +84,10 @@ import {
   USE_PROMPT,
   wrapData,
 } from "./prompts.ts";
+import { logError } from "./lib/log.ts";
+import { TONE_CARDS } from "./tone/cards.ts";
+import { isToneTalk, pickProducts, runTone, toneData } from "./tone/tone.ts";
+import type { ToneProducts } from "./tone/tone.ts";
 
 export const RECURSION_LIMIT = 12;
 
@@ -404,6 +408,8 @@ export interface GraphDeps {
 export const GraphState = Annotation.Root({
   ...MessagesAnnotation.spec,
   route: Annotation<Route | undefined>(),
+  /** 톤 고민 대화. tone 노드가 답하고, 못 하면 false 로 바꿔 에이전트로 넘긴다 */
+  toneTalk: Annotation<boolean>({ reducer: (_a, b) => b, default: () => false }),
   state: Annotation<CareState | undefined>(),
   /** 피부과 안내의 까닭(안내 문장을 고른다) */
   reason: Annotation<DermReason | undefined>(),
@@ -822,7 +828,8 @@ export function buildGraph(deps: GraphDeps) {
       const use = pasted || r.route === "other" ? null : useAsk(msgs, { onProduct });
       const route: Route = pasted ? "product" : use ? "routine" : r.route;
       config.writer?.({ type: "progress", data: { step: "classify", route, layer: use ? 1 : r.layer } });
-      return { route, state: pasted || use ? undefined : r.state, pasted, use: use ?? undefined };
+      const tone = !pasted && !use && isToneTalk(msgs);
+      return { route, state: pasted || use ? undefined : r.state, pasted, use: use ?? undefined, toneTalk: tone };
     } catch {
       // 임베딩·LLM 분류가 실패해도 안전 규칙은 다시 본다. 아니면 근거 길(에이전트)로
       config.writer?.({ type: "progress", data: { step: "classify", error: true, layer: 0 } });
@@ -869,6 +876,29 @@ export function buildGraph(deps: GraphDeps) {
       ...(u.note ? { note: u.note } : {}),
     };
     return { toolResults: [JSON.stringify({ ingredientUse: data })] };
+  }
+
+  /** 톤 고민: 모델이 근거 카드만 읽고 되묻거나 답한다. 근거·제품은 코드가 붙인다. 글은 data-ground 없이 바로 보인다 */
+  async function tone(s: S, config: Cfg) {
+    let out = null;
+    try {
+      out = await runTone(model, s.messages, config);
+    } catch (e) {
+      logError("tone_error", e);
+    }
+    if (!out) return { toneTalk: false };
+    const card = out.card === "none" ? undefined : TONE_CARDS[out.card];
+    let products: ToneProducts | undefined;
+    if (card?.product) {
+      try {
+        products = pickProducts(await deps.ctx.store.productsWithInci([card.product.inci]), card, deps.ctx.rules);
+      } catch (e) {
+        logError("tool_error", e, { tool: "toneProducts" });
+      }
+    }
+    config.writer?.({ type: "tone", id: `tone-${s.messages.length}`, data: toneData(out, products) });
+    const content = [out.text, out.question].filter(Boolean).join("\n");
+    return { messages: [new AIMessageChunk({ content, id: `fixed-${crypto.randomUUID()}` })] };
   }
 
   async function care(s: S, config: Cfg) {
@@ -1078,6 +1108,7 @@ export function buildGraph(deps: GraphDeps) {
   const afterClassify = (s: S) => {
     if (s.route === "derm") return "derm";
     if (s.pasted) return "paste";
+    if (s.toneTalk) return "tone";
     if (s.use) return "useRules";
     if (s.route === "other") return "other";
     if (isTrouble(s.route) && s.state) return "care";
@@ -1099,6 +1130,7 @@ export function buildGraph(deps: GraphDeps) {
     .addNode("other", other)
     .addNode("ask", ask)
     .addNode("care", care)
+    .addNode("tone", tone)
     .addNode("paste", paste)
     .addNode("useRules", useRules)
     .addNode("agent", agent)
@@ -1108,7 +1140,8 @@ export function buildGraph(deps: GraphDeps) {
     .addNode("scrub", scrub)
     .addNode("fallback", fallback)
     .addEdge(START, "classify")
-    .addConditionalEdges("classify", afterClassify, ["derm", "other", "ask", "care", "paste", "useRules", "agent"])
+    .addConditionalEdges("classify", afterClassify, ["derm", "other", "ask", "care", "tone", "paste", "useRules", "agent"])
+    .addConditionalEdges("tone", (s: S) => (s.toneTalk ? END : "agent"), ["agent", END])
     .addEdge("derm", END)
     .addEdge("other", END)
     .addEdge("paste", "agent")

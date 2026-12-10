@@ -1253,3 +1253,25 @@ Deno.test("withCardCount: 글의 목록이 카드 수보다 적으면 「N개 �
   assertEquals(withCardCount(five), five);
   assertEquals(withCardCount("82개 중 5개예요."), "82개 중 5개예요.");
 });
+
+Deno.test("톤 고민은 tone 노드가 모델 답과 data-tone 을 낸다", async () => {
+  const r = await run({
+    route: fixed("category"),
+    text: "칙칙한 피부톤 개선하고 싶어",
+    model: [json({ action: "ask", text: "이유에 따라 방법이 달라요.", question: "어느 쪽에 가까워요?", options: ["어두워요", "누레요", "거칠어요"], card: "none" })],
+  });
+  assertEquals(r.last.content as string, "이유에 따라 방법이 달라요.\n어느 쪽에 가까워요?");
+  const tone = r.custom.find((c) => c.type === "tone")!;
+  assertEquals((tone.data.options as string[]).length, 3);
+});
+
+Deno.test("톤 대화에서 pass 면 에이전트로 넘어간다", async () => {
+  const r = await run({
+    route: fixed("evidence"),
+    text: "미백 얘긴데 PDRN은 어때?",
+    model: [json({ action: "pass", text: "", question: "", options: [], card: "none" }), new AIMessage("근거를 찾지 못했어요.")],
+    checker: [json({ unsupported: [] })],
+  });
+  assertEquals(r.custom.some((c) => c.type === "tone"), false);
+  assertEquals(r.model.calls, 2);
+});

@@ -137,16 +137,16 @@ describe("AskSheet", () => {
   it("예시 질문: 고민을 골랐으면 그 고민의 질문을 앞에 두고, 고르지 않은 여드름·자국 질문은 빼다", () => {
     const { t } = fakeTransport([[]]);
     const a = renderSheet(t, undefined, fakeData({ concerns: ["dry", "red"] }), {});
-    expect(sugg()).toEqual(["건조하고 당길 때 뭐 발라?", "볼이 자주 빨개지는데 뭐 발라?", "하얘지고 싶어", "PDRN 진짜 효과 있어?"]);
+    expect(sugg()).toEqual(["건조하고 당길 때 뭐 발라?", "볼이 자주 빨개지는데 뭐 발라?", "칙칙한 피부톤 개선하고 싶어", "PDRN 진짜 효과 있어?"]);
     a.unmount();
     renderSheet(t, undefined, fakeData({ concerns: ["acne"] }), {});
-    expect(sugg()).toEqual(["턱에 뭐가 자꾸 나는데 뭐 발라?", "하얘지고 싶어", "PDRN 진짜 효과 있어?"]);
+    expect(sugg()).toEqual(["턱에 뭐가 자꾸 나는데 뭐 발라?", "칙칙한 피부톤 개선하고 싶어", "PDRN 진짜 효과 있어?"]);
   });
 
   it("예시 질문: 그 밖의 화면(없는 주제 포함)에서는 두루 묻는 4개", () => {
     const { t } = fakeTransport([[]]);
     const a = renderSheet(t, undefined, fakeData(), {});
-    expect(sugg()).toEqual(["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?", "하얘지고 싶어", "PDRN 진짜 효과 있어?"]);
+    expect(sugg()).toEqual(["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?", "칙칙한 피부톤 개선하고 싶어", "PDRN 진짜 효과 있어?"]);
     a.unmount();
     renderSheet(t, undefined, fakeData(), { topic: "constructor" });
     expect(sugg()).toHaveLength(4);

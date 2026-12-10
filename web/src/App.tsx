@@ -2,11 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 // 물어보기(ai SDK 포함)는 열 때 읽는다(AskHost)
 import { AskHost, type AskRequest } from "./ask/AskHost";
+import { AskSheet } from "./ask/AskSheet";
 import { ASK_EVENT, takePendingAsk } from "./ask/open";
 import { contextOf } from "./ask/context";
 import { LoadBanner } from "./components/LoadBanner";
 import { AppDataProvider, useAppData } from "./state";
-import Home from "./screens/Home";
 import Search from "./screens/Search";
 import Product from "./screens/Product";
 import Shelf from "./screens/Shelf";
@@ -176,7 +176,7 @@ function Shell() {
     <div className="phone" data-session={sessionReady ? "ready" : "loading"}>
       <LoadBanner />
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<AskSheet page context={contextOf("/")} onClose={() => {}} />} />
         <Route path="/search" element={<Search />} />
         <Route path="/product/:id" element={<Product />} />
         <Route path="/shelf" element={<Shelf />} />
@@ -192,7 +192,6 @@ function Shell() {
         <Route path="/topic/:id" element={<TopicRedirect />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
-      <Tabs onAsk={() => setAsk({ key: Date.now() })} />
       <AccountReturn />
       <AskHost request={ask} context={contextOf(pathname)} onClose={() => setAsk(null)} onRetry={setAsk} />
     </div>

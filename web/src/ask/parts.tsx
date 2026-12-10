@@ -45,7 +45,7 @@ export function suggestions(ctx: AskContext, flagged: boolean, concerns: readonl
   return [...mine, ...GENERAL.filter((q) => !GENERAL_FOR.has(q) && !mine.includes(q))].slice(0, 4);
 }
 
-const GENERAL = ["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?", "하얘지고 싶어", "PDRN 진짜 효과 있어?"];
+const GENERAL = ["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?", "칙칙한 피부톤 개선하고 싶어", "PDRN 진짜 효과 있어?"];
 /** 두루 묻는 질문 가운데 특정 고민의 질문(고민을 골랐으면 그 고민일 때만 보인다) */
 const GENERAL_FOR = new Set(["턱에 뭐가 났는데 뭐 발라?", "여드름 자국 지울 수 있어?"]);
 /**
@@ -243,7 +243,7 @@ function rowOf(x: unknown): ToolRow | null {
 }
 const rowsOf = (x: unknown): ToolRow[] => arr(x).map(rowOf).filter((r): r is ToolRow => r !== null);
 
-function ToolRowCard({ r, onOpen, avoid }: { r: ToolRow; onOpen: () => void; avoid: RuleId[] }) {
+export function ToolRowCard({ r, onOpen, avoid }: { r: ToolRow; onOpen: () => void; avoid: RuleId[] }) {
   const navigate = useNavigate();
   const { markRecent, rules } = useAppData();
   const p = useProductMap().get(r.id);

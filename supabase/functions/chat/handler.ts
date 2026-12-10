@@ -176,7 +176,7 @@ export function dropReasoning<T extends { type: string }>(): TransformStream<T, 
 /** 답 글을 흘리는 노드. 이 노드의 글은 data-ground 가 와야 확정된다(graph.ts 화면 약속) */
 const DRAFT_NODES = new Set(["agent", "rewrite"]);
 /** 고정 글을 흘리는 노드(피부과 안내·되묻기 안내·빈 답 안내·지운 글·오류 안내). 이 밖의 노드 글은 화면에 안 보낸다 */
-const FIXED_NODES = new Set(["derm", "other", "ask", "fallback", "scrub", "error"]);
+const FIXED_NODES = new Set(["derm", "other", "ask", "tone", "fallback", "scrub", "error"]);
 
 export type TextKind = "draft" | "fixed";
 

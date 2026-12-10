@@ -446,3 +446,6 @@ enabled = true
 # (`supabase config push` 를 하면 site_url 이 127.0.0.1 로 덮이므로 하지 않는다)
 [functions.chat]
 verify_jwt = false
+
+[functions.chat-v2]
+verify_jwt = false

@@ -12,6 +12,7 @@ import { useAppData, useProductMap } from "../state";
 import { dataOf, sealOf, visibleText } from "./ground";
 import { HowFound, type Progress } from "./HowFound";
 import { AskPart, CarePart, suggestions, TextBubble, ToolPart, type AskData, type CareData } from "./parts";
+import { TonePart, type ToneData } from "./tone";
 import { forStorage, makeTransport, type AskContext } from "./transport";
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? "http://127.0.0.1:54321";
@@ -96,9 +97,11 @@ export interface AskSheetProps {
   onClose: () => void;
   transport?: ChatTransport<UIMessage>;
   saver?: ConversationSaver;
+  /** 첫 화면: 시트가 아니라 화면 전체가 채팅이다 */
+  page?: boolean;
 }
 
-export function AskSheet({ context, initialText, onClose, transport, saver }: AskSheetProps) {
+export function AskSheet({ context, initialText, onClose, transport, saver, page }: AskSheetProps) {
   const map = useProductMap();
   const { flush, rules, concerns } = useAppData();
   const t = useMemo(() => transport ?? defaultTransport(), [transport]);
@@ -225,23 +228,20 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
   const last = messages.at(-1);
   const waiting = busy && (last?.role !== "assistant" || visibleText(last).length === 0);
 
-  return (
-    <Sheet
-      title="물어보기"
-      onClose={onClose}
-      footer={
-        <form className="composer" onSubmit={submit}>
-          <input
-            aria-label="질문"
-            placeholder="궁금한 걸 물어보세요"
-            autoComplete="off"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-          />
-          <button type="submit" disabled={busy}>보내기</button>
-        </form>
-      }
-    >
+  const composer = (
+    <form className="composer" onSubmit={submit}>
+      <input
+        aria-label="질문"
+        placeholder="궁금한 걸 물어보세요"
+        autoComplete="off"
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+      />
+      <button type="submit" disabled={busy}>보내기</button>
+    </form>
+  );
+  const body = (
+    <>
       <div className="ask-top">
         <span className="ctx">{[ctxLabel, rulesLabel].filter(Boolean).join(" · ")}</span>
         {/* 닫았다 열어도 대화가 이어지므로, 처음부터 다시 묻는 길을 늘 둔다 */}
@@ -292,6 +292,11 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
               return null;
             })}
             {unconfirmed ? <TextBubble t={unconfirmed} /> : null}
+            {/* 선택지·근거·제품은 답 글 아래에 둔다(서버는 글보다 먼저 보낸다) */}
+            {m.parts.map((p, j) => {
+              const d = dataOf<ToneData>(p, "tone");
+              return d ? <TonePart key={`tone-${j}`} d={d} disabled={!live || busy} onPick={send} /> : null;
+            })}
             {done ? <HowFound progress={progress.current.get(userCount) ?? []} message={m} /> : null}
           </div>
         );
@@ -311,6 +316,19 @@ export function AskSheet({ context, initialText, onClose, transport, saver }: As
         : null}
       {saveFailed ? <p className="note">대화를 저장하지 못했어요. 다음 답을 받으면 다시 저장할게요.</p> : null}
       <div ref={end} />
+    </>
+  );
+  if (page) {
+    return (
+      <>
+        <main className="screen chat-page">{body}</main>
+        {composer}
+      </>
+    );
+  }
+  return (
+    <Sheet title="물어보기" onClose={onClose} footer={composer}>
+      {body}
     </Sheet>
   );
 }
