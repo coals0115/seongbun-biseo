@@ -3,6 +3,8 @@
 //   POST { image: "data:image/jpeg;base64,…" }  →  { text: "정제수, 글리세린, …" }
 import { userClient } from "../chat/lib/auth.ts";
 import { CORS, errorResponse } from "../chat/lib/http.ts";
+import { labelResult } from "./result.ts";
+import type { ModelReply } from "./result.ts";
 
 const MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b";
 const URL_CHAT = "https://integrate.api.nvidia.com/v1/chat/completions";
@@ -73,10 +75,7 @@ Deno.serve(async (req) => {
     console.error(JSON.stringify({ fn: "read-label", event: "model_http", status: res.status, body: (await res.text()).slice(0, 300) }));
     return errorResponse(502, "사진을 읽지 못했어요. 잠시 뒤 다시 찍어 주세요.");
   }
-  const out = await res.json() as { choices?: { message?: { content?: string } }[] };
-  const text = (out.choices?.[0]?.message?.content ?? "").replace(/^\s*전\s*성분\s*[:：]\s*/u, "").trim();
-  if (!text || /^[「"']?없음[」"']?\.?$/.test(text) || !text.includes(",")) {
-    return errorResponse(422, "사진에서 전성분을 찾지 못했어요. 전성분 글자가 크게 보이게 다시 찍어 주세요.");
-  }
-  return json({ text: text.slice(0, 8000) });
+  const result = labelResult(await res.json() as ModelReply);
+  if ("status" in result) return errorResponse(result.status, result.error, result.code);
+  return json(result);
 });

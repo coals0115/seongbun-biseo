@@ -112,3 +112,16 @@ Deno.test({
     for (const h of hits) assertEquals(h.kind, "paper");
   },
 });
+
+Deno.test("searchHybrid 는 hybrid_documents 를 검색어·벡터·kinds 와 함께 부른다", async () => {
+  const calls: [string, Record<string, unknown>][] = [];
+  const client = {
+    rpc: (name: string, args: Record<string, unknown>) => {
+      calls.push([name, args]);
+      return Promise.resolve({ data: [{ id: "a#0", doc_id: "a", kind: "law", title: "T", url: "u", content: "c", similarity: "0.5" }], error: null });
+    },
+  } as unknown as SupabaseClient;
+  const hits = await supabaseStore(client).searchHybrid("100%_'", [1, 2], 5);
+  assertEquals(calls, [["hybrid_documents", { query_text: "100%_'", query_embedding: "[1,2]", k: 5, kinds: null }]]);
+  assertEquals(hits, [{ id: "a#0", docId: "a", kind: "law", title: "T", url: "u", content: "c", similarity: 0.5 }]);
+});

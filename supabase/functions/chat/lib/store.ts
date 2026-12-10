@@ -25,6 +25,8 @@ export interface Store {
   productsByIds(ids: string[]): Promise<Product[]>;
   findProduct(query: string): Promise<Product | null>;
   searchDocs(vec: number[], k: number, kinds?: string[]): Promise<DocHit[]>;
+  /** 벡터 순위와 낱말 순위를 RRF 로 합친 검색. similarity 는 searchDocs 처럼 코사인 값이다 */
+  searchHybrid(query: string, vec: number[], k: number, kinds?: string[]): Promise<DocHit[]>;
   userRules(): Promise<RuleId[]>;
   shelfIds(): Promise<string[]>;
   /** 식약처 허가 일반의약품 외용제(drugs 표) */
@@ -92,6 +94,11 @@ export function memoryStore(
 ): Store {
   const all = [...new Map(products.map((p) => [p.id, p])).values()].sort(byId);
   const ix = new Map(all.map((p) => [p.id, p]));
+  const nearest = (vec: number[], kinds?: string[]): DocHit[] =>
+    docs
+      .filter((d) => !kinds || kinds.includes(d.kind))
+      .map(({ vec: v, ...d }) => ({ ...d, similarity: cosine(vec, v) }))
+      .sort((x, y) => y.similarity - x.similarity || byId(x, y));
   return {
     products: (filter) => {
       const list = filter?.cat ? all.filter((p) => p.cat === filter.cat) : [...all];
@@ -124,14 +131,17 @@ export function memoryStore(
       const no = goodsNoOf(query);
       return Promise.resolve(no ? ix.get(no) ?? null : matchByName(all, query));
     },
-    searchDocs: (vec, k, kinds) =>
-      Promise.resolve(
-        docs
-          .filter((d) => !kinds || kinds.includes(d.kind))
-          .map(({ vec: v, ...d }) => ({ ...d, similarity: cosine(vec, v) }))
-          .sort((x, y) => y.similarity - x.similarity || byId(x, y))
-          .slice(0, k),
-      ),
+    searchDocs: (vec, k, kinds) => Promise.resolve(nearest(vec, kinds).slice(0, k)),
+    // 테스트용 간단한 흉내(낱말 수만 센다). 실제 규칙은 마이그레이션 20261211010000_hybrid.sql
+    searchHybrid: (query, vec, k, kinds) => {
+      const byVec = nearest(vec, kinds);
+      const words = query.normalize("NFC").toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
+      const score = (d: DocHit) => words.filter((w) => `${d.title} ${d.content}`.toLowerCase().includes(w)).length;
+      const byWord = byVec.filter((d) => score(d) > 0).sort((x, y) => score(y) - score(x));
+      const rrf = (d: DocHit) =>
+        [byVec, byWord].reduce((s, list) => s + (list.includes(d) ? 1 / (61 + list.indexOf(d)) : 0), 0);
+      return Promise.resolve([...byVec].sort((x, y) => rrf(y) - rrf(x)).slice(0, k));
+    },
     userRules: () => Promise.resolve(toRuleIds(user.rules)),
     shelfIds: () => Promise.resolve([...user.shelf]),
     drugs: () => Promise.resolve([...drugs]),

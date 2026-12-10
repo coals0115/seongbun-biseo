@@ -76,6 +76,14 @@ export const SYSTEM_PROMPT = [
   "- 화면은 마크다운을 그리지 않는다. #, 표, 코드 블록, 번호 목록(1. 2. 3.)을 쓰지 않는다. 목록은 줄 앞 「- 」만 쓴다.",
 ].join("\n");
 
+/** 서울 날짜 YYYY-MM-DD. 한국은 서머타임이 없어 UTC+9 로 고정이다 */
+export function todaySeoul(now: Date): string {
+  return new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** 답 프롬프트에 요청마다 붙이는 날짜 줄(모델은 오늘이 언제인지 모른다) */
+export const todayLine = (now = new Date()): string => `오늘은 ${todaySeoul(now)}(Asia/Seoul)이다.`;
+
 /**
  * 데이터 블록. 안의 글이 블록을 여닫지 못하게 `<data`·`</data`(띄어쓰기·대소문자 무관)의 `<` 를 `&lt;` 로,
  * 전각 꺾쇠 ＜ ＞ 를 `&lt;`·`&gt;` 로 바꾼다

@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(37);
 select has_table('public','products','products 표');
 select has_table('public','documents','documents 표');
 select col_type_is('public','documents','embedding','halfvec(2048)','embedding 은 halfvec(2048)');
@@ -46,5 +46,25 @@ select is((select skin from profiles where user_id='00000000-0000-0000-0000-0000
 set local role anon;
 select is((select count(*)::int from products where id = 'T1'), 1, 'anon 은 제품을 읽는다');
 select throws_ok($$insert into profiles(user_id) values ('00000000-0000-0000-0000-00000000000a')$$, '42501', null, 'anon 은 profiles 에 못 쓴다');
+-- 질문 한도(ask_tick): 직접 못 넣고, 한도를 채운 뒤에는 기록이 늘지 않는다
+reset role;
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000000c','c@t'),('00000000-0000-0000-0000-00000000000d','d@t');
+insert into ask_log(user_id, at) select '00000000-0000-0000-0000-00000000000a', now() from generate_series(1,19);
+insert into ask_log(user_id, at) select '00000000-0000-0000-0000-00000000000c', now() - interval '1 hour' from generate_series(1,200);
+select is(pg_get_function_result('public.ask_tick()'::regprocedure), 'TABLE(recent integer, day integer)', 'ask_tick 반환 모양 유지');
+select is((select count(*)::int from pg_policies where tablename='ask_log' and cmd='INSERT'), 0, 'ask_log insert 정책 없음');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}';
+select throws_ok($$insert into ask_log default values$$, '42501', null, '로그인 사용자는 ask_log 에 직접 못 넣는다');
+select is((select recent from ask_tick()), 20, '10분 20번째까지는 기록하고 통과 값');
+select is((select recent from ask_tick()), 21, '20번을 채운 뒤에는 초과 값');
+select is((select recent from ask_tick()), 21, '계속 눌러도 같은 값');
+select is((select count(*)::int from ask_log), 20, '초과 요청은 기록하지 않는다');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}';
+select is((select array[recent, day] from ask_tick()), array[0, 201], '하루 200번을 채우면 하루 초과 값');
+select is((select count(*)::int from ask_log), 200, '하루 초과 요청도 기록하지 않는다');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}';
+select is((select array[recent, day] from ask_tick()), array[1, 1], '다른 사용자는 그대로 기록한다');
+reset role;
 select * from finish();
 rollback;

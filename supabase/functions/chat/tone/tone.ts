@@ -9,7 +9,7 @@ import { compareValue } from "../../_shared/core/mod.ts";
 import type { Product, RuleId } from "../../_shared/core/mod.ts";
 import { logError } from "../lib/log.ts";
 import { toHaeyo } from "../lib/haeyo.ts";
-import { wrapData } from "../prompts.ts";
+import { todayLine, wrapData } from "../prompts.ts";
 import { searchEvidence } from "../tools.ts";
 import type { ToolCtx } from "../tools.ts";
 import { TONE_EVIDENCE } from "./evidence.ts";
@@ -135,7 +135,7 @@ export async function runTone(deps: ToneDeps, messages: BaseMessage[], config?: 
     return { action: "ask", text, question, options: plan.options.map((o) => o.trim()).filter(Boolean).slice(0, 4) };
   }
 
-  /** 왜 이렇게 답했는지(검색 문장, 버린 이유). 화면에는 안 보이고 평가·디버그에 쓴다 */
+  /** 왜 이렇게 답했는지(검색 문장, 버린 이유). 브라우저에는 보내지 않고 서버 로그(tone_trace)에만 남긴다 */
   const trace: string[] = [];
   const nothing: ToneResult = { action: "answer", text: NOT_FOUND_TEXT, sources: [], branch: "none", trace };
   const last = String([...talk].reverse().find((m) => m.getType() === "human")?.content ?? "");
@@ -146,7 +146,7 @@ export async function runTone(deps: ToneDeps, messages: BaseMessage[], config?: 
 
   const writer = deps.model.withStructuredOutput(answerSchema).withConfig(quiet);
   const judge = deps.checker.withStructuredOutput(verifySchema).withConfig(quiet);
-  const base = [new SystemMessage(`${ANSWER_PROMPT}\n\n${wrapData("근거", numbered(sources))}`), ...talk];
+  const base = [new SystemMessage(`${ANSWER_PROMPT}\n${todayLine()}\n\n${wrapData("근거", numbered(sources))}`), ...talk];
   let feedback = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     const out = await writer.invoke(
@@ -245,19 +245,17 @@ export function pickProducts(products: Product[], want: ProductWant, rules: Read
 export interface ToneData {
   question: string;
   options: string[];
-  trace?: string[];
   card?: { strength?: string; caveat?: string; detail: string[]; links: { label: string; url: string }[]; products?: ToneProducts };
 }
 
 /** 화면에 붙일 것: 되묻기 선택지, 또는 답이 실제로 쓴 근거(근거 보기)와 제품. headline: 근거 강도 한 줄을 보일지 */
 export function toneData(out: ToneResult, products?: ToneProducts, headline = true): ToneData {
   if (out.action === "ask") return { question: out.question, options: out.options };
-  if (!out.sources.length) return { question: "", options: [], trace: out.trace };
+  if (!out.sources.length) return { question: "", options: [] };
   const lead = out.sources.find((s) => s.caveat && s.strength);
   return {
     question: "",
     options: [],
-    trace: out.trace,
     card: {
       ...(headline && lead ? { strength: lead.strength, caveat: lead.caveat } : {}),
       detail: out.sources.map((s) => s.detail ?? `${s.title}: ${s.content.slice(0, 160)}`),

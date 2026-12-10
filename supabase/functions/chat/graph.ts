@@ -81,10 +81,11 @@ import {
   REWRITE_PROMPT,
   ROUTE_HINT,
   SYSTEM_PROMPT,
+  todayLine,
   USE_PROMPT,
   wrapData,
 } from "./prompts.ts";
-import { logError } from "./lib/log.ts";
+import { logError, logInfo } from "./lib/log.ts";
 import { BRANCH_PRODUCT, isToneTalk, pickProducts, runTone, SERUM_CATS, toneData } from "./tone/tone.ts";
 import type { ToneProducts, ToneResult } from "./tone/tone.ts";
 
@@ -888,6 +889,7 @@ export function buildGraph(deps: GraphDeps) {
       logError("tone_error", e);
     }
     if (!out) return { toneTalk: false };
+    if (out.action === "answer" && out.trace) logInfo("tone_trace", { trace: out.trace });
     // 제품 목록과 근거 강도 한 줄은 갈래를 처음 답할 때만: 바로 앞 답이 되묻기(물음표로 끝남)였거나 첫 답
     const prev = lastAI(s.messages);
     const first = !prev || textOf(prev).trim().endsWith("?");
@@ -913,7 +915,7 @@ export function buildGraph(deps: GraphDeps) {
   }
 
   async function agent(s: S, config: Cfg) {
-    const prompt: BaseMessage[] = [new SystemMessage(SYSTEM_PROMPT)];
+    const prompt: BaseMessage[] = [new SystemMessage(`${SYSTEM_PROMPT}\n\n${todayLine()}`)];
     if (isTrouble(s.route) && s.state) {
       const c = JSON.stringify(await careFor(deps.ctx, { state: s.state }));
       prompt.push(

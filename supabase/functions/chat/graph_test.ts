@@ -36,7 +36,7 @@ import type { GraphDeps } from "./graph.ts";
 import type { Route } from "./router.ts";
 import { makeLlmRoute } from "./router.ts";
 import type { ToolCtx } from "./tools.ts";
-import { ABOUT_TEXT, DERM_TEXTS, OTHER_TEXT, wrapData } from "./prompts.ts";
+import { ABOUT_TEXT, DERM_TEXTS, OTHER_TEXT, todaySeoul, wrapData } from "./prompts.ts";
 const DERM_TEXT = DERM_TEXTS.general;
 
 const PRODUCTS = Object.values(loadProducts());
@@ -1290,4 +1290,40 @@ Deno.test("톤 대화에서 「피부과 가면 돼?」는 분류가 derm 이어
   assertEquals(ask.custom.some((c) => c.type === "tone"), true);
   const drug = await run({ route: fixed("derm"), history, text: "트레티노인 처방받으러 피부과 가면 돼?" });
   assertEquals(drug.custom.some((c) => c.type === "tone"), false);
+});
+
+Deno.test("todaySeoul: 서버 시간대와 상관없이 서울 날짜", () => {
+  assertEquals(todaySeoul(new Date("2026-12-11T14:59:59Z")), "2026-12-11");
+  assertEquals(todaySeoul(new Date("2026-12-11T15:00:00Z")), "2026-12-12");
+  assertEquals(todaySeoul(new Date("2026-12-31T15:00:00Z")), "2027-01-01");
+});
+
+Deno.test("에이전트 프롬프트에 오늘 날짜(Asia/Seoul)를 넣는다", async () => {
+  const before = todaySeoul(new Date());
+  const r = await run({ route: fixed("evidence"), model: [new AIMessage("근거를 찾지 못했어요.")], checker: [json({ unsupported: [] })] });
+  const sys = r.model.received[0].filter((m) => m.getType() === "system").map((m) => String(m.content)).join("\n");
+  assert([before, todaySeoul(new Date())].some((day) => sys.includes(`오늘은 ${day}(Asia/Seoul)`)), sys.slice(-300));
+});
+
+Deno.test("톤 답의 trace 는 스트림에 없고 서버 로그(tone_trace) 한 줄로 남는다", async () => {
+  const lines: string[] = [];
+  const orig = console.log;
+  console.log = (...a: unknown[]) => lines.push(a.map(String).join(" "));
+  let r;
+  try {
+    r = await run({
+      route: fixed("evidence"),
+      text: "칙칙한 피부톤에 뭘 발라?",
+      model: [json({ found: "yes", text: "검사에서 버릴 초안이에요.", sources: [1], branch: "none" }), json({ found: "yes", text: "통과한 답이에요.", sources: [1], branch: "none" })],
+      checker: [plan({}), json({ ok: false, problem: "근거에 없어요" }), json({ ok: true, problem: "" })],
+    });
+  } finally {
+    console.log = orig;
+  }
+  const tone = r.custom.find((c) => c.type === "tone")!;
+  assertEquals("trace" in tone.data, false);
+  assert(!JSON.stringify(r.custom).includes("버릴 초안"));
+  const logs = lines.filter((l) => l.includes('"event":"tone_trace"'));
+  assertEquals(logs.length, 1);
+  assert(logs[0].includes("버릴 초안"), logs[0]);
 });

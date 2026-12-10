@@ -1,0 +1,53 @@
+[
+  {"id":"d01","split":"dev","type":"직접","question":"바르는 PDRN 세럼은 근거가 있어?","gold":[[{"title":"PDRN 근거 정리 (성분 비서)"}]]},
+  {"id":"d02","split":"dev","type":"직접","question":"나이아신아마이드가 피지를 줄여 줘?","gold":[[{"title":"The effect of 2% niacinamide on facial sebum production."},{"title":"나이아신아마이드 근거 정리 (성분 비서)"},{"phrase":"2-5%에서 피지와 붉은기를 줄인다"}]]},
+  {"id":"d03","split":"dev","type":"직접","question":"화장품에 이름을 따로 적어야 하는 착향제 알레르기 유발성분은 뭐야?","gold":[[{"title":"별표 2 착향제 알레르기 유발성분 25종"}]]},
+  {"id":"d04","split":"dev","type":"직접","question":"고름이 올라온 여드름은 어떻게 해야 해?","gold":[[{"title":"트러블 처치: 고름이 올라옴"}]]},
+  {"id":"d05","split":"dev","type":"직접","question":"살리실산이 여드름에 효과가 있어?","gold":[[{"title":"살리실산 근거 정리 (성분 비서)"},{"title":"Treatment of acne vulgaris with salicylic acid pads."},{"title":"2% supramolecular salicylic acid hydrogel"},{"title":"Clinical Efficacy of a Salicylic Acid-Containing Gel"},{"title":"Topical azelaic acid, salicylic acid, nicotinamide, sulphur"},{"title":"Guidelines of care for the management of acne vulgaris."}]]},
+  {"id":"d06","split":"dev","type":"직접","question":"판테놀은 피부 장벽 회복에 도움이 돼?","gold":[[{"title":"판테놀 근거 정리 (성분 비서)"},{"title":"Dexpanthenol enhances skin barrier repair"},{"title":"Effect of topically applied dexpanthenol on epidermal barrier function"},{"title":"Efficacy of dexpanthenol in skin protection against irritation"},{"title":"Skin moisturizing effects of panthenol-based formulations."}]]},
+
+  {"id":"d07","split":"dev","type":"표현 바꿈","question":"햇볕에 타서 거뭇해지는 걸 미리 막아 주는 비타민이 있어?","gold":[[{"title":"Vitamin C Prevents Ultraviolet-induced Pigmentation"},{"title":"비타민C 근거 정리 (성분 비서)"},{"title":"The effect of niacinamide on reducing cutaneous pigmentation"}]]},
+  {"id":"d08","split":"dev","type":"표현 바꿈","question":"각질 없애는 산을 바르면 햇빛에 더 잘 타?","gold":[[{"title":"Topical glycolic acid enhances photodamage by ultraviolet light."},{"title":"glycolic acid and salicylic acid on ultraviolet radiation-induced erythema"},{"title":"Effects of glycolic acid on light-induced skin pigmentation"},{"title":"AHA 근거 정리 (성분 비서)"}]]},
+  {"id":"d09","split":"dev","type":"표현 바꿈","question":"주름 크림 속 비타민 A는 빛을 받으면 병 안에서 망가져?","gold":[[{"title":"Retinoid stability and degradation kinetics in commercial cosmetic products."},{"title":"Photodegradation of retinol and anti-aging effectiveness"},{"title":"레티놀 근거 정리 (성분 비서)"}]]},
+  {"id":"d10","split":"dev","type":"표현 바꿈","question":"아기를 가졌을 때 배가 트는 걸 예방하는 크림이 정말 있어?","gold":[[{"title":"specific anti-stretch mark cream"},{"title":"병풀·시카 근거 정리 (성분 비서)"}]]},
+  {"id":"d11","split":"dev","type":"표현 바꿈","question":"손으로 눌러 터뜨린 뾰루지 자리는 어떻게 관리해?","gold":[[{"title":"트러블 처치: 이미 짰음"}]]},
+  {"id":"d12","split":"dev","type":"표현 바꿈","question":"하이드로퀴논을 조금씩 내놓는 미백 성분은 얼굴에 몇 퍼센트까지 안전해?","gold":[[{"title":"safety of the use of α-arbutin"},{"title":"safety of the use of β-arbutin"},{"title":"알부틴 근거 정리 (성분 비서)"}]]},
+
+  {"id":"d13","split":"dev","type":"식별자","question":"PMID 38300170 논문 내용이 뭐야?","gold":[[{"title":"Guidelines of care for the management of acne vulgaris."},{"phrase":"AAD 2024, PMID 38300170"}]]},
+  {"id":"d14","split":"dev","type":"식별자","question":"CAS 78-70-6 은 어떤 성분이야?","gold":[[{"phrase":"17 리날룰 78-70-6"}]]},
+  {"id":"d15","split":"dev","type":"식별자","question":"UP256 크림 연구 결과 알려줘","gold":[[{"title":"Topical Bakuchiol (UP256) Cream on Facial Acne."},{"title":"Human Clinical Trials Using Topical Bakuchiol Formulations"}]]},
+  {"id":"d16","split":"dev","type":"식별자","question":"기능성화장품 심사 규정 별표 4 제3호에는 뭐가 있어?","gold":[[{"title":"별표 4 제3호 주름개선 성분 및 함량"}]]},
+  {"id":"d17","split":"dev","type":"식별자","question":"SCCS 는 β-arbutin 농도를 어떻게 봤어?","gold":[[{"title":"safety of the use of β-arbutin"},{"phrase":"알파알부틴 2%, 베타알부틴 7%까지"}]]},
+
+  {"id":"d18","split":"dev","type":"다중 근거","question":"나이아신아마이드 미백 고시 함량과, 사람 얼굴 색소가 줄었다는 시험 농도를 같이 알려줘","gold":[[{"title":"별표 4 제2호 미백 성분 및 함량"}],[{"title":"The effect of niacinamide on reducing cutaneous pigmentation"},{"title":"Topical niacinamide reduces yellowing"},{"title":"combination of topical niacinamide and N-acetyl glucosamine"},{"phrase":"5% 보습제와 2% + 자외선 차단제"}]]},
+  {"id":"d19","split":"dev","type":"다중 근거","question":"BPO 를 섞으면 트레티노인이 분해돼? 분해되지 않는 제형도 있어?","gold":[[{"title":"Chemical stability of adapalene and tretinoin"},{"phrase":"BPO와 섞어 빛을 쬐면 2시간"}],[{"title":"Absence of Degradation of Tretinoin"},{"phrase":"분해되지 않는 제형도 있고"}]]},
+  {"id":"d20","split":"dev","type":"다중 근거","question":"글라이콜릭애씨드와 살리실산 중 자외선에 더 민감해지는 건 뭐고, 끊으면 언제 돌아와?","gold":[[{"title":"glycolic acid and salicylic acid on ultraviolet radiation-induced erythema"}],[{"title":"Topical glycolic acid enhances photodamage by ultraviolet light."},{"phrase":"끊은 뒤 1주 안에 돌아왔으니"}]]},
+  {"id":"d21","split":"dev","type":"다중 근거","question":"징크옥사이드 최대 함량이랑 향료 알레르기 성분을 표시해야 하는 농도를 알려줘","gold":[[{"title":"별표 4 제1호 자외선 차단 성분"}],[{"title":"별표 2 착향제 알레르기 유발성분 25종"}]]},
+
+  {"id":"d22","split":"dev","type":"대화 의존","history":["레티놀 주름에 효과 있어?"],"question":"그건 몇 퍼센트부터야?","gold":[[{"title":"레티놀 근거 정리 (성분 비서)"},{"title":"two concentrations of retinol"},{"title":"Topical 0.1% Stabilized Bioactive Retinol"},{"title":"Unoccluded retinol penetrates human skin"},{"title":"topical retinol (vitamin A alcohol): a vehicle-controlled"},{"title":"Improvement of naturally aged skin with vitamin A (retinol)."}]]},
+  {"id":"d23","split":"dev","type":"대화 의존","history":["트라넥삼산 크림이 기미에 좋아?"],"question":"먹는 거랑은 뭐가 달라?","gold":[[{"title":"트라넥삼산 근거 정리 (성분 비서)"},{"title":"tranexamic acid for melasma by different administration methods"},{"title":"An updated meta-analysis of randomized controlled trials."},{"title":"Tranexamic acid as a therapeutic option for melasma management"}]]},
+  {"id":"d24","split":"dev","type":"대화 의존","history":["아젤라익산이 여드름에 좋다며?"],"question":"화장품에 든 10%로도 같은 효과야?","gold":[[{"title":"아젤라익산 근거 정리 (성분 비서)"},{"title":"0.1% retinal and 10% azelaic acid"}]]},
+
+  {"id":"d25","split":"dev","type":"답 없음","question":"미녹시딜은 탈모에 얼마나 효과가 있어?","gold":[]},
+  {"id":"d26","split":"dev","type":"답 없음","question":"달팽이 점액 크림이 피부 재생에 좋아?","gold":[]},
+  {"id":"d27","split":"dev","type":"답 없음","question":"스쿠알란 오일은 모공을 막아?","gold":[]},
+  {"id":"d28","split":"dev","type":"답 없음","question":"알루미늄이 든 데오드란트가 유방암을 일으켜?","gold":[]},
+
+  {"id":"t01","split":"test","type":"직접","question":"세라마이드 보습제가 아토피에 효과 있어?","gold":[[{"title":"세라마이드 근거 정리 (성분 비서)"},{"title":"Moisturisers Containing Ceramide Compared with Other Moisturisers"},{"title":"Ceramide NP-Containing Moisturizer on Skin Barrier Function"},{"title":"ceramide-dominant moisturizing cream and cleanser"},{"title":"adults with dry, eczema-prone skin"}]]},
+  {"id":"t02","split":"test","type":"직접","question":"바쿠치올은 레티놀을 대신할 수 있어?","gold":[[{"title":"바쿠치올 근거 정리 (성분 비서)"},{"title":"topical bakuchiol and retinol for facial photoageing"},{"title":"Applications of bakuchiol in dermatology"},{"title":"Human Clinical Trials Using Topical Bakuchiol Formulations"}]]},
+
+  {"id":"t03","split":"test","type":"표현 바꿈","question":"어르신 다리가 바싹 마를 때는 알갱이가 작은 보습 성분이 더 나아?","gold":[[{"title":"hyaluronic acid of different molecular weights in xerosis"},{"title":"히알루론산 근거 정리 (성분 비서)"}]]},
+  {"id":"t04","split":"test","type":"표현 바꿈","question":"레이저 받고 난 자리를 빨리 아물게 하는 연고 성분이 있어?","gold":[[{"title":"dexpanthenol-containing ointment after fractional ablative CO2 laser"},{"title":"판테놀 근거 정리 (성분 비서)"},{"title":"moisturizer containing 5% panthenol, madecassoside"},{"title":"병풀·시카 근거 정리 (성분 비서)"}]]},
+  {"id":"t05","split":"test","type":"표현 바꿈","question":"먹는 여드름약을 끊자마자 피부 시술을 받아도 괜찮아?","gold":[[{"title":"Isotretinoin and Timing of Procedural Interventions"}]]},
+
+  {"id":"t06","split":"test","type":"식별자","question":"PMID 24483158 은 무슨 연구야?","gold":[[{"title":"The effect of PDRN, an adenosine receptor A2A agonist"}]]},
+  {"id":"t07","split":"test","type":"식별자","question":"CAS 5989-27-5 성분 이름이 뭐야?","gold":[[{"phrase":"21 리모넨 5989-27-5"}]]},
+
+  {"id":"t08","split":"test","type":"다중 근거","question":"알파알부틴과 베타알부틴의 얼굴 크림 안전 농도를 각각 알려줘","gold":[[{"title":"safety of the use of α-arbutin"},{"phrase":"알파알부틴 2%, 베타알부틴 7%까지"}],[{"title":"safety of the use of β-arbutin"},{"phrase":"알파알부틴 2%, 베타알부틴 7%까지"}]]},
+  {"id":"t09","split":"test","type":"다중 근거","question":"레티놀 주름개선 고시 함량이랑, 사람 피부에서 효과가 확인된 농도를 비교해 줘","gold":[[{"title":"별표 4 제3호 주름개선 성분 및 함량"}],[{"title":"레티놀 근거 정리 (성분 비서)"},{"title":"two concentrations of retinol"},{"title":"Topical 0.1% Stabilized Bioactive Retinol"},{"title":"Unoccluded retinol penetrates human skin"},{"title":"topical retinol (vitamin A alcohol): a vehicle-controlled"},{"title":"Improvement of naturally aged skin with vitamin A (retinol)."}]]},
+
+  {"id":"t10","split":"test","type":"대화 의존","history":["비타민C 세럼은 피부에 흡수가 돼?"],"question":"산도는 어느 정도여야 해?","gold":[[{"title":"Topical L-ascorbic acid: percutaneous absorption studies."},{"title":"비타민C 근거 정리 (성분 비서)"}]]},
+
+  {"id":"t11","split":"test","type":"답 없음","question":"보톡스 효과는 몇 달 가?","gold":[]},
+  {"id":"t12","split":"test","type":"답 없음","question":"비오틴을 먹으면 손톱이 튼튼해져?","gold":[]}
+]

@@ -10,6 +10,7 @@ import {
   careFor,
   checkRoutine,
   concernIngredients,
+  EVIDENCE_CONFIG,
   findCategory,
   findProducts,
   getProduct,
@@ -628,4 +629,68 @@ Deno.test("findProducts: 카드 머리와 같은 셈의 「N개 중 5개」(list
   assertEquals(r.listed, first[1] > 5 ? `${first[1]}개 중 5개` : "");
   const none = await findProducts(ctx, { ingredient: "없는성분이름xyz" });
   assertEquals([none.listed, none.listedAll], ["", []]);
+});
+
+// ---- 검색 구성(벡터·하이브리드·리랭킹·임계값) ----
+
+/** 벡터로는 가깝지만 낱말이 없는 문서 6개 + 벡터는 멀지만 식별자가 든 문서 1개 */
+async function mixedDocs(query: string) {
+  const [vq] = await fake([query], "passage");
+  const [far] = await fake(["zzzzzzzzzzzz"], "passage");
+  return [
+    ...Array.from({ length: 6 }, (_, i) => ({
+      id: `n${i}#0`, docId: `n${i}`, kind: "paper", title: `N${i}`, url: `https://n${i}`, content: "unrelated text", similarity: 0, vec: vq,
+    })),
+    { id: "id#0", docId: "id", kind: "law", title: "표", url: "https://id", content: "17 리날룰 78-70-6", similarity: 0, vec: far },
+  ];
+}
+const ID_Q = "CAS 78-70-6";
+
+Deno.test("searchEvidence: 기본 구성은 벡터 검색, 임계값 없음(평가에서 나아진 것만 켠다)", () => {
+  assertEquals(EVIDENCE_CONFIG, { mode: "vector", minTopSimilarity: null });
+});
+
+Deno.test("searchEvidence: hybrid 는 낱말이 맞는 문서를 올린다", async () => {
+  const docs = await mixedDocs(ID_Q);
+  const vector = await searchEvidence(ctxWith({ docs }), { query: ID_Q });
+  assert(!vector.hits.some((h) => h.docId === "id"));
+  const c = { ...ctxWith({ docs }), evidence: { mode: "hybrid" as const, minTopSimilarity: null } };
+  const r = await searchEvidence(c, { query: ID_Q });
+  assertEquals(r.hits[0].docId, "id");
+  assertEquals(r.hits.length, 5);
+});
+
+Deno.test("searchEvidence: rerank 는 후보 20개를 재정렬해 5개를 준다. 실패하면 검색 순서 그대로", async () => {
+  const docs = await mixedDocs(ID_Q);
+  const evidence = { mode: "rerank" as const, minTopSimilarity: null };
+  let seen = 0;
+  const c = {
+    ...ctxWith({ docs }),
+    evidence,
+    rerank: (_q: string, hits: DocHit[]) => {
+      seen = hits.length;
+      return Promise.resolve([...hits].reverse());
+    },
+  };
+  const r = await searchEvidence(c, { query: ID_Q });
+  assertEquals(seen, 7);
+  assertEquals(r.hits.length, 5);
+  assertEquals(r.hits[0].docId, "id");
+  const broken = { ...ctxWith({ docs }), evidence, rerank: () => Promise.reject(new Error("boom")) };
+  const original = console.error;
+  console.error = () => {};
+  try {
+    assertEquals((await searchEvidence(broken, { query: ID_Q })).hits.map((h) => h.docId), ["n0", "n1", "n2", "n3", "n4"]);
+    // 리랭커가 없으면(키 없음) 검색 순서 그대로
+    assertEquals((await searchEvidence({ ...ctxWith({ docs }), evidence }, { query: ID_Q })).hits.length, 5);
+  } finally {
+    console.error = original;
+  }
+});
+
+Deno.test("searchEvidence: 최고 유사도가 임계값보다 낮으면 근거가 없다고 돌려준다", async () => {
+  const docs = await mixedDocs(ID_Q);
+  const at = (minTopSimilarity: number) => ({ ...ctxWith({ docs }), evidence: { mode: "vector" as const, minTopSimilarity } });
+  assertEquals((await searchEvidence(at(0.99), { query: ID_Q })).hits.length, 5);
+  assertEquals((await searchEvidence(at(1.01), { query: ID_Q })).hits, []);
 });

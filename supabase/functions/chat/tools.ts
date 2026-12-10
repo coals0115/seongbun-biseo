@@ -48,6 +48,7 @@ import type {
 import type { Store } from "./lib/store.ts";
 import { byId } from "./lib/store.ts";
 import type { Embedder } from "./lib/embed.ts";
+import { RERANK_CANDIDATES, type Reranker } from "./lib/rerank.ts";
 import { logError } from "./lib/log.ts";
 
 export interface ToolCtx {
@@ -62,7 +63,22 @@ export interface ToolCtx {
    * 2026-12-08 시찰: 「민감성 선크림」에 모델이 말하지 않은 향료·알코올을 avoid 에 넣었다
    */
   asked?: string;
+  /** 근거 검색 구성. 없으면 EVIDENCE_CONFIG(평가 함수가 구성을 바꿔 가며 부를 때만 넣는다) */
+  evidence?: EvidenceConfig;
+  /** mode 가 "rerank" 일 때 후보를 다시 줄 세운다. 없으면 검색 순서 그대로 */
+  rerank?: Reranker;
 }
+
+export type EvidenceMode = "vector" | "hybrid" | "rerank";
+
+export interface EvidenceConfig {
+  mode: EvidenceMode;
+  /** 첫 검색의 최고 코사인 유사도가 이 값보다 낮으면 근거 없음([]). null 이면 거르지 않는다 */
+  minTopSimilarity: number | null;
+}
+
+/** 서비스의 근거 검색 구성. 평가(docs/eval-log.md)에서 나아진 것만 켠다 */
+export const EVIDENCE_CONFIG: EvidenceConfig = { mode: "vector", minTopSimilarity: null };
 
 // 질문이 성분을 묻는 말일 때만 getProduct 결과에 전성분을 싣는다. 실어 주면 모델이 묻지 않은 전성분을 통째로 늘어놓는다
 // (2026-12-07 실측: 「그중 제일 싼 거」에 전성분 10개를 덧붙임)
@@ -361,8 +377,13 @@ export async function searchEvidence(
   }[];
 }> {
   const k = kinds?.length ? kinds : undefined;
+  const { mode, minTopSimilarity } = ctx.evidence ?? EVIDENCE_CONFIG;
+  const n = mode === "rerank" ? RERANK_CANDIDATES : EVIDENCE_K;
+  const search = (text: string, vec: number[]) =>
+    mode === "hybrid" ? ctx.store.searchHybrid(text, vec, n, k) : ctx.store.searchDocs(vec, n, k);
   const [vec] = await ctx.embed([query], "query");
-  let hits = await ctx.store.searchDocs(vec, EVIDENCE_K, k);
+  let hits = await search(query, vec);
+  if (minTopSimilarity != null && !hits.some((h) => h.similarity >= minTopSimilarity)) return { hits: [] };
   // 문장으로 된 질의(「콜라겐 화장품 피부 흡수 효과」)는 엉뚱한 문서(레티놀이 콜라겐을 늘린다)를 먼저 준다.
   // 질의에 성분이 있는데 찾은 문서 어디에도 그 성분이 없으면 성분 이름(쓴 말·흔한 이름·전성분 표기)만으로 한 번 더 찾는다
   const ings = spokenIngredients(query);
@@ -370,15 +391,23 @@ export async function searchEvidence(
     const t = `${h.title} ${h.content}`.normalize("NFC").toLowerCase();
     return ings.some((n) => [n.said, n.name, ...n.incis].some((w) => w && t.includes(w.toLowerCase())));
   };
-  if (ings.length && !hits.some(mentions)) {
+  if (ings.length && !hits.slice(0, EVIDENCE_K).some(mentions)) {
     const words = [...new Set(ings.flatMap((n) => [n.said, n.name, ...n.incis.slice(0, 2)]))].join(" ");
     const [v2] = await ctx.embed([words], "query");
-    const more = await ctx.store.searchDocs(v2, EVIDENCE_K, k);
+    const more = await search(words, v2);
     const seen = new Set<string>();
     hits = [...more.filter(mentions), ...hits, ...more]
       .filter((h) => !seen.has(h.id) && !!seen.add(h.id))
-      .slice(0, EVIDENCE_K);
+      .slice(0, n);
   }
+  if (mode === "rerank" && ctx.rerank && hits.length) {
+    try {
+      hits = await ctx.rerank(query, hits);
+    } catch (e) {
+      logError("tool_error", e, { tool: "rerank" });
+    }
+  }
+  hits = hits.slice(0, EVIDENCE_K);
   return {
     hits: hits.map((h) => ({
       docId: h.docId,

@@ -15,6 +15,8 @@ import type { GraphDeps } from "./graph.ts";
 import { classify, keywordRoute } from "./router.ts";
 import type { Route } from "./router.ts";
 import type { ToolCtx } from "./tools.ts";
+import { llmReranker } from "./lib/rerank.ts";
+import type { DocHit } from "./lib/store.ts";
 import type { Store } from "./lib/store.ts";
 import type { Embedder } from "./lib/embed.ts";
 import { CORS, errorResponse } from "./lib/http.ts";
@@ -437,7 +439,16 @@ export function makeHandler(deps: HandlerDeps): (req: Request) => Promise<Respon
     // 이 대화에서 사용자가 쓴 글 전부. 사용자가 말한 조건(알코올 없는 등)만 avoid 로 받는 데 쓴다
     const asked = history.filter((m) => m.role === "user")
       .map((m) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n")).join("\n");
-    const ctx: ToolCtx = { store, embed: deps.llm?.embed ?? noKeyEmbed, rules: new Set(rules), question: lastPart, asked };
+    const llm = deps.llm;
+    const ctx: ToolCtx = {
+      store,
+      embed: llm?.embed ?? noKeyEmbed,
+      rules: new Set(rules),
+      question: lastPart,
+      asked,
+      // 근거 검색 구성(tools.ts EVIDENCE_CONFIG)이 "rerank" 일 때만 부른다
+      ...(llm ? { rerank: (q: string, hits: DocHit[]) => llmReranker(llm.checker)(q, hits) } : {}),
+    };
     const graph = buildGraph({
       model: deps.llm?.model ?? noKeyModel,
       checker: deps.llm?.checker ?? noKeyModel,

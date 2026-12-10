@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
-import { logError } from "./log.ts";
+import { logError, logInfo } from "./log.ts";
 
 function capture(fn: () => void): string[] {
   const lines: string[] = [];
@@ -31,4 +31,21 @@ Deno.test("logError: Error 가 아닌 값도 message 로 남긴다", () => {
   const rec = JSON.parse(capture(() => logError("tool_error", "boom", { tool: "findProducts" }))[0]);
   assertEquals(rec.error, { name: "NonError", message: "boom" });
   assertEquals(rec.tool, "findProducts");
+});
+
+Deno.test("logInfo: 한 줄 JSON(level info·fn·event·추가 값·시각)", () => {
+  const lines: string[] = [];
+  const orig = console.log;
+  console.log = (...a: unknown[]) => lines.push(a.map(String).join(" "));
+  try {
+    logInfo("tone_trace", { trace: ["검색: a\nb"] });
+  } finally {
+    console.log = orig;
+  }
+  assertEquals(lines.length, 1);
+  assert(!lines[0].includes("\n"));
+  const rec = JSON.parse(lines[0]);
+  assertEquals([rec.level, rec.fn, rec.event], ["info", "chat", "tone_trace"]);
+  assertEquals(rec.trace, ["검색: a\nb"]);
+  assert(!Number.isNaN(Date.parse(rec.at)));
 });

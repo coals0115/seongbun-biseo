@@ -16,6 +16,29 @@ const toProduct = rowToProduct;
  * 사용자 JWT 를 실은 클라이언트로 만든다. 개인 표(profiles·shelf_items)는 RLS 가 본인 행만 돌려준다
  */
 export function supabaseStore(client: SupabaseClient): Store {
+  /** match_documents·hybrid_documents 는 돌려주는 열이 같다 */
+  const docRpc = async (name: string, args: Record<string, unknown>): Promise<DocHit[]> => {
+    const { data, error } = await client.rpc(name, args);
+    if (error) throw new Error(`${name} 실패: ${error.message}`);
+    return ((data ?? []) as {
+      id: string;
+      doc_id: string;
+      kind: string;
+      title: string;
+      url: string;
+      content: string;
+      similarity: number;
+    }[]).map((r): DocHit => ({
+      id: r.id,
+      docId: r.doc_id,
+      kind: r.kind,
+      title: r.title,
+      url: r.url,
+      content: r.content,
+      similarity: Number(r.similarity),
+    }));
+  };
+
   const products = async (filter?: { cat?: string; limit?: number }): Promise<Product[]> => {
     // limit 가 있으면 인기순으로 그만큼만 읽는다(제품이 수천 개라 종류 하나를 다 읽지 않는다)
     if (filter?.limit != null) {
@@ -95,30 +118,16 @@ export function supabaseStore(client: SupabaseClient): Store {
       const rows = (data ?? []) as unknown as ProductRow[];
       return rows.length ? toProduct(rows[0]) : null;
     },
-    async searchDocs(vec, k, kinds) {
-      const { data, error } = await client.rpc("match_documents", {
+    searchDocs(vec, k, kinds) {
+      return docRpc("match_documents", { query_embedding: JSON.stringify(vec), k, kinds: kinds?.length ? kinds : null });
+    },
+    searchHybrid(query, vec, k, kinds) {
+      return docRpc("hybrid_documents", {
+        query_text: query,
         query_embedding: JSON.stringify(vec),
         k,
         kinds: kinds?.length ? kinds : null,
       });
-      if (error) throw new Error(`match_documents 실패: ${error.message}`);
-      return ((data ?? []) as {
-        id: string;
-        doc_id: string;
-        kind: string;
-        title: string;
-        url: string;
-        content: string;
-        similarity: number;
-      }[]).map((r): DocHit => ({
-        id: r.id,
-        docId: r.doc_id,
-        kind: r.kind,
-        title: r.title,
-        url: r.url,
-        content: r.content,
-        similarity: Number(r.similarity),
-      }));
     },
     async userRules() {
       const { data, error } = await client.from("profiles").select("rules")

@@ -449,3 +449,7 @@ verify_jwt = false
 
 [functions.chat-v2]
 verify_jwt = false
+
+# 임시 검색 평가 함수. Authorization: Bearer $EVAL_TOKEN 을 함수가 직접 확인한다. 평가가 끝나면 지운다
+[functions.eval-retrieval]
+verify_jwt = false

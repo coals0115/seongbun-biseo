@@ -5,6 +5,7 @@ import { fakeEmbedder } from "../lib/embed.ts";
 import { ScriptedChatModel } from "../lib/scripted_model.ts";
 import { memoryStore } from "../lib/store.ts";
 import type { ToolCtx } from "../tools.ts";
+import { todaySeoul } from "../prompts.ts";
 import { TONE_EVIDENCE } from "./evidence.ts";
 import { BRANCH_PRODUCT, HISTORY_MESSAGES, isToneTalk, NOT_FOUND_TEXT, pickProducts, retrieve, runTone, toneData } from "./tone.ts";
 
@@ -90,4 +91,22 @@ Deno.test("제품: 5% 이상이 적힌 것과 기능성 표시만 있는 것을 
   for (const list of [p.confirmed, p.functional]) {
     assertEquals(order(list), order(list).toSorted((a, b) => a[0] - b[0] || a[1] - b[1]));
   }
+});
+
+Deno.test("toneData 는 trace(버린 초안 포함)를 브라우저로 보내지 않는다", () => {
+  const trace = ["초안(yes, 1): 검사 전 글", "버림: 근거에 없어요"];
+  const source = { title: "t", content: "c" };
+  for (const sources of [[source], []]) {
+    const data = toneData({ action: "answer", text: "x", branch: "none", sources, trace });
+    assertEquals("trace" in data, false);
+    assert(!JSON.stringify(data).includes("검사 전 글"));
+  }
+});
+
+Deno.test("톤 답 프롬프트에 오늘 날짜(Asia/Seoul)를 넣는다", async () => {
+  const d = deps([answer({})], [plan({}), json({ ok: true, problem: "" })]);
+  const before = todaySeoul(new Date());
+  await runTone(d, talk);
+  const sys = String(d.model.received[0][0].content);
+  assert([before, todaySeoul(new Date())].some((day) => sys.includes(`오늘은 ${day}(Asia/Seoul)`)), sys.slice(-300));
 });
