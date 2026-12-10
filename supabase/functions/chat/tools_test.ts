@@ -646,8 +646,8 @@ async function mixedDocs(query: string) {
 }
 const ID_Q = "CAS 78-70-6";
 
-Deno.test("searchEvidence: 기본 구성은 벡터 검색, 임계값 없음(평가에서 나아진 것만 켠다)", () => {
-  assertEquals(EVIDENCE_CONFIG, { mode: "vector", minTopSimilarity: null });
+Deno.test("searchEvidence: 서비스 구성은 평가에서 나아진 리랭킹, 임계값 없음", () => {
+  assertEquals(EVIDENCE_CONFIG, { mode: "rerank", minTopSimilarity: null });
 });
 
 Deno.test("searchEvidence: hybrid 는 낱말이 맞는 문서를 올린다", async () => {

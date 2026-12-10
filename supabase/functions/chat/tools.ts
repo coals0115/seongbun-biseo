@@ -78,7 +78,7 @@ export interface EvidenceConfig {
 }
 
 /** 서비스의 근거 검색 구성. 평가(docs/eval-log.md)에서 나아진 것만 켠다 */
-export const EVIDENCE_CONFIG: EvidenceConfig = { mode: "vector", minTopSimilarity: null };
+export const EVIDENCE_CONFIG: EvidenceConfig = { mode: "rerank", minTopSimilarity: null };
 
 // 질문이 성분을 묻는 말일 때만 getProduct 결과에 전성분을 싣는다. 실어 주면 모델이 묻지 않은 전성분을 통째로 늘어놓는다
 // (2026-12-07 실측: 「그중 제일 싼 거」에 전성분 10개를 덧붙임)
