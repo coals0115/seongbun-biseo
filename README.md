@@ -1,42 +1,165 @@
 # 성분 비서
 
-화장품을 사기 전에 「이 성분, 나한테 괜찮나」를 **내가 정한 기준**으로 판정하고, 판정마다 근거를 보여 주는 웹 서비스다.
+화장품을 사기 전에 「이 성분, 나한테 괜찮나」를 **내가 정한 기준**으로 확인하고, 근거를 보여 주는 웹 서비스예요.
 
 - 서비스: https://seongbun-biseo.vercel.app
 - 고급웹프로그래밍(2026-2학기) 기말 프로젝트
+- 에이전트 설계 문서: [docs/agent-design.md](docs/agent-design.md)
+
+## 30초 설명
+
+1. 피하고 싶은 성분을 정해요(향료, 알코올 등).
+2. 제품을 검색하거나 전성분을 붙여 넣으면 **코드 규칙**이 통과·감점·제외를 판정해요. AI가 판정하지 않아요.
+3. 첫 화면의 채팅에 물어보면 AI가 판정 결과와 근거 문서(논문, 법령)를 찾아 설명해요.
+4. AI 답은 근거와 대조한 뒤에 보여 줘요. 위험한 질문(처방약, 심한 증상)은 AI에게 넘기지 않고 피부과를 안내해요.
 
 ## 무엇을 하나
 
 | 하는 일 | 어디서 |
 |---|---|
-| 제품 검색(브랜드·이름·종류·성분, 여러 낱말)과 내 기준 판정(통과·감점·제외) | 검색, 제품 화면 |
-| 성분 비서에 없는 제품도 전성분 사진을 찍거나 글을 붙여 넣으면 바로 판정 | 전성분 확인(`/check`), 물어보기 |
-| 내 기준 정하기: 처음 기준 4개, 골라 켜는 기준 8개, 내가 고른 성분 | 내 기준 |
-| 성분별 연구 근거(용도마다 근거 등급과 출처 논문), 같은 성분 가성비 비교 | 성분 근거 정리(`/topic/…`) |
-| 성분 사전(영문 이름·하는 일·정의)과 그 성분이 든 제품 | 성분 화면(`/ing/…`) |
-| 화장대에 담은 제품으로 아침·저녁 루틴, 같이 쓸 때 지킬 것 | 내 화장대 |
-| 트러블 상태별 처치와 약국에서 살 수 있는 약(식약처 허가 정보) | 트러블 처치 |
-| 근거 문서를 찾아 출처와 함께 답하는 대화 | 물어보기 |
-
-판정은 AI 가 하지 않는다. 전성분과 기준 목록을 비교하는 규칙(코어 함수)이 하고, AI(물어보기)는 그 결과와 근거 문서를 옮겨 설명한다. 답의 문장마다 도구 결과로 받쳐지는지 다시 검사한다.
+| 근거를 찾아 답하는 대화, 피부톤 고민은 되물어 가며 답하기 | 홈(`/`)과 「물어보기」 |
+| 제품 검색(브랜드·이름·종류·성분)과 내 기준 판정 | 검색, 제품 화면 |
+| 전성분 사진을 찍거나 글을 붙여 넣어 바로 판정 | 전성분 확인(`/check`), 물어보기 |
+| 내 기준 정하기: 처음 기준 4개, 골라 켜는 기준 8개, 내가 고른 성분 | 내 피부(`/me`) |
+| 성분 사전, 성분별 연구 근거, 그 성분이 든 제품 | 성분 화면(`/ing/…`) |
+| 담은 제품으로 아침·저녁 루틴, 같이 쓸 때 지킬 것 | 내 루틴(`/shelf`) |
+| 고민별 제품 | `/concern` |
+| 트러블 상태별 처치와 약국에서 살 수 있는 약 | `/care/…` |
 
 ## 구조
 
-```
-web/                         React(Vite) 웹 앱. Vercel 에 배포
-supabase/
-  functions/_shared/core/    판정·함량·가성비·루틴·조합 계산(브라우저와 함수가 같이 쓴다)
-  functions/_shared/data/    기준·성분 주제·조합·처치 데이터
-  functions/chat/            물어보기 Edge Function(LangGraph: 분류 → 도구 → 답 → 근거 검사)
-  functions/read-label/      전성분 사진 읽기 Edge Function(사진에서 전성분 글자만 옮겨 적는다. 판정은 코어가 한다)
-  migrations/                DB 스키마(제품·성분 사전·근거 문서·개인 표, RLS)
-scripts/                     데이터 받기·넣기·평가
-docs/                        배포(deploy.md), 데이터 채우기(data.md), 설계·계획(superpowers/)
+```mermaid
+flowchart LR
+  subgraph B[브라우저]
+    W[React 앱 + 판정 코어]
+  end
+  V[Vercel 정적 호스팅]
+  subgraph SB[Supabase]
+    AU[Auth]
+    DB[(Postgres + pgvector, RLS)]
+    ST[Storage 제품 색인]
+    CH[Edge Function chat]
+    RL[Edge Function read-label]
+  end
+  NV[NVIDIA 모델 API]
+
+  V -->|HTTPS 화면 파일| W
+  W -->|HTTPS 익명·구글 로그인| AU
+  W -->|HTTPS REST 사용자 JWT| DB
+  W -->|HTTPS 공개 파일| ST
+  W -->|HTTPS 질문, 응답은 SSE| CH
+  W -->|HTTPS 사진| RL
+  CH -->|토큰 확인| AU
+  CH -->|HTTPS REST·RPC 사용자 JWT| DB
+  RL -->|토큰 확인| AU
+  RL -->|RPC 횟수 확인| DB
+  CH -->|HTTPS 대화·임베딩| NV
+  RL -->|HTTPS 사진 읽기| NV
 ```
 
-- DB: Supabase(Postgres + pgvector). 공개 표는 읽기만, 개인 표(내 기준·화장대·대화)는 본인 행만(RLS).
-- 로그인: 익명 로그인으로 시작하고, 구글 계정에 연결하면 기기를 바꿔도 이어진다.
+그림 밖의 것: 브라우저는 제품 사진을 올리브영 이미지 서버에서 직접 받고, 오류 수집(Sentry)은 설정값이 있을 때만 켜져요(`web/src/lib/sentry.ts`).
+
+```
+web/                          React(Vite) 웹 앱. Vercel 에 배포
+supabase/
+  functions/_shared/core/     판정·함량·가성비·루틴·조합 계산(브라우저와 함수가 같이 써요)
+  functions/_shared/data/     기준·성분 주제·조합·처치 데이터
+  functions/chat/             물어보기 함수(LangGraph)
+  functions/chat-v2/          같은 코드를 다른 이름으로 올리는 진입점
+  functions/read-label/       전성분 사진에서 글자만 옮겨 적는 함수(판정은 코어가 해요)
+  functions/eval-retrieval/   검색 평가용 임시 함수
+  migrations/                 DB 표, 권한(RLS), 검색 함수
+scripts/                      데이터 받기·넣기·평가
+docs/                         설계(agent-design.md), 평가(eval-log.md), 배포(deploy.md), 데이터(data.md)
+```
+
 - 모델: NVIDIA Build 의 `nemotron-3.5-super-vl-120b-a12b`(생각 끔), 임베딩 `nemotron-3.5-embed-1b`.
+- 로그인: 익명 로그인으로 시작하고, 구글 계정에 연결하면 기기를 바꿔도 이어져요.
+
+## 코드 읽는 순서
+
+`chat/` 은 `supabase/functions/chat/` 이에요.
+
+| 순서 | 파일 | 볼 것 |
+|---|---|---|
+| 1 | `supabase/functions/chat/handler.ts` | `makeHandler`: 인증, 입력 검사, 횟수 한도, 응답 스트림 |
+| 2 | `supabase/functions/chat/graph.ts` | 맨 아래 `buildGraph`: 전체 흐름. 그다음 `ground`, `scrubText` |
+| 3 | `supabase/functions/chat/router.ts` | `classify`: 규칙, 유사도, 모델의 3층 분류 |
+| 4 | `supabase/functions/chat/tools.ts` | `makeTools`: 도구 9개, `searchEvidence` |
+| 5 | `supabase/functions/chat/tone/tone.ts` | `runTone`: 계획, 검색, 답, 검증 |
+| 6 | `supabase/functions/_shared/core/judge.ts` | `judge`: 통과·감점·제외 규칙 |
+| 7 | `supabase/migrations/` | `20261123000000_schema.sql`(RLS), `20261207020000_harden.sql`(권한), `20261211000000_ask_guard.sql`(한도) |
+| 8 | `web/src/ask/AskSheet.tsx` | 채팅 화면: 전송, 중단, 대화 복원 |
+
+## 보안 설계
+
+| 막는 것 | 방법 | 어디서 |
+|---|---|---|
+| 남의 기록 읽기·쓰기 | 개인 표는 본인 행만(RLS). 메시지는 대화 주인까지 확인 | `20261123000000_schema.sql` |
+| 공개 데이터 바꾸기 | 권한을 모두 거두고 필요한 것만 다시 줌. 제품·문서는 읽기만 | `20261207020000_harden.sql` |
+| 로그인 없는 호출 | 함수가 직접 `auth.getUser` 로 확인 | `chat/lib/auth.ts` `userClient` |
+| 함수의 과한 권한 | `chat`, `read-label` 은 관리자 키 없이 사용자 토큰으로만 DB 접근 | 같은 파일 |
+| 모델 키 유출 | NVIDIA 키는 함수 비밀값에만. 브라우저에는 공개 키만 | `chat/index.ts` |
+| 질문 남용 | 1인 10분 20번·하루 200번, 전체 1시간 600번·하루 5000번. 기록은 DB 함수만 씀 | `20261211000000_ask_guard.sql` |
+| 큰 요청, 많은 저장 | 요청 200KB·40개, 사진 크기, 표별 행 수 제한 | `chat/handler.ts`, `read-label/index.ts`, `harden.sql` |
+| 가짜 대화 기록 | 보낸 기록에서 글만 남기고 도구 결과는 버림. `system` 역할은 거절 | `chat/handler.ts` `sanitizeHistory` |
+| 글 속에 심은 지시문(프롬프트 주입) | 외부 글을 `<data>` 로 감싸고 따르지 말라고 지시. 도구는 모두 읽기 전용 | `chat/prompts.ts` `wrapData` |
+| 검사 전 초안·내부 오류 노출 | 통과한 답만 보냄. 오류 내용은 서버 로그에만 | `chat/handler.ts` `markTexts`, `guarded` |
+
+남은 약점이에요.
+
+- 횟수 기록이 실패하면 막지 않고 통과시켜요.
+- 익명 계정을 새로 만들면 1인 한도를 피할 수 있어요. 여러 계정으로 전체 한도를 채우면 다른 사람도 잠시 못 물어요.
+- 대화 기록의 AI 답 글은 사용자가 요청을 조작하면 지어낼 수 있어요(자기 대화에만 영향).
+- 프롬프트 주입 방어는 지시일 뿐이라 완전하지 않아요.
+- CORS 는 모든 출처를 허용해요. 호출에는 로그인 토큰이 필요해요(`chat/lib/http.ts`).
+
+질문과 대화는 답을 만들려고 NVIDIA API 로 보내요. 화면의 안내는 `/privacy` 에 있어요.
+
+## 평가 결과
+
+**판정 규칙** (`scripts/eval/kr1.ts`, 결과 `scripts/eval/out/kr1_2026-12-09.json`, 립·쿠션 50개)
+
+| 구성 | 정답표와 일치 |
+|---|---|
+| 규칙 코드 | 50/50 |
+| 모델 단독 | 49/50 |
+
+정답표는 같은 규칙에서 나왔어요. 그래서 **독립 정확도가 아니라** 코드가 규칙을 그대로 옮겼는지 본 거예요. 표본은 판정별로 고르게 뽑았어요.
+
+**근거 검색** (`docs/eval-log.md`, test 에서 답이 있는 문항 10개)
+
+| 구성 | Hit@5 | MRR@5 | 다중 근거 모두@5 | 평균 ms |
+|---|---|---|---|---|
+| 벡터 검색 | 0.90 | 0.85 | 1.00 | 410 |
+| 리랭킹(지금 서비스) | 1.00 | 0.95 | 0.50 | 963 |
+
+문항이 적어서 한 문항이 값을 크게 움직여요.
+
+**피부톤 대화** (`scripts/eval/tone-cases.json` 23턴, 마지막 측정)
+
+- 낱말 채점: 22-23/23
+- 판정 모델 채점(16개): 14-15/16
+
+**자동 테스트** (2026-12-11 실행)
+
+| 대상 | 결과 |
+|---|---|
+| 채팅 함수 | 204 통과, 5 건너뜀 |
+| 웹 | 503 통과, 5 건너뜀 |
+| 판정 코어·데이터·사진 읽기 | 154 통과 |
+| 스크립트 | 84 통과, 1 건너뜀 |
+
+건너뛴 테스트에는 로컬 DB 가 있어야 도는 것이 있어요.
+
+## 아직 안 한 것
+
+- 에이전트가 맞는 도구를 골랐는지 채점하는 평가
+- 실행 단위 기록(단계별 입출력, 토큰, 시간)과 비용 기록
+- 요청 하나의 모델 호출 수·토큰 상한, 같은 도구 반복 호출 차단
+- 응답 캐싱, 중간 저장(체크포인트), AI 가 스스로 저장하는 장기 기억
+- 중단했을 때 서버의 모델 호출까지 멈추는지 확인
+- 도구를 3번 쓰고 답을 지우는 단계까지 가면 답 뒤에 오류 안내가 같이 붙는 문제 고치기([설계 문서 10번](docs/agent-design.md))
 
 ## 데이터와 출처
 
@@ -48,26 +171,27 @@ docs/                        배포(deploy.md), 데이터 채우기(data.md), �
 | 알레르기 유발 성분 25종 | 「화장품 사용할 때의 주의사항 및 알레르기 유발성분 표시에 관한 규정」 별표 2 |
 | 일반의약품 외용제 | 식품의약품안전처 의약품 제품 허가정보 |
 
-받는 순서와 명령은 [docs/data.md](docs/data.md)에 있다.
+받는 순서와 명령은 [docs/data.md](docs/data.md)에 있어요.
 
 ## 돌려 보기
 
 ```bash
 # 테스트
-deno test -A supabase/functions/_shared/
-deno test -A --config supabase/functions/chat/deno.json supabase/functions/chat/
-deno test -A scripts/
+deno test -A --no-lock supabase/functions/_shared/ supabase/functions/read-label/
+deno test -A --no-lock --config supabase/functions/chat/deno.json supabase/functions/chat/
+deno test -A --no-lock --config supabase/functions/chat/deno.json scripts/
+npm --prefix web install
 npm --prefix web test -- --run
 
-# 웹 개발 서버(클라우드 DB 를 본다). web/.env.local 에 VITE_SUPABASE_URL·VITE_SUPABASE_ANON_KEY 가 있어야 한다
+# 웹 개발 서버. web/.env.local 에 VITE_SUPABASE_URL·VITE_SUPABASE_ANON_KEY 가 있어야 해요
 npm --prefix web run dev
 ```
 
-배포 순서는 [docs/deploy.md](docs/deploy.md)에 있다.
+배포 순서는 [docs/deploy.md](docs/deploy.md)에 있어요.
 
 ## 한계
 
-- 제품은 올리브영에서 파는 것만 있다. 다른 곳의 제품은 전성분을 붙여 넣어 확인한다.
-- 함량을 알 수 있는 제품은 일부다(제품명이나 전성분에 %가 적힌 것, 기능성 고시 원료). 나머지는 「함량 모름」으로 보여 준다.
-- 골라 켜는 기준(파라벤·실리콘 등)은 해롭다는 판정이 아니다. 피하고 싶은 사람이 켜는 거르기다.
-- 진단이나 처방을 하지 않는다. 처방약·깊은 염증 질문은 피부과로 안내한다.
+- 제품은 올리브영에서 파는 것만 있어요. 다른 곳의 제품은 전성분을 붙여 넣어 확인해요.
+- 함량을 알 수 있는 제품은 일부예요(제품명이나 전성분에 %가 적힌 것, 기능성 고시 원료). 나머지는 「함량 모름」으로 보여 줘요.
+- 골라 켜는 기준(파라벤·실리콘 등)은 해롭다는 판정이 아니에요. 피하고 싶은 사람이 켜는 거르기예요.
+- 진단이나 처방을 하지 않아요. 처방약·깊은 염증 질문은 피부과로 안내해요.

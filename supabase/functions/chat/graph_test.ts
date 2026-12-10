@@ -1327,3 +1327,14 @@ Deno.test("톤 답의 trace 는 스트림에 없고 서버 로그(tone_trace) �
   assertEquals(logs.length, 1);
   assert(logs[0].includes("버릴 초안"), logs[0]);
 });
+
+Deno.test("도구를 세 번 쓰고 문장 지우기까지 가도 반복 한도에 걸리지 않는다", async () => {
+  const call = (i: number) => new AIMessage({ content: "", tool_calls: [{ id: `t${i}`, name: "searchEvidence", args: { query: `질문 ${i}` } }] });
+  const r = await run({
+    route: fixed("evidence"),
+    model: [call(1), call(2), call(3), new AIMessage("가짜 연구가 1등이에요"), new AIMessage("근거를 못 찾았어요. 가짜 가격은 1000원이에요.")],
+    checker: [json({ unsupported: ["가짜 연구가 1등이에요"] }), json({ unsupported: ["가짜 가격은 1000원"] })],
+  });
+  assertEquals(r.model.calls, 5);
+  assertEquals(r.checker.calls, 2);
+});

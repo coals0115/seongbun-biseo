@@ -89,7 +89,8 @@ import { logError, logInfo } from "./lib/log.ts";
 import { BRANCH_PRODUCT, isToneTalk, pickProducts, runTone, SERUM_CATS, toneData } from "./tone/tone.ts";
 import type { ToneProducts, ToneResult } from "./tone/tone.ts";
 
-export const RECURSION_LIMIT = 12;
+// 도구 3번 + 다시 쓰기 + 문장 지우기까지 가면 12단계로는 모자라 지운 답 뒤에 오류 안내가 붙었다
+export const RECURSION_LIMIT = 14;
 
 // 근거 검사기가 잡아도 받쳐진 것으로 보는 문장(주장이 아닌 안내). 검사기(LLM)가 이런 문장을 자주 잡아서 다시 쓰기가
 // 「그 조건으로는 거르지 못해요」, 「찾지 못했어요」, 출처 줄을 지웠다(2026-12-07 점검: 다시 쓴 답 13개 중 쓸 만한 것 0개)
