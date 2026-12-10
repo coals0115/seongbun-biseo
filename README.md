@@ -25,6 +25,7 @@
 | 담은 제품으로 아침·저녁 루틴, 같이 쓸 때 지킬 것 | 내 루틴(`/shelf`) |
 | 고민별 제품 | `/concern` |
 | 트러블 상태별 처치와 약국에서 살 수 있는 약 | `/care/…` |
+| 운영 현황: 최근 7일의 요청·오류·토큰·캐시 적중률·응답 시간·추정 비용. 운영자만 볼 수 있어요 | `/ops` (`web/src/screens/Ops.tsx`) |
 
 ## 구조
 
@@ -53,6 +54,8 @@ flowchart LR
   CH -->|HTTPS REST·RPC 사용자 JWT| DB
   RL -->|토큰 확인| AU
   RL -->|RPC 횟수 확인| DB
+  CH -->|서비스 키: 응답 캐시·사용 기록| DB
+  RL -->|서비스 키: 응답 캐시·사용 기록| DB
   CH -->|HTTPS 대화·임베딩| NV
   RL -->|HTTPS 사진 읽기| NV
 ```
@@ -85,11 +88,27 @@ docs/                         설계(agent-design.md), 평가(eval-log.md), 배�
 | 1 | `supabase/functions/chat/handler.ts` | `makeHandler`: 인증, 입력 검사, 횟수 한도, 응답 스트림 |
 | 2 | `supabase/functions/chat/graph.ts` | 맨 아래 `buildGraph`: 전체 흐름. 그다음 `ground`, `scrubText` |
 | 3 | `supabase/functions/chat/router.ts` | `classify`: 규칙, 유사도, 모델의 3층 분류 |
-| 4 | `supabase/functions/chat/tools.ts` | `makeTools`: 도구 9개, `searchEvidence` |
+| 4 | `supabase/functions/chat/tools.ts` | `makeTools`: 도구 9개, 중복 호출 차단, `searchEvidence` |
 | 5 | `supabase/functions/chat/tone/tone.ts` | `runTone`: 계획, 검색, 답, 검증 |
 | 6 | `supabase/functions/_shared/core/judge.ts` | `judge`: 통과·감점·제외 규칙 |
-| 7 | `supabase/migrations/` | `20261123000000_schema.sql`(RLS), `20261207020000_harden.sql`(권한), `20261211000000_ask_guard.sql`(한도) |
-| 8 | `web/src/ask/AskSheet.tsx` | 채팅 화면: 전송, 중단, 대화 복원 |
+| 7 | `supabase/functions/chat/lib/retry.ts`, `budget.ts`, `structured.ts` | 다시 부르기, 요청당 호출 상한, 형식 오류 재요청 |
+| 8 | `supabase/functions/chat/lib/usage.ts`, `llm_cache.ts`, `service.ts` | 호출 기록, 응답 캐시, 서비스 키를 쓰는 곳 |
+| 9 | `supabase/migrations/` | `20261123000000_schema.sql`(RLS), `20261207020000_harden.sql`(권한), `20261211000000_ask_guard.sql`(한도), `20261211020000_usage_cache.sql`(기록·캐시·운영 현황), `20261211030000_prune_daily.sql`(매일 정리) |
+| 10 | `web/src/ask/AskSheet.tsx` | 채팅 화면: 전송, 중단, 대화 복원 |
+
+## 실패와 비용을 다루는 장치
+
+| 장치 | 하는 일 | 어디서 |
+|---|---|---|
+| 다시 부르기 | 429·5xx·시간 초과·연결 실패만, 기다리는 시간을 늘려 가며(지수 백오프) 최대 2번 더 | `chat/lib/retry.ts` |
+| 호출 상한 | 질문 하나에 LLM 호출 14번까지. 넘거나 오류가 나면 찾은 자료 제목과 「여기까지만 확인했어요」를 보여 줘요 | `chat/lib/budget.ts`, `chat/handler.ts` `guarded` |
+| 중복 차단 | 같은 질문 안에서 같은 도구를 같은 값으로 또 부르면 실행하지 않아요 | `chat/tools.ts` `makeTools` |
+| 형식 재요청 | 근거 검사와 톤 대화에서 모델 출력이 형식에 안 맞으면 이유를 알려 주고 1번 더 | `chat/lib/structured.ts` |
+| 대화 길이 | 일반 길의 답 모델에는 최근 5턴과 이번 질문만 보내요 | `chat/graph.ts` `recentTurns` |
+| 응답 캐시 | 모델 호출의 입력이 똑같으면 저장한 답을 7일 동안 다시 써요 | `chat/lib/llm_cache.ts` |
+| 사용 기록 | 모델·임베딩·도구 호출마다 시간·토큰·오류를 남겨요. 질문과 답 글은 넣지 않아요 | `chat/lib/usage.ts` |
+| 토큰 예산 | 한 사람이 24시간에 300만 토큰을 넘으면 거절해요 | `chat/handler.ts` `ASK_TOKEN_DAY` |
+| 매일 정리 | 만료된 캐시와 90일 지난 사용 기록을 지워요 | `20261211030000_prune_daily.sql` |
 
 ## 보안 설계
 
@@ -98,9 +117,12 @@ docs/                         설계(agent-design.md), 평가(eval-log.md), 배�
 | 남의 기록 읽기·쓰기 | 개인 표는 본인 행만(RLS). 메시지는 대화 주인까지 확인 | `20261123000000_schema.sql` |
 | 공개 데이터 바꾸기 | 권한을 모두 거두고 필요한 것만 다시 줌. 제품·문서는 읽기만 | `20261207020000_harden.sql` |
 | 로그인 없는 호출 | 함수가 직접 `auth.getUser` 로 확인 | `chat/lib/auth.ts` `userClient` |
-| 함수의 과한 권한 | `chat`, `read-label` 은 관리자 키 없이 사용자 토큰으로만 DB 접근 | 같은 파일 |
+| 함수의 과한 권한 | 사용자 데이터는 사용자 토큰으로만 읽어요. 관리자 권한인 서비스 키는 응답 캐시와 사용 기록에만 써요 | `chat/lib/auth.ts`, `chat/lib/service.ts` |
+| 캐시·기록 표 훔쳐보기 | 브라우저 권한을 모두 거두고 서비스 키만 접근 | `20261211020000_usage_cache.sql` |
+| 운영 현황 아무나 보기 | DB 함수가 운영자 표(`app_admins`)를 확인 | `20261211020000_usage_cache.sql` `ops_summary` |
 | 모델 키 유출 | NVIDIA 키는 함수 비밀값에만. 브라우저에는 공개 키만 | `chat/index.ts` |
 | 질문 남용 | 1인 10분 20번·하루 200번, 전체 1시간 600번·하루 5000번. 기록은 DB 함수만 씀 | `20261211000000_ask_guard.sql` |
+| 비용 남용 | 1인 24시간 300만 토큰(물어보기만) | `chat/handler.ts`, `my_chat_tokens` |
 | 큰 요청, 많은 저장 | 요청 200KB·40개, 사진 크기, 표별 행 수 제한 | `chat/handler.ts`, `read-label/index.ts`, `harden.sql` |
 | 가짜 대화 기록 | 보낸 기록에서 글만 남기고 도구 결과는 버림. `system` 역할은 거절 | `chat/handler.ts` `sanitizeHistory` |
 | 글 속에 심은 지시문(프롬프트 주입) | 외부 글을 `<data>` 로 감싸고 따르지 말라고 지시. 도구는 모두 읽기 전용 | `chat/prompts.ts` `wrapData` |
@@ -108,13 +130,16 @@ docs/                         설계(agent-design.md), 평가(eval-log.md), 배�
 
 남은 약점이에요.
 
-- 횟수 기록이 실패하면 막지 않고 통과시켜요.
+- 횟수 기록이나 토큰 합 읽기가 실패하면 막지 않고 통과시켜요.
+- 서비스 키를 「캐시와 기록에만」 쓰는 것은 코드로 지키는 약속이에요. 키 자체의 권한은 더 커요.
+- 응답 캐시는 사용자별로 나누지 않아요. 모델에 들어가는 입력이 똑같으면 다른 사람의 요청에서 만든 답이 쓰여요.
+- 톤 대화의 서버 로그(`tone_trace`)에는 검색 문장과 초안 글이 남아요.
 - 익명 계정을 새로 만들면 1인 한도를 피할 수 있어요. 여러 계정으로 전체 한도를 채우면 다른 사람도 잠시 못 물어요.
 - 대화 기록의 AI 답 글은 사용자가 요청을 조작하면 지어낼 수 있어요(자기 대화에만 영향).
 - 프롬프트 주입 방어는 지시일 뿐이라 완전하지 않아요.
 - CORS 는 모든 출처를 허용해요. 호출에는 로그인 토큰이 필요해요(`chat/lib/http.ts`).
 
-질문과 대화는 답을 만들려고 NVIDIA API 로 보내요. 화면의 안내는 `/privacy` 에 있어요.
+질문과 대화는 답을 만들려고 NVIDIA API 로 보내요. 만든 답은 캐시에 7일, 사용 기록은 90일 두어요. 「내 기록 모두 지우기」는 내 요청으로 만든 캐시도 지우고, 사용 기록은 지우지 않아요(`web/src/lib/erase.ts`). 화면의 안내는 `/privacy` 에 있어요.
 
 ## 평가 결과
 
@@ -136,30 +161,37 @@ docs/                         설계(agent-design.md), 평가(eval-log.md), 배�
 
 문항이 적어서 한 문항이 값을 크게 움직여요.
 
-**피부톤 대화** (`scripts/eval/tone-cases.json` 23턴, 마지막 측정)
+**피부톤 대화** (`scripts/eval/tone-cases.json` 23턴)
 
-- 낱말 채점: 22-23/23
-- 판정 모델 채점(16개): 14-15/16
+- 낱말 채점: 23/23 (2026-12-11 운영에서 확인)
+- 판정 모델 채점(16개): 14-15/16 (이전 측정. 2026-12-11 에 다시 재지 않았어요)
+
+**응답 캐시** (2026-12-11 운영에서 확인, 같은 질문을 두 번 물었을 때의 첫 번째 → 두 번째 응답 시간)
+
+- 12.1초 → 3.4초
+- 9.5초 → 2.3초
+- 6.8초 → 0.7초
 
 **자동 테스트** (2026-12-11 실행)
 
 | 대상 | 결과 |
 |---|---|
-| 채팅 함수 | 204 통과, 5 건너뜀 |
-| 웹 | 503 통과, 5 건너뜀 |
+| 채팅 함수 | 237 통과, 5 건너뜀 |
+| 웹 | 515 통과, 5 건너뜀 |
 | 판정 코어·데이터·사진 읽기 | 154 통과 |
 | 스크립트 | 84 통과, 1 건너뜀 |
+| 기록·캐시 DB 권한, 사진 읽기 재시도·캐시(`supabase/tests/`) | 7 통과 |
 
 건너뛴 테스트에는 로컬 DB 가 있어야 도는 것이 있어요.
 
 ## 아직 안 한 것
 
 - 에이전트가 맞는 도구를 골랐는지 채점하는 평가
-- 실행 단위 기록(단계별 입출력, 토큰, 시간)과 비용 기록
-- 요청 하나의 모델 호출 수·토큰 상한, 같은 도구 반복 호출 차단
-- 응답 캐싱, 중간 저장(체크포인트), AI 가 스스로 저장하는 장기 기억
+- 단계별 입력·출력 글까지 남기는 기록(지금은 호출마다 시간·토큰·오류만)
+- 질문 하나의 토큰 상한과 전체 시간 상한(지금은 호출 수 14번과 하루 토큰 합)
+- 뜻이 비슷한 질문의 캐시(지금은 입력이 똑같을 때만), 중간 저장(체크포인트), AI 가 스스로 저장하는 장기 기억
 - 중단했을 때 서버의 모델 호출까지 멈추는지 확인
-- 도구를 3번 쓰고 답을 지우는 단계까지 가면 답 뒤에 오류 안내가 같이 붙는 문제 고치기([설계 문서 10번](docs/agent-design.md))
+- 질문 횟수 기록(`ask_log`)의 자동 삭제
 
 ## 데이터와 출처
 
@@ -180,6 +212,7 @@ docs/                         설계(agent-design.md), 평가(eval-log.md), 배�
 deno test -A --no-lock supabase/functions/_shared/ supabase/functions/read-label/
 deno test -A --no-lock --config supabase/functions/chat/deno.json supabase/functions/chat/
 deno test -A --no-lock --config supabase/functions/chat/deno.json scripts/
+deno test -A --no-lock --config supabase/functions/chat/deno.json supabase/tests/usage_cache_test.ts supabase/tests/read_label_test.ts
 npm --prefix web install
 npm --prefix web test -- --run
 
