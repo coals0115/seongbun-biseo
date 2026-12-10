@@ -4,6 +4,7 @@ import { asksOrder, ORDER_CONVENTION } from "./read.ts";
 import type { Read } from "./read.ts";
 import { toHaeyo } from "../lib/haeyo.ts";
 import { OUT_OF_SCOPE_TEXT } from "../prompts.ts";
+import { josa } from "../tools.ts";
 
 /** 도구 결과의 제품 한 줄(tools.ts Row) */
 export interface ProductRow {
@@ -79,7 +80,7 @@ const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
 /** 모델의 제품 이유를 못 쓸 때 코드가 조회 결과로 만드는 이유 */
 export function reasonFromRow(r: ProductRow | undefined): string {
-  if (r?.match?.length) return `${r.match.slice(0, 3).join(", ")}이 들었어요.`;
+  if (r?.match?.length) return `${josa(r.match.slice(0, 3).join(", "), "이", "가")} 들었어요.`;
   return r?.perMl ? `ml당 ${won(r.perMl)}이에요.` : "찾은 제품이에요.";
 }
 

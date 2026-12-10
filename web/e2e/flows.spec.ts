@@ -101,21 +101,6 @@ test("4 물어보기 「트레티노인 써도 돼?」 → 피부과 안내", as
   await shot(page, "4-ask-drug");
 });
 
-test("5 물어보기 「턱에 뭐가 났어요」 → 선택지 → 처치 카드", async ({ page }) => {
-  await ready(page, "/me");
-  await tab(page, "물어보기").click();
-  const dialog = page.getByRole("dialog", { name: "물어보기" });
-  await dialog.getByLabel("질문").fill("턱에 뭐가 났어요");
-  await dialog.getByRole("button", { name: "보내기" }).click();
-  const pick = dialog.getByRole("button", { name: "빨갛게 올라옴 (고름 없음)" });
-  await expect(pick).toBeVisible({ timeout: 30_000 });
-  await shot(page, "5-ask-options");
-  await pick.click();
-  // 처치 카드는 키가 있든 없든 나온다. 키가 없을 때 붙는 「AI 연결 키가 없어」 문장은 검사하지 않는다
-  await expect(dialog.locator(".care-card")).toBeVisible({ timeout: 30_000 });
-  await shot(page, "5-ask-care");
-});
-
 test("6 향료를 켜고 제품을 담은 뒤 새로 고쳐도 그대로", async ({ page }) => {
   await ready(page, "/criteria");
   const frag = () => page.getByRole("switch", { name: /향이 들어간 건 피하고 싶어요/ });

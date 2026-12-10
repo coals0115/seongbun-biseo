@@ -139,6 +139,21 @@ Deno.test("추천: 고른 제품만 3개까지 카드로. 조회에 없는 id �
   assertFalse(r.text.includes("지어낸 제품"));
 });
 
+Deno.test("화면이 만드는 메시지: 조사 도구는 입력만 남고, 고른 제품만 결과 있는 findCategory 파트 하나", async () => {
+  const { readUIMessageStream } = await import("ai");
+  const r = await ask({
+    checker: [read({ wantsProducts: true }), ok()],
+    model: [calls(call("findCategory", { category: "세럼" })), done(), answer({ products: [{ id: CHEAP, reason: "싸요." }] })],
+  });
+  // deno-lint-ignore no-explicit-any
+  let msg: any;
+  // deno-lint-ignore no-explicit-any
+  for await (const m of readUIMessageStream({ stream: ReadableStream.from(r.events) as any })) msg = m;
+  // deno-lint-ignore no-explicit-any
+  const tools = msg.parts.filter((p: any) => p.type === "dynamic-tool").map((p: any) => [p.toolName, p.state]);
+  assertEquals(tools, [["findCategory", "input-available"], ["findCategory", "output-available"]]);
+});
+
 Deno.test("확인: 걸린 항목만 다시 쓴다. 다시 쓴 답의 다른 항목은 쓰지 않는다", async () => {
   const r = await ask({
     checker: [read(), json({ problems: [{ item: "todo", reason: "근거에 없는 방법" }] }), ok()],

@@ -182,9 +182,9 @@ deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/smoke-chat.ts --
 smoke: <ref>.supabase.co (클라우드)
 (a) 401 …ms
 (b) derm …ms …B
-(c) ask …ms 선택지 5개: …
+(c) hello …ms …B
 (d) 건너뜀: …
-smoke: ok (401, derm, ask)
+smoke: ok (401, derm, hello)
 ```
 
 이 스모크는 클라우드에 익명 사용자 1명을 만든다(지워도 되고 둬도 된다).
@@ -401,7 +401,7 @@ https://console.cloud.google.com 에서 프로젝트를 하나 만든다(이름 
 - 안 보낸다: 주소에 남은 로그인 토큰. 구글 연결 뒤 주소의 `#access_token=…`·`refresh_token`·`?code=…` 는 `beforeSend`·`beforeBreadcrumb` 가 `[Filtered]` 로 바꾼다(`web/src/lib/sentry.ts` `scrubUrl`)
 - DSN 이 없으면 SDK 를 내려받지도 않는다(동적 import). Sentry 조각을 못 받아도 앱은 그대로 시작한다(`startSentry`)
 
-Edge Function(chat) 오류는 Sentry 로 가지 않는다. 대시보드 **Edge Functions > chat > Logs** 에 한 줄 JSON 으로 남는다(`supabase/functions/chat/lib/log.ts`). 찾을 이름: `graph_error`(그래프 오류·반복 한도), `classify_error`(분류 실패 → 낱말 분류로 넘어감), `user_rules_error`(사용자 기준 읽기 실패 → 503), `tool_error`(도구 실패, `tool` 칸에 도구 이름). Sentry Deno SDK 를 안 넣은 까닭: DSN·키 없이 동작을 확인할 수 없어서.
+Edge Function(chat) 오류는 Sentry 로 가지 않는다. 대시보드 **Edge Functions > chat > Logs** 에 한 줄 JSON 으로 남는다(`supabase/functions/chat/lib/log.ts`). 찾을 이름: `graph_error`(그래프 오류·반복 한도), `read_format_error`·`check_format_error`(읽기·확인 모델이 형식을 못 지킴), `user_rules_error`(사용자 기준 읽기 실패 → 503), `tool_error`(도구 실패, `tool` 칸에 도구 이름). Sentry Deno SDK 를 안 넣은 까닭: DSN·키 없이 동작을 확인할 수 없어서.
 
 ## 13. 끝나고 전체 확인
 
@@ -425,8 +425,8 @@ Edge Function(chat) 오류는 Sentry 로 가지 않는다. 대시보드 **Edge F
 | # | 확인할 것 | 명령·방법 | 기대 | 다르면 바꿀 곳 |
 |---|---|---|---|---|
 | 1 | 비밀값 넣기 | 4단계 `supabase secrets set … NVIDIA_API_KEY="$NVIDIA_API_KEY"` | `secrets list` 에 보임 | — |
-| 2 | 도구 길 스모크 (d) | `deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/smoke-chat.ts --remote --tools` (로컬은 `supabase functions serve chat` 를 띄운 셸에 키를 넣고 `--remote` 없이) | `(d) tools …ms` 와 `smoke: ok (401, derm, ask, tools)` | 실패 출력 전체를 Claude 에게 |
-| 3 | 구조화 출력 방식(NIM 이 `response_format: json_schema` 를 받는가) | 2번 뒤 Logs 에서 `graph_error`·`classify_error` 를 찾는다. 근거 검사(`ground`)가 매번 실패하면 이것이다 | 오류 없음 | `supabase/functions/chat/graph.ts` 267행, `router.ts` 188행의 `withStructuredOutput(schema)` → `withStructuredOutput(schema, { method: "functionCalling" })`, 그래도 안 되면 `"jsonMode"`. `index.ts` 23-26행 주석 |
+| 2 | 도구 길 스모크 (d) | `deno run -A /Users/chaemin/IdealProjects/seongbun-biseo/scripts/smoke-chat.ts --remote --tools` (로컬은 `supabase functions serve chat` 를 띄운 셸에 키를 넣고 `--remote` 없이) | `(d) tools …ms` 와 `smoke: ok (401, derm, hello, tools)` | 실패 출력 전체를 Claude 에게 |
+| 3 | 구조화 출력 방식(NIM 이 `response_format: json_schema` 를 받는가) | 2번 뒤 Logs 에서 `graph_error`·`read_format_error`·`check_format_error` 를 찾는다 | 오류 없음 | `supabase/functions/chat/graph.ts` 의 `structured` 함수에서 `withStructuredOutput(schema, { method: "functionCalling" })`, 그래도 안 되면 `"jsonMode"` |
 | 4 | system 글 여러 개(맨 앞이 아닌 것 포함)를 NIM 템플릿이 받는가 | 제품 화면에서 물어보기(화면 맥락 system 글 + 주제 system 글이 같이 간다) | 400 없이 답 | `graph.ts` 305-314행: system 글을 하나로 합친다 |
 | 5 | `stream_options`(streamUsage)를 NIM 이 받는가 | 2번이 HTTP 400 `stream_options` 로 실패하는가 | 실패 안 함 | `index.ts` 21행 `new ChatOpenAI({ …, streamUsage: false })` |
 | 6 | 모델 답에 `<think>…</think>` 가 글로 섞이는가 | 화면 물어보기 답을 본다 | 생각 과정이 안 보인다 | reasoning 파트는 `handler.ts` `dropReasoning` 이 뺀다. 글 안에 섞여 오면 `graph.ts` agent 노드에서 `<think>` 블록을 지우는 처리가 필요 |

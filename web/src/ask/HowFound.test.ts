@@ -36,6 +36,17 @@ describe("howSteps", () => {
     expect(JSON.stringify(s)).not.toMatch(/LLM|DB|RAG|CHECK|query|category|분류|검사/);
   });
 
+  it("이어서 할 일 버튼은 단계가 아니다. 상태를 되묻던 옛 대화의 버튼만 단계로 보인다", () => {
+    const ask = (question: string): Part => ({
+      type: "data-ask",
+      id: "ask-1",
+      data: { type: "ask", id: "ask-1", data: { question, options: ["a"] } },
+    } as Part);
+    const m = (question: string): UIMessage => ({ id: "a", role: "assistant", parts: [ask(question)] });
+    expect(howSteps([], m("이어서 물어보기"))).toEqual([]);
+    expect(howSteps([], m("지금 상태가 어떤가요?")).length).toBe(1);
+  });
+
   it("고정 글(키 없음 문장)의 검사 결과는 단계로 안 보인다", () => {
     const m: UIMessage = {
       id: "a",

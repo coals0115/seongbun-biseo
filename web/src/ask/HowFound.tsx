@@ -84,7 +84,10 @@ export function howSteps(progress: Progress[], message: UIMessage | undefined): 
       else steps.push([label, kind, d]);
       continue;
     }
-    if (part.type === "data-ask") steps.push(["상태를 먼저 물었어요", "llm", "상태마다 할 일이 달라요"]);
+    // 답 뒤의 「이어서 물어보기」 버튼(chat/prompts.ts NEXT_QUESTION)은 찾는 단계가 아니다
+    if (part.type === "data-ask" && dataOf<{ question: string }>(part, "ask")?.question !== "이어서 물어보기") {
+      steps.push(["상태를 먼저 물었어요", "llm", "상태마다 할 일이 달라요"]);
+    }
     if (part.type === "data-care") steps.push(["상태에 맞는 할 일을 찾았어요", "db", "할 일 순서와 하지 말 것"]);
     const g = dataOf<GroundData>(part, "ground");
     if (!g || g.preamble || g.empty || g.fixed || fixed.has(g.draftId)) continue;

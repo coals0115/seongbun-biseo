@@ -1,8 +1,8 @@
 // chat 함수 경로별 스모크.
 // 로컬: `supabase start` 와 `supabase functions serve chat` 이 떠 있어야 한다. URL·키는 `supabase status` 에서 읽는다.
 // 클라우드: `--remote` 와 SUPABASE_URL·SUPABASE_ANON_KEY 를 그 셸에만 준다(docs/deploy.md 7단계). 익명 사용자 1명이 생긴다.
-// (a) JWT 없이 → 401 (b) 처방약 → 피부과 안내 글 (c) 「턱에 뭐가 났어요」 → data-ask 선택지 4개 이상
-// (d) 셸에 NVIDIA_API_KEY 가 있거나 `--tools` 일 때만: 「나이아신아마이드 세럼 싼 거」 → findProducts 도구 결과와 finish.
+// (a) JWT 없이 → 401 (b) 처방약 → 피부과 안내 글 (c) 「안녕」 → 고정 안내 글
+// (d) 셸에 NVIDIA_API_KEY 가 있거나 `--tools` 일 때만: 「나이아신아마이드 세럼 추천해 줘」 → 도구 호출, 고른 제품 카드, finish.
 //     클라우드는 키가 함수 비밀값에 있으므로 `--remote --tools` 로 돌린다. 키는 출력하지 않는다
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { isLocalUrl, localStackEnv } from "./lib/env.ts";
@@ -83,28 +83,25 @@ const passed: string[] = [];
   passed.push("derm");
 }
 
-// (c) 트러블 → 되묻기
+// (c) 인사 → 모델 없이 고정 안내
 {
-  const r = await ask("턱에 뭐가 났어요", jwt);
+  const r = await ask("안녕", jwt);
   if (!r.res.ok) fail(`(c) HTTP ${r.res.status}`, r.raw);
-  const askPart = r.events.find((e) => e.type === "data-ask");
-  const options = askPart?.data?.data?.options ?? [];
-  if (options.length < 4) fail(`(c) data-ask 선택지가 4개 미만: ${JSON.stringify(r.types)}`, r.raw);
-  console.log(`(c) ask ${r.ms}ms 선택지 ${options.length}개: ${options.join(" / ")}`);
-  passed.push("ask");
+  if (!r.text.includes("성분 비서는")) fail(`(c) 고정 안내가 없다: ${JSON.stringify(r.types)}`, r.raw);
+  console.log(`(c) hello ${r.ms}ms ${r.bytes}B`);
+  passed.push("hello");
 }
 
-// (d) 키가 있을 때만 도구 길
+// (d) 키가 있을 때만 모델 길: 읽기 → 도구 → 답 → 확인 → 조립
 if (withTools) {
-  const r = await ask("나이아신아마이드 세럼 싼 거", jwt);
+  const r = await ask("나이아신아마이드 세럼 추천해 줘", jwt);
   if (!r.res.ok) fail(`(d) HTTP ${r.res.status}`, r.raw);
-  const callIds = new Set(
-    r.events.filter((e) => e.type === "tool-input-available" && e.toolName === "findProducts").map((e) => e.toolCallId),
-  );
-  const output = r.events.find((e) => e.type === "tool-output-available" && callIds.has(e.toolCallId));
-  if (!output) fail(`(d) findProducts 의 tool-output-available 이 없다: ${JSON.stringify(r.types)}`, r.raw);
-  if (!r.types.includes("finish")) fail("(d) finish 가 없다", r.raw);
-  console.log(`(d) tools ${r.ms}ms ${r.bytes}B`);
+  const used = r.events.filter((e) => e.type === "tool-input-available").map((e) => e.toolName);
+  if (!used.length) fail(`(d) 도구를 부르지 않았다: ${JSON.stringify(r.types)}`, r.raw);
+  if (!r.types.includes("tool-output-available")) fail(`(d) 고른 제품 카드가 없다: ${JSON.stringify(r.types)}`, r.raw);
+  if (!r.types.includes("data-ground") || !r.types.includes("finish")) fail("(d) data-ground·finish 가 없다", r.raw);
+  console.log(`(d) tools ${r.ms}ms ${r.bytes}B 도구: ${used.join(", ")}`);
+  console.log(r.text);
   passed.push("tools");
 } else {
   console.log("(d) 건너뜀: 이 셸에 NVIDIA_API_KEY 가 없고 --tools 도 없다");
