@@ -1,6 +1,6 @@
 // 띄워 둔 화면(기본 http://localhost:5199)에 scripts/eval/tone-cases.json 의 대화를 실제로 물어보고 채점한다.
 // 실행: node web/e2e/tone-eval.mjs
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
 const BASE = process.env.TONE_URL ?? "http://localhost:5199";
@@ -42,7 +42,7 @@ async function runConversation(turns, n) {
     if (t.card === false && card) fails.push("근거 칸이 또 붙음");
     for (const re of t.all ?? []) if (!new RegExp(re).test(text)) fails.push(`없음 /${re}/`);
     for (const re of t.none ?? []) if (new RegExp(re).test(text)) fails.push(`있으면 안 됨 /${re}/`);
-    out.push({ q: t.q, text, fails, trace, sec: (Date.now() - at) / 1000 });
+    out.push({ conv: n + 1, q: t.q, ref: t.ref, text, fails, trace, sec: (Date.now() - at) / 1000 });
   }
   await context.close();
   return { n, out };
@@ -50,6 +50,8 @@ async function runConversation(turns, n) {
 
 const results = await Promise.all(cases.map(runConversation));
 await browser.close();
+// 모델 채점(web/e2e/tone-judge.mjs)이 읽는 결과 파일
+if (process.env.TONE_OUT) writeFileSync(process.env.TONE_OUT, JSON.stringify(results.flatMap((r) => r.out), null, 1));
 let pass = 0, total = 0, secs = 0;
 for (const { n, out } of results) {
   console.log(`\n=== 대화 ${n + 1}`);
