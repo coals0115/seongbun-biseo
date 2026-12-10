@@ -1,4 +1,4 @@
-// 톤 고민 대화: 계획(되묻기·검색) → 근거 검색 → 번호 단 근거로 답 → 근거 대조(한 번 다시 쓰기).
+// 톤 고민 대화: 계획(되묻기·검색) → 근거 모으기 → 번호 단 근거로 답 → 근거 대조(한 번 다시 쓰기).
 // 근거가 없으면 답 모델을 부르지 않는다. 판정·제품 순서는 코드가 한다.
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
@@ -7,7 +7,6 @@ import type { RunnableConfig } from "@langchain/core/runnables";
 import { z } from "zod";
 import { compareValue } from "../../_shared/core/mod.ts";
 import type { Product, RuleId } from "../../_shared/core/mod.ts";
-import type { Embedder } from "../lib/embed.ts";
 import { logError } from "../lib/log.ts";
 import { toHaeyo } from "../lib/haeyo.ts";
 import { wrapData } from "../prompts.ts";
@@ -60,9 +59,11 @@ const ANSWER_PROMPT = [
   "화장품 성분 비서의 답 담당이다. 아래 번호 붙은 근거만 읽고 마지막 질문에 답한다. 사용자는 광고를 못 믿어서 근거 있는 것만 알고 싶어 한다.",
   "- 첫 문장에서 물은 것에 바로 답한다(맞아요, 아니에요, 이렇게 하면 돼요). 그다음 이유나 할 일을 쉬운 말로 한두 문장. 모두 세 문장을 넘기지 않는다.",
   "- 사용자가 갈래를 고른 말(누런 느낌, 얼굴이 어두움, 거칠고 푸석함)이면 무엇을 해 보면 되는지 답한다.",
+  "- 이번에 물은 것만 답한다. 앞 답에서 이미 말한 처방은 다시 말하지 않는다(횟수를 물으면 횟수만).",
   "- 근거의 문장을 베끼지 말고 자기 말로 쓴다. 근거에 없는 수치, 빈도, 효과, 주의를 만들지 않는다.",
+  "- 수치와 기간, 그것이 붙은 조건(언제, 무엇에서)은 근거에 적힌 뜻 그대로 옮긴다.",
   "- 연구 설명(몇 명, 대상, 설계, 회사 이름)은 쓰지 않는다. 화면이 따로 보여 준다.",
-  "- 근거가 질문의 일부에만 답하면 found 는 partial 로 하고, 모르는 부분은 못 찾았다고 말한다. 전혀 없으면 found 는 no.",
+  "- 근거가 질문의 일부에만 답하면 found 는 partial 로 하고, 모르는 부분은 못 찾았다고 말한다. 관련 근거가 하나라도 있으면 그것으로 답하고, 전혀 없을 때만 found 는 no.",
   "- sources 에는 답에 실제로 쓴 근거 번호만 넣는다.",
   "- branch: 이번 답이 사용자가 고른 갈래의 첫 처방이면 그 갈래(dark 어두움, yellow 누런기, rough 거칠음), 그 밖에는 none.",
   STYLE,
@@ -95,57 +96,34 @@ export interface ToneDeps {
   ctx: ToolCtx;
 }
 
-function cosine(a: number[], b: number[]): number {
-  let dot = 0, na = 0, nb = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    na += a[i] * a[i];
-    nb += b[i] * b[i];
-  }
-  return dot / (Math.sqrt(na * nb) || 1);
-}
-
-// 항목 임베딩은 임베더마다 한 번. 실패하면 캐시에서 뺀다
-const vectors = new WeakMap<Embedder, Promise<number[][]>>();
-const ITEM_K = 4;
 const DOC_K = 3;
 const DOC_CHARS = 600;
 
-/** 톤 근거 항목(함수 안 벡터 검색)과 기존 근거 문서(DB 벡터 검색)를 함께 찾는다 */
+/** 톤 근거 항목은 전부(10개라 고를 필요가 없다), 기존 근거 문서는 DB 벡터 검색으로 몇 건만 */
 export async function retrieve(ctx: ToolCtx, query: string): Promise<Source[]> {
-  const items = (async () => {
-    let p = vectors.get(ctx.embed);
-    if (!p) {
-      p = ctx.embed(TONE_EVIDENCE.map((e) => `${e.title}\n${e.content}`), "passage");
-      p.catch(() => vectors.delete(ctx.embed));
-      vectors.set(ctx.embed, p);
-    }
-    const [vecs, [q]] = await Promise.all([p, ctx.embed([query], "query")]);
-    return TONE_EVIDENCE.map((e, i) => ({ e, s: cosine(q, vecs[i]) })).sort((a, b) => b.s - a.s).slice(0, ITEM_K).map((x): Source => x.e);
-  })().catch((e) => {
-    logError("tool_error", e, { tool: "toneEvidence" });
-    return [] as Source[];
-  });
-  const docs = searchEvidence(ctx, { query })
+  const docs = await searchEvidence(ctx, { query })
     .then((r) => r.hits.slice(0, DOC_K).map((h): Source => ({ title: h.title, content: h.content.slice(0, DOC_CHARS), url: h.url })))
     .catch((e) => {
       logError("tool_error", e, { tool: "toneDocs" });
       return [] as Source[];
     });
-  const [a, b] = await Promise.all([items, docs]);
-  return [...a, ...b];
+  return [...TONE_EVIDENCE, ...docs];
 }
 
 const numbered = (sources: Source[]): string => sources.map((s, i) => `[${i + 1}] ${s.title}\n${s.content}`).join("\n\n");
 
+/** 모델에 보내는 대화: 앞 5턴과 이번 질문 */
+export const HISTORY_MESSAGES = 11;
+
 /** handoff 면 null(기존 길). 근거가 없거나 대조를 두 번 못 넘으면 못 찾았다고 답한다 */
 export async function runTone(deps: ToneDeps, messages: BaseMessage[], config?: RunnableConfig): Promise<ToneResult | null> {
-  const talk = messages.filter((m) => m.getType() !== "system");
+  const all = messages.filter((m) => m.getType() !== "system");
+  const talk = all.slice(-HISTORY_MESSAGES);
   const quiet = { tags: ["nostream"] };
   const planner = deps.checker.withStructuredOutput(planSchema).withConfig(quiet);
   const plan = await planner.invoke([new SystemMessage(PLAN_PROMPT), ...talk], config) as z.infer<typeof planSchema>;
   if (plan.action === "handoff") return null;
-  const answered = talk.some((m) => m.getType() === "ai" && !String(m.content).trim().endsWith("?"));
+  const answered = all.some((m) => m.getType() === "ai" && !String(m.content).trim().endsWith("?"));
   if (plan.action === "ask" && !answered) {
     const question = plan.question.trim();
     const text = (question ? plan.text.replace(question, "") : plan.text).trim();

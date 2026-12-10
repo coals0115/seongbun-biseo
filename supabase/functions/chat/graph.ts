@@ -64,7 +64,7 @@ import { ToolNode } from "@langchain/langgraph/prebuilt";
 import { z } from "zod";
 import { ASK_OPTIONS } from "../_shared/core/mod.ts";
 import type { CareState } from "../_shared/core/mod.ts";
-import { asksAboutService, dermReasonOf, readAskAnswer, safetyRoute, useAsk } from "./router.ts";
+import { asksAboutService, dermReasonOf, readAskAnswer, safetyRoute, asksDermVisit, useAsk } from "./router.ts";
 import type { DermReason, Route, UseAsk } from "./router.ts";
 import { careFor, checkIngredients, inciListOf, ingredientUse, josa, makeTools, spokenIngredients } from "./tools.ts";
 import type { ToolCtx } from "./tools.ts";
@@ -818,14 +818,16 @@ export function buildGraph(deps: GraphDeps) {
     const pasted = inciListOf(lastUser) ?? undefined;
     try {
       const r = await deps.route(msgs);
-      if (r.route === "derm") {
+      // 톤 대화 중에 피부과에 가면 되는지만 물은 것은 분류 모델이 derm 을 내도 톤 대화가 답한다. 안전 규칙에 걸리면 안내가 먼저다
+      const dermVisit = r.route === "derm" && asksDermVisit(lastUser) && !safetyRoute(lastUser) && isToneTalk(msgs);
+      if (r.route === "derm" && !dermVisit) {
         config.writer?.({ type: "progress", data: { step: "classify", route: r.route, layer: r.layer } });
         return { route: r.route, state: undefined, reason: reasonOf(), pasted: undefined };
       }
       // 성분을 언제 쓰나·같이 써도 되나: 지시어(그거)를 앞 대화로 풀어 정해 둔 규칙으로 답한다(인사·안내 길은 건드리지 않는다)
       const onProduct = s.messages.some((m) => m.id === "screen-context" && /지금 보는 제품/.test(textOf(m)));
       const use = pasted || r.route === "other" ? null : useAsk(msgs, { onProduct });
-      const route: Route = pasted ? "product" : use ? "routine" : r.route;
+      const route: Route = pasted ? "product" : use ? "routine" : dermVisit ? "evidence" : r.route;
       config.writer?.({ type: "progress", data: { step: "classify", route, layer: use ? 1 : r.layer } });
       const tone = !pasted && !use && isToneTalk(msgs);
       return { route, state: pasted || use ? undefined : r.state, pasted, use: use ?? undefined, toneTalk: tone };

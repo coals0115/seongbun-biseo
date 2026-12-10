@@ -46,6 +46,11 @@ const SYMPTOM_NEGATED = new RegExp(
 // 피부과에 가기 전·가는 대신 쓸 것을 찾는 말은 진료 중이라는 말이 아니다
 const DERM_VISIT_PLAN = /피부과\s*(에|를)?\s*가면\s*(돼|되|될|해결|나을|좋)|피부과\s*(에)?\s*(가기|가는|갈)\s*(전|대신|것\s*말고)|피부과\s*(안|까지\s*안)\s*(가도|가고)/g;
 
+/** 「피부과 가면 돼?」처럼 가야 하는지만 묻는 말 */
+export function asksDermVisit(text: string): boolean {
+  return text.normalize("NFC").search(DERM_VISIT_PLAN) >= 0;
+}
+
 const RET_SA = "레티놀|레티노이드|레티날|레틴알|트레티노인|아다팔렌|살리실산|살리실릭|bha";
 const PREG = "임신|임산부|임부|수유|모유";
 const BABY = "아기|신생아|영아|영유아|유아|갓난";

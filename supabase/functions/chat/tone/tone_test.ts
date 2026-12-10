@@ -5,7 +5,24 @@ import { fakeEmbedder } from "../lib/embed.ts";
 import { ScriptedChatModel } from "../lib/scripted_model.ts";
 import { memoryStore } from "../lib/store.ts";
 import type { ToolCtx } from "../tools.ts";
-import { BRANCH_PRODUCT, isToneTalk, NOT_FOUND_TEXT, pickProducts, runTone, toneData } from "./tone.ts";
+import { TONE_EVIDENCE } from "./evidence.ts";
+import { BRANCH_PRODUCT, HISTORY_MESSAGES, isToneTalk, NOT_FOUND_TEXT, pickProducts, retrieve, runTone, toneData } from "./tone.ts";
+
+Deno.test("톤 근거 항목은 임베딩이 실패해도 전부 같은 순서로 넣는다", async () => {
+  const broken = { ...ctx(), embed: () => Promise.reject(new Error("시간 초과")) };
+  assertEquals((await retrieve(broken, "누런기")).map((s) => s.title), TONE_EVIDENCE.map((e) => e.title));
+});
+
+Deno.test("모델에는 최근 5턴과 이번 질문만 간다", async () => {
+  const long = Array.from({ length: 21 }, (_, i) => i % 2 ? new AIMessage(`답 ${i}`) : new HumanMessage(`질문 ${i}`));
+  const d = deps([answer({})], [plan({}), json({ ok: true, problem: "" })]);
+  await runTone(d, long);
+  for (const call of [d.checker.received[0], d.model.received[0]]) {
+    const talked = call.filter((m) => m.getType() !== "system");
+    assertEquals(talked.length, HISTORY_MESSAGES);
+    assertEquals(talked.at(-1)!.content, "질문 20");
+  }
+});
 
 const u = (text: string) => ({ role: "user", text });
 const json = (x: unknown) => new AIMessage(JSON.stringify(x));

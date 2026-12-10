@@ -1278,3 +1278,16 @@ Deno.test("톤 대화에서 handoff 면 에이전트로 넘어간다", async () 
   assertEquals(r.custom.some((c) => c.type === "tone"), false);
   assertEquals(r.model.calls, 1);
 });
+
+Deno.test("톤 대화에서 「피부과 가면 돼?」는 분류가 derm 이어도 톤 대화가 답하고, 처방약은 그대로 안내한다", async () => {
+  const history = [new HumanMessage("하얘지고 싶어"), new AIMessage("어느 쪽에 가까워요?")];
+  const ask = await run({
+    route: () => Promise.resolve({ route: "derm", layer: 3 }),
+    history,
+    text: "피부과 가면 돼?",
+    checker: [plan({ action: "ask", text: "시술은 다루지 않아요.", question: "어느 쪽에 가까워요?", options: ["a", "b", "c"] })],
+  });
+  assertEquals(ask.custom.some((c) => c.type === "tone"), true);
+  const drug = await run({ route: fixed("derm"), history, text: "트레티노인 처방받으러 피부과 가면 돼?" });
+  assertEquals(drug.custom.some((c) => c.type === "tone"), false);
+});
