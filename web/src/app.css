@@ -578,7 +578,17 @@ a{color:inherit;text-underline-offset:3px}
 
 /* v2: 첫 화면이 채팅 */
 .chat-page{display:flex;flex-direction:column;gap:12px}
-.chat-page .sugg button{background:var(--card);box-shadow:inset 0 0 0 1px var(--fill2)}
+.chat-page>div{background:none;border-radius:0;padding:0}
+.chat-page>.msg.bot{background:var(--fill);border-radius:20px 20px 20px 6px;padding:12px 14px}
+.chat-page>.msg.me{background:var(--accent);border-radius:20px 20px 6px 20px;padding:10px 14px}
+.chat-page .sugg{gap:8px;margin:0}
+.chat-page .sugg button,.chat-page .sugg button:first-child{background:var(--card);box-shadow:inset 0 0 0 1px var(--fill2);border:0;border-radius:12px;padding:12px 14px}
 .chat-page .sugg button:disabled{opacity:.5}
 .tone-card{display:flex;flex-direction:column;gap:8px}
 .tone-card summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14.5px;font-weight:600}
+
+/* 도구 카드의 제품 줄: 가격이 설명 줄에 겹치지 않게 아래 줄로 내린다 */
+.tool-card .row .tx{grid-row:1;align-self:start}
+.tool-card .row .tx+.pr{grid-row:2}
+.tool-card .row .art{grid-row:1 / span 2}
+.chat-page .msg.bot,.chat-page>.msg.bot{background:var(--card)}

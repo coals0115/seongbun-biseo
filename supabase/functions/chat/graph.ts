@@ -86,7 +86,7 @@ import {
 } from "./prompts.ts";
 import { logError } from "./lib/log.ts";
 import { TONE_CARDS } from "./tone/cards.ts";
-import { isToneTalk, pickProducts, runTone, toneData } from "./tone/tone.ts";
+import { isToneTalk, pickProducts, runTone, SERUM_CATS, toneData } from "./tone/tone.ts";
 import type { ToneProducts } from "./tone/tone.ts";
 
 export const RECURSION_LIMIT = 12;
@@ -891,7 +891,9 @@ export function buildGraph(deps: GraphDeps) {
     let products: ToneProducts | undefined;
     if (card?.product) {
       try {
-        products = pickProducts(await deps.ctx.store.productsWithInci([card.product.inci]), card, deps.ctx.rules);
+        const inci = [card.product.inci];
+        const found = await Promise.all(SERUM_CATS.map((cat) => deps.ctx.store.productsWithInci(inci, cat)));
+        products = pickProducts(found.flat(), card, deps.ctx.rules);
       } catch (e) {
         logError("tool_error", e, { tool: "toneProducts" });
       }

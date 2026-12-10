@@ -60,8 +60,8 @@ export function TonePart({ d, onPick, disabled }: { d: ToneData; onPick: (label:
                 <details>
                   <summary>제품 가성비로 보기</summary>
                   <div className="tool-card">
-                    <p className="note">세럼·에센스·앰플을 ml당 가격이 싼 순서로 보여 드려요.</p>
-                    <List label="5% 이상이 적힌 제품" rows={p.confirmed} total={p.confirmedTotal} />
+                    <p className="note">세럼·에센스·앰플 중에서 ml당 가격이 싼 순서로 보여 드려요.</p>
+                    <List label="5% 이상이 적힌 제품 · 연구와 같은 5% 먼저" rows={p.confirmed} total={p.confirmedTotal} />
                     <List label="기능성 표시만 있는 제품 · 정확한 함량 모름" rows={p.functional} total={p.functionalTotal} />
                     {p.confirmed.some((r) => r.outOfRange) ? <p className="note">* 이 함량으로 한 연구 없음</p> : null}
                     {!p.confirmed.length && !p.functional.length ? <p className="note">내 기준에 맞는 제품을 찾지 못했어요.</p> : null}

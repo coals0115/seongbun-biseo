@@ -19,6 +19,8 @@ Deno.test("톤 대화 감지: 톤 말이 있으면, 이어지는 답도. 자국�
 Deno.test("연구 설명과 카드에 없는 수치는 걸리고, 카드의 5%·12주는 통과한다", () => {
   assertEquals(badSentences("나이아신아마이드 5%를 써 보세요. 12주는 지켜봐야 해요.", ""), []);
   assertEquals(badSentences("여성 50명이 발랐어요.", "").length, 1);
+  assertEquals(badSentences("얼굴 반쪽씩 비교한 연구에서 더 줄었어요.", "").length, 1);
+  assertEquals(badSentences("확인된 성분은 나이아신아마이드뿐이에요.", "").length, 1);
   assertEquals(badSentences("10%를 4주만 쓰면 돼요.", "").length, 1);
 });
 
@@ -45,7 +47,8 @@ Deno.test("제품: 5% 이상이 적힌 것과 기능성 표시만 있는 것을 
   const p = pickProducts(Object.values(loadProducts()), TONE_CARDS.yellow, new Set());
   assert(p.confirmed.every((r) => Number(r.amount!.slice(0, -1)) >= 5));
   assert(p.functional.every((r) => r.amount!.startsWith("기능성")));
+  const order = (list: typeof p.confirmed) => list.map((r) => [Number(r.outOfRange), r.perMl!] as const);
   for (const list of [p.confirmed, p.functional]) {
-    assertEquals(list.map((r) => r.perMl), list.map((r) => r.perMl).toSorted((a, b) => a! - b!));
+    assertEquals(order(list), order(list).toSorted((a, b) => a[0] - b[0] || a[1] - b[1]));
   }
 });
