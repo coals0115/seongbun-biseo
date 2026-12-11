@@ -2,7 +2,7 @@
 
 화장품을 사기 전에 「이 성분, 나한테 괜찮나」를 **내가 정한 기준**으로 확인하고, 근거를 보여 주는 웹 서비스예요.
 
-- 서비스: https://seongbun-biseo.vercel.app
+- [스킨디깅 열기](https://seongbun-biseo.vercel.app)
 - 고급웹프로그래밍(2026-2학기) 기말 프로젝트
 - 에이전트 설계 문서: [docs/agent-design.md](docs/agent-design.md)
 
