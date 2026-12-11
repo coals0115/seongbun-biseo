@@ -1,4 +1,4 @@
-# 성분 비서 계획 5: 구글 연결·평가·배포 준비 Implementation Plan
+# 스킨디깅 계획 5: 구글 연결·평가·배포 준비 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

@@ -1,4 +1,4 @@
-// 성분 비서 그래프(docs/superpowers/specs/2026-12-11-user-pain-flow-design.md)
+// 스킨디깅 그래프(docs/superpowers/specs/2026-12-11-user-pain-flow-design.md)
 //
 //   질문 ─(코드)─ derm(처방약·심한 증상·임신·진단) / hello(인사·서비스 질문·키 없음)
 //        └ read(모델, 구조화 출력: 상황과 물은 것) ─ 무관한 말이면 hello

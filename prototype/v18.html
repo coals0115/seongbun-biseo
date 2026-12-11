@@ -1,4 +1,4 @@
-<title>성분 비서 프로토타입</title>
+<title>스킨디깅 프로토타입</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
@@ -701,7 +701,7 @@ function back(){route=hist.pop()||{v:'home'};render();}
 const BACK='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>';
 function setTop(title){top_.innerHTML='';
   if(title){top_.appendChild(h('button',{class:'back',type:'button','aria-label':'뒤로',on:back},BACK));top_.appendChild(h('div',{class:'ttl'},title));}
-  else top_.appendChild(h('div',{class:'logo'},'<span>INCI</span> · 성분 비서'));
+  else top_.appendChild(h('div',{class:'logo'},'<span>INCI</span> · 스킨디깅'));
   top_.appendChild(h('span',{class:'example'},'PROTOTYPE · 올리브영 11-22'));}
 function sec(label,btn){const e=h('div',{class:'eyebrow'},`<span>${label}</span>`);if(btn)e.appendChild(h('button',{type:'button',on:btn[1]},btn[0]));return e;}
 function row(k,o={}){const p=P[k],j=judge(k);

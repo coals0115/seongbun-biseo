@@ -65,7 +65,7 @@ export async function readLabel(file: Blob): Promise<string> {
   }
   const body = await res.json().catch(() => null) as { text?: string; error?: string; code?: string } | null;
   if (!res.ok) {
-    console.warn("[성분 비서] 사진 읽기 오류:", res.status, String(body?.error ?? "").slice(0, 200));
+    console.warn("[스킨디깅] 사진 읽기 오류:", res.status, String(body?.error ?? "").slice(0, 200));
     throw new Error(labelErrorText(res.status, body?.code));
   }
   if (!body?.text) throw new Error(PHOTO_FAIL);

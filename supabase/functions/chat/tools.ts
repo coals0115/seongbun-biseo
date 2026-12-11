@@ -722,7 +722,7 @@ export interface CheckIngredientsResult {
   rulesOn: number;
 }
 
-/** 사용자가 붙여 넣은 전성분 글을 사용자 기준으로 판정한다. 성분 비서에 없는 제품에 쓴다 */
+/** 사용자가 붙여 넣은 전성분 글을 사용자 기준으로 판정한다. 스킨디깅에 없는 제품에 쓴다 */
 export function checkIngredients(
   ctx: ToolCtx,
   { text }: { text: string },
@@ -1225,7 +1225,7 @@ export function makeTools(ctx: ToolCtx): StructuredToolInterface[] {
     tool(wrap("checkIngredients", (i: { text: string }) => checkIngredients(ctx, i)), {
       name: "checkIngredients",
       description:
-        "사용자가 붙여 넣은 전성분 글(쉼표로 구분된 성분 목록)을 사용자 기준으로 판정한다. 성분 비서에 없는 제품의 전성분을 받았을 때 쓴다. 판정(level)과 걸린 성분(found)을 그대로 옮긴다",
+        "사용자가 붙여 넣은 전성분 글(쉼표로 구분된 성분 목록)을 사용자 기준으로 판정한다. 스킨디깅에 없는 제품의 전성분을 받았을 때 쓴다. 판정(level)과 걸린 성분(found)을 그대로 옮긴다",
       schema: z.object({ text: z.string().describe("전성분 글 원문 그대로") }),
     }),
     tool(

@@ -87,7 +87,7 @@ const passed: string[] = [];
 {
   const r = await ask("안녕", jwt);
   if (!r.res.ok) fail(`(c) HTTP ${r.res.status}`, r.raw);
-  if (!r.text.includes("성분 비서는")) fail(`(c) 고정 안내가 없다: ${JSON.stringify(r.types)}`, r.raw);
+  if (!r.text.includes("스킨디깅은")) fail(`(c) 고정 안내가 없다: ${JSON.stringify(r.types)}`, r.raw);
   console.log(`(c) hello ${r.ms}ms ${r.bytes}B`);
   passed.push("hello");
 }

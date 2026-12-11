@@ -26,7 +26,7 @@ interface DetailRow {
 const readJsonl = <T>(path: string): T[] =>
   Deno.readTextFileSync(path).split("\n").filter(Boolean).map((l) => JSON.parse(l) as T);
 
-/** 올리브영 카테고리 → 성분 비서 종류. 더모 코스메틱처럼 섞인 카테고리는 null(이름으로 정한다) */
+/** 올리브영 카테고리 → 스킨디깅 종류. 더모 코스메틱처럼 섞인 카테고리는 null(이름으로 정한다) */
 export const CAT_BY_SOURCE: Record<string, string | null> = {
   "스킨/토너": "토너",
   "에센스/세럼/앰플": "세럼",

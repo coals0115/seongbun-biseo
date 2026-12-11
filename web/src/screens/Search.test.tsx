@@ -299,15 +299,15 @@ describe("링크", () => {
   it("상품 번호만 넣어도(소문자여도) 그 제품으로 간다", () => {
     expect(at(renderSearch("/search?q=a000000000003"))).toBe("/product/A000000000003");
   });
-  it("성분 비서에 없는 상품 주소면 전성분으로 확인하라고 알린다", () => {
+  it("스킨디깅에 없는 상품 주소면 전성분으로 확인하라고 알린다", () => {
     const r = renderSearch(search("https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A999999999999"));
-    r.getByText("아직 성분 비서에 없는 제품이에요. 상세페이지의 전성분을 복사해 붙여 넣으면 바로 확인해요.");
+    r.getByText("아직 스킨디깅에 없는 제품이에요. 상세페이지의 전성분을 복사해 붙여 넣으면 바로 확인해요.");
     r.getByRole("button", { name: "전성분으로 확인하기" });
   });
   it("상품 번호를 읽을 수 없는 링크에는 「없는 제품」이 아니라 찾을 수 있는 주소를 알려 준다", () => {
     const { getByText, queryByText } = renderSearch(search("https://oy.run/abc"));
     getByText(/상품 번호가 든 올리브영 주소\(goodsNo=…\)만 찾을 수 있어요/);
-    expect(queryByText(/아직 성분 비서에 없는 제품/)).toBeNull();
+    expect(queryByText(/아직 스킨디깅에 없는 제품/)).toBeNull();
   });
 });
 

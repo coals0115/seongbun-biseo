@@ -63,7 +63,7 @@ export default function Product() {
             ? <p className="note">{loading ? "제품을 불러오는 중이에요." : "제품을 불러오지 못했어요. 새로고침해 주세요."}</p>
             : (
               <section className="pend" aria-label="없는 제품">
-                <h2>아직 성분 비서에 없는 제품이에요</h2>
+                <h2>아직 스킨디깅에 없는 제품이에요</h2>
                 <p>전성분은 상자에 적힌 성분 전체 목록이에요. 사진으로 찍거나 붙여 넣으면 바로 확인할 수 있어요.</p>
                 <div className="pend-acts">
                   <button type="button" className="btn-line main" onClick={() => navigate("/check")}>전성분으로 확인하기</button>

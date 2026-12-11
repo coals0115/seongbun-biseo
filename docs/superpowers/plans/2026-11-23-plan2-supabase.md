@@ -1,4 +1,4 @@
-# 성분 비서 계획 2: Supabase 표·데이터·Edge Function 런타임 Implementation Plan
+# 스킨디깅 계획 2: Supabase 표·데이터·Edge Function 런타임 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -192,7 +192,7 @@ Deno.test("차원이 2048 이 아니면 멈춘다", async () => {
 
 **Interfaces:**
 - Produces:
-  - `POST /functions/v1/chat` 본문 `{ messages: UIMessage[] }` → AI SDK UI 메시지 스트림(SSE). 이 계획에서는 LLM 없이: LangGraph `StateGraph(MessagesAnnotation)`에 노드 하나가 `config.writer({ type: "data-progress", data: { step: "ready" } })`를 보내고 `AIMessage("성분 비서 런타임 확인")`을 돌려준다. `toBaseMessages` → `graph.stream(…, { streamMode: ["values","messages","custom"] })` → `toUIMessageStream` → `createUIMessageStreamResponse`
+  - `POST /functions/v1/chat` 본문 `{ messages: UIMessage[] }` → AI SDK UI 메시지 스트림(SSE). 이 계획에서는 LLM 없이: LangGraph `StateGraph(MessagesAnnotation)`에 노드 하나가 `config.writer({ type: "data-progress", data: { step: "ready" } })`를 보내고 `AIMessage("스킨디깅 런타임 확인")`을 돌려준다. `toBaseMessages` → `graph.stream(…, { streamMode: ["values","messages","custom"] })` → `toUIMessageStream` → `createUIMessageStreamResponse`
   - `deno.json` import map: `@langchain/langgraph`, `@langchain/core`, `@ai-sdk/langchain`, `ai`, `zod`의 정확한 버전(`npm view <pkg> version`으로 지금 버전을 적는다)
   - 함수 환경변수 `LANGSMITH_CONFIG_FILE=/tmp/langsmith.json`(설계 5.7 해결책 1). 로컬은 `supabase/functions/.env`(gitignore)
   - `scripts/smoke-chat.ts`: 로컬 함수에 「안녕」을 보내 받은 SSE에서 `start`, `data-progress`, `text-delta`(본문에 「런타임 확인」), `finish`가 모두 왔는지 확인하고, 하나라도 없으면 종료 코드 1

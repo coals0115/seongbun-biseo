@@ -65,11 +65,11 @@ const CONCERN_IDS_ORDER = Object.keys(CONCERN) as ConcernId[];
 
 /** 서버가 근거 정리의 출처로 주는 우리 서비스 주소(운영 주소 또는 지금 열린 주소) */
 const OWN_HOST = /^seongbun-biseo[.-]/;
-/** 출처 링크에 보일 글자: 주소 전체 대신 사이트 이름(pubmed.ncbi.nlm.nih.gov). 우리 서비스의 근거 정리는 「성분 비서에서 보기」 */
+/** 출처 링크에 보일 글자: 주소 전체 대신 사이트 이름(pubmed.ncbi.nlm.nih.gov). 우리 서비스의 근거 정리는 「스킨디깅에서 보기」 */
 function linkLabel(url: string): string {
   try {
     const host = new URL(url).hostname.replace(/^www\./, "");
-    return OWN_HOST.test(host) || host === window.location.hostname ? "성분 비서에서 보기" : host;
+    return OWN_HOST.test(host) || host === window.location.hostname ? "스킨디깅에서 보기" : host;
   } catch {
     return url;
   }
@@ -80,7 +80,12 @@ function linkLabel(url: string): string {
  * 줄 머리의 `#` 제목 기호는 뗀다. 나머지는 글자 그대로(HTML 로 해석하지 않는다).
  */
 export function InlineText({ line }: { line: string }) {
-  const text = line.replace(/^\s*#{1,6}\s+/, "");
+  // 이전 대화를 불러왔을 때도 저장된 비서 답변의 서비스명은 현재 이름으로 표시한다.
+  const text = line.replace(/^\s*#{1,6}\s+/, "")
+    .replace(/성분 비서가/g, "스킨디깅이")
+    .replace(/성분 비서는/g, "스킨디깅은")
+    .replace(/성분 비서를/g, "스킨디깅을")
+    .replace(/성분 비서/g, "스킨디깅");
   const out: ReactNode[] = [];
   const re = /\*\*([^*]+)\*\*|(https:\/\/[^\s)）]+)/g;
   let last = 0;
@@ -417,7 +422,7 @@ function ToolBody({ name, output, onOpen }: { name: string; output: unknown; onO
     );
   }
   if (name === "getProduct") {
-    if (o.notFound) return <p className="note">그 제품은 아직 성분 비서에 없어요. 전성분을 붙여 넣으면 바로 확인해요.</p>;
+    if (o.notFound) return <p className="note">그 제품은 아직 스킨디깅에 없어요. 전성분을 붙여 넣으면 바로 확인해요.</p>;
     const p = rowOf(o.product);
     if (!p) return <p className="note">{TOOL_BROKEN}</p>;
     return (

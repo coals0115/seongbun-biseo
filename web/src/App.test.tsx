@@ -96,12 +96,12 @@ describe("아래 탭", () => {
 
 describe("브라우저 탭 제목과 물어보기 맥락", () => {
   it("새 화면 이름을 쓴다", () => {
-    expect(titleOf("/shelf")).toBe("내 루틴 · 성분 비서");
-    expect(titleOf("/me")).toBe("내 피부 · 성분 비서");
-    expect(titleOf("/concern/acne")).toBe("고민 · 성분 비서");
-    expect(titleOf("/concern")).toBe("고민 · 성분 비서");
-    expect(titleOf("/start")).toBe("시작하기 · 성분 비서");
-    expect(titleOf("/ops")).toBe("운영 현황 · 성분 비서");
+    expect(titleOf("/shelf")).toBe("내 루틴 · 스킨디깅");
+    expect(titleOf("/me")).toBe("내 피부 · 스킨디깅");
+    expect(titleOf("/concern/acne")).toBe("고민 · 스킨디깅");
+    expect(titleOf("/concern")).toBe("고민 · 스킨디깅");
+    expect(titleOf("/start")).toBe("시작하기 · 스킨디깅");
+    expect(titleOf("/ops")).toBe("운영 현황 · 스킨디깅");
     expect(titleOf("/")).toMatch(/사기 전에, 이 성분 나한테 괜찮은지부터/);
   });
   it("성분 화면은 근거 정리가 있는 성분일 때 그 주제를 맥락으로 넘긴다", () => {

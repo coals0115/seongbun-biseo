@@ -318,7 +318,7 @@ describe("제품 화면", () => {
 
   it("없는 제품이면 전성분으로 확인하는 길을 준다", () => {
     const { getByText, getByRole, container } = renderAt("/product/NOPE", "/product/:id", <Product />, fakeData());
-    getByText("아직 성분 비서에 없는 제품이에요");
+    getByText("아직 스킨디깅에 없는 제품이에요");
     getByRole("button", { name: "전성분으로 확인하기" });
     expect(container.querySelector(".bar")).toBeNull();
   });

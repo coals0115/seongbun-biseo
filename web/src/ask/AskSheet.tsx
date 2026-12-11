@@ -65,7 +65,7 @@ export function errorText(e: Error): string {
   } catch {
     // JSON 이 아니면 받은 글 그대로 콘솔에 남긴다
   }
-  console.warn("[성분 비서] 물어보기 오류:", statusCode, serverText.slice(0, 200));
+  console.warn("[스킨디깅] 물어보기 오류:", statusCode, serverText.slice(0, 200));
   if (statusCode === 413) return TOO_LONG_TEXT;
   if (statusCode === 401 || statusCode === 403) return "연결이 끊겼어요. 새로고침한 뒤 다시 보내 주세요.";
   if (statusCode === 429) return code === "limit_day" ? LIMIT_DAY_TEXT : LIMIT_10MIN_TEXT;
@@ -230,7 +230,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver, page
       turn.current = r.messages.filter((m) => m.role === "user").length;
       setResumed(r.store);
       setMessages(r.messages);
-    }).catch((e) => console.warn("[성분 비서] 지난 대화를 읽지 못했다:", e));
+    }).catch((e) => console.warn("[스킨디깅] 지난 대화를 읽지 못했다:", e));
     return () => {
       on = false;
     };

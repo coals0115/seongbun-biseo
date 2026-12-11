@@ -32,7 +32,7 @@ export function TopBar(
   }
   return (
     <div className="top" hidden={!home}>
-      {home ? <button type="button" className="logo" aria-label="성분 비서">성분 비서</button> : null}
+      {home ? <button type="button" className="logo" aria-label="스킨디깅">스킨디깅</button> : null}
       {home ? <span className="logo-tag">화장품 전성분을 내 기준으로 확인해요</span> : null}
     </div>
   );

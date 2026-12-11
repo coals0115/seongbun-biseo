@@ -68,7 +68,7 @@ Deno.test("serviceFrom 은 주제·같이 쓰기·처치·성분을 service 문�
   assertEquals(topic.text.includes("37.3% vs 위약 18.9% (출처: RCT 216명)"), true);
   assertEquals(docs[1].text.includes("판정: 근거 없음"), true);
   // 제목에 주장을 쓰지 않는다(출처 줄이 답과 반대 말처럼 읽힘)
-  assertEquals(docs[1].title, "같이 쓰기 근거: 비타민C + 나이아신아마이드 (성분 비서)");
+  assertEquals(docs[1].title, "같이 쓰기 근거: 비타민C + 나이아신아마이드 (스킨디깅)");
   assertEquals(docs[3].text, "라놀린: 보습 성분이에요. 근거 수준: 근거 거의 없음. (출처: Draelos 2006)");
 });
 

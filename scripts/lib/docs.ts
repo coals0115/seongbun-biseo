@@ -85,7 +85,7 @@ export function serviceFrom(d: ServiceData): SourceDoc[] {
     docs.push({
       id: `svc-topic-${id}`,
       kind: "service",
-      title: `${t.name} 근거 정리 (성분 비서)`,
+      title: `${t.name} 근거 정리 (스킨디깅)`,
       url: `${SITE}/topic/${id}`,
       pmid: null,
       text: `${t.name} (${t.alias})\n\n${t.line} 한 줄 판정: ${t.home[1]}.\n\n${rows.join("\n")}\n\n${t.sum}` +
@@ -98,7 +98,7 @@ export function serviceFrom(d: ServiceData): SourceDoc[] {
       id: `svc-combo-${c.id}`,
       kind: "service",
       // 제목에 주장(「같이 쓰면 안 된다」)을 그대로 쓰면 출처 줄이 답과 반대 말처럼 읽혀서 성분 이름만 둔다
-      title: `같이 쓰기 근거: ${d.ACTN[c.a] ?? c.a} + ${d.ACTN[c.b] ?? c.b} (성분 비서)`,
+      title: `같이 쓰기 근거: ${d.ACTN[c.a] ?? c.a} + ${d.ACTN[c.b] ?? c.b} (스킨디깅)`,
       // 같이 쓰기 근거는 화장대 화면의 같이 쓰기 카드가 보여 준다. 첫 화면 주소는 출처 링크로 쓸모가 없었다
       url: `${SITE}/shelf`,
       pmid: null,
@@ -111,7 +111,7 @@ export function serviceFrom(d: ServiceData): SourceDoc[] {
     docs.push({
       id: `svc-care-${id}`,
       kind: "service",
-      title: `트러블 처치: ${c.t} (성분 비서)`,
+      title: `트러블 처치: ${c.t} (스킨디깅)`,
       url: `${SITE}/care/${id}`,
       pmid: null,
       text: [`${c.t}: ${c.d}`, `할 일\n${steps}`, `하지 말 것: ${c.dont}`, asks && `약국·병원에 물어볼 것\n${asks}`, c.doctor]
@@ -122,7 +122,7 @@ export function serviceFrom(d: ServiceData): SourceDoc[] {
     docs.push({
       id: `svc-ing-${name}`,
       kind: "service",
-      title: `성분 설명: ${name} (성분 비서)`,
+      title: `성분 설명: ${name} (스킨디깅)`,
       url: `${SITE}/search?q=${encodeURIComponent(name)}`,
       pmid: null,
       text: `${name}: ${desc}${g ? ` 근거 수준: ${GRADE[g]}.` : ""} (출처: ${src})`,

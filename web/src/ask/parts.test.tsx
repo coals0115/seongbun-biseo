@@ -56,15 +56,20 @@ describe("InlineText", () => {
     expect(container.textContent).toBe("(출처: pubmed.ncbi.nlm.nih.gov).");
   });
 
+  it("지난 대화의 출처와 서비스 이름을 현재 이름으로 표시한다", () => {
+    const { container } = render(<p><InlineText line="성분 비서는 이렇게 답해요. 출처: 근거 정리 (성분 비서)" /></p>);
+    expect(container.textContent).toBe("스킨디깅은 이렇게 답해요. 출처: 근거 정리 (스킨디깅)");
+  });
+
   it("주소 앞의 www. 는 뗀다", () => {
     const { container } = render(<p><InlineText line="https://www.mfds.go.kr/brd/m_207/view.do?seq=1" /></p>);
     expect(container.querySelector("a")!.textContent).toBe("mfds.go.kr");
   });
 
-  it("우리 서비스의 근거 정리 주소는 주소 대신 「성분 비서에서 보기」로 적는다", () => {
-    const { container } = render(<p><InlineText line="출처: 비타민C 근거 정리 (성분 비서) https://seongbun-biseo.vercel.app/topic/vc" /></p>);
+  it("우리 서비스의 근거 정리 주소는 주소 대신 「스킨디깅에서 보기」로 적는다", () => {
+    const { container } = render(<p><InlineText line="출처: 비타민C 근거 정리 (스킨디깅) https://seongbun-biseo.vercel.app/topic/vc" /></p>);
     const a = container.querySelector("a")!;
-    expect(a.textContent).toBe("성분 비서에서 보기");
+    expect(a.textContent).toBe("스킨디깅에서 보기");
     expect(a.getAttribute("href")).toBe("https://seongbun-biseo.vercel.app/topic/vc");
   });
 

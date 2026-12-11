@@ -7,7 +7,7 @@ export function LoadBanner() {
   const [busy, setBusy] = useState(false);
   // 내부 오류 글(「profiles 읽기 실패: TypeError: Failed to fetch」)은 화면에 쓰지 않고 콘솔에만 남긴다
   useEffect(() => {
-    if (loadError) console.error("[성분 비서] 불러오기 실패:", loadError);
+    if (loadError) console.error("[스킨디깅] 불러오기 실패:", loadError);
   }, [loadError]);
   if (!loadError) return null;
   return (

@@ -99,6 +99,6 @@ export function rootErrorOptions(Sentry: SentryModule | null): RootOptions {
  */
 export function sendTestEvent(Sentry: Pick<SentryModule, "captureMessage"> | null, search: string): boolean {
   if (!Sentry || new URLSearchParams(search).get("sentry-test") !== "1") return false;
-  Sentry.captureMessage("sentry-test: 성분 비서 배포 확인");
+  Sentry.captureMessage("sentry-test: 스킨디깅 배포 확인");
   return true;
 }

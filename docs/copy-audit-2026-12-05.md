@@ -20,7 +20,7 @@
 | ask/parts.tsx | >피부과로 가세요< | >피부과 진료를 받아 보세요< | 고침(1차) |
 | ask/parts.tsx | "결과를 보여 줄 수 없어요" | "결과를 표시하지 못했어요" | 고침(1차) |
 | ask/parts.tsx | "* 이 함량 연구 없음" | "* 이 함량으로 한 연구 없음" | 고침(1차) |
-| ask/parts.tsx | >그 제품을 모아 둔 목록에서 찾지 못했어요.< | >그 제품은 아직 성분 비서에 없어요.< | 고침(1차) |
+| ask/parts.tsx | >그 제품을 모아 둔 목록에서 찾지 못했어요.< | >그 제품은 아직 스킨디깅에 없어요.< | 고침(1차) |
 | ask/parts.tsx | >화장대가 비어 있어 루틴을 짤 제품이 없어요.< | >화장대에 제품을 담으면 루틴을 짜 드려요.< | 고침(1차) |
 | screens/Care.tsx | "이 성분이 든 약 (식약처 허가)" | "약국에서 살 수 있는 약 (식약처 허가)" | 고침(1차) |
 | screens/Care.tsx | >약 목록을 못 불러왔어요.< | >약 목록을 불러오지 못했어요. 새로고침해 주세요.< | 고침(1차) |
@@ -33,7 +33,7 @@
 | screens/Criteria.tsx | "지금 기준으로 다시 본 최근 제품" | "바뀐 기준으로 본 최근 제품" | 고침(1차) |
 | screens/Home.tsx | >아직 켜 둔 기준이 없어요. 안전 규칙만 늘 적용해요.< | >기준을 정하면 내 피부에 맞춰 판정해요. 지금은 안전 규칙만 적용해요.< | 고침(1차) |
 | screens/Search.tsx | "이렇게 찾아보세요" | "이렇게 검색해 보세요" | 고침(1차) |
-| screens/Search.tsx | >아직 모아 두지 않은 제품 링크예요.< | >아직 성분 비서에 없는 제품이에요.< | 고침(1차) |
+| screens/Search.tsx | >아직 모아 두지 않은 제품 링크예요.< | >아직 스킨디깅에 없는 제품이에요.< | 고침(1차) |
 | screens/Search.tsx | >모아 둔 제품에 없는 검색어예요. 물어보기에 고민을 그대로 적어 보세요.< | >검색 결과가 없어요. 물어보기에 고민을 그대로 적어 보세요.< | 고침(1차) |
 | screens/Shelf.tsx | >화장대를 불러오지 못했어요. 위의 「다시 시도」를 눌러 주세요.< | >화장대를 불러오지 못했어요. 위의 다시 시도를 눌러 주세요.< | 고침(1차) |
 | screens/Shelf.tsx | >고민과 피하고 싶은 것, 지금 쓰는 제품을 알려 주면 내 기준으로 판정하고, 아침·저녁 루틴과 같이 쓸 때 지킬 것을 맞춰 봐요.< | >고민과 지금 쓰는 제품을 알려 주면 아침·저녁 루틴을 짜 드려요.< | 고침(1차) |
@@ -45,13 +45,13 @@
 | screens/Shelf.tsx | >지킬 조합이 없어요.< | >지킬 것이 없어요.< | 고침(1차) |
 | screens/Shelf.tsx | >「같이 쓰면 안 된다」는 말마다 연구를 찾아 근거가 있는지 표시해요. 한 제품 안에 같이 든 성분은 보지 않아요.< | >‘같이 쓰면 안 된다’는 말마다 연구를 찾아 근거가 있는지 표시했어요. 한 제품 안에 함께 든 성분은 따지지 않아요.< | 고침(1차) |
 | screens/Topic.tsx | "어디에 근거가 있나" | "어디에 근거가 있나요" | 고침(1차) |
-| screens/Product.tsx | "아직 모아 두지 않은 제품이에요." | "아직 성분 비서에 없는 제품이에요." | 고침(1차) |
+| screens/Product.tsx | "아직 모아 두지 않은 제품이에요." | "아직 스킨디깅에 없는 제품이에요." | 고침(1차) |
 | screens/Product.tsx | `이 제품은 함량을 알 수 없어 가성비를 계산하지 않아요. 같은 형태(${f.form}) 중 함량이 확인된 제품이에요.` | `이 제품은 함량이 공개되지 않아 가성비를 계산할 수 없어요. 아래는 같은 형태(${f.form}) 중 함량을 아는 제품이에요.` | 고침(1차) |
 | screens/Product.tsx | "담지 못했어요. 다시 해 주세요" | "담지 못했어요. 다시 눌러 주세요" | 고침(1차) |
 | screens/Product.tsx | >누르면 설명이 나와요< | >성분을 누르면 설명을 볼 수 있어요< | 고침(1차) |
 | screens/Product.tsx | >지금 쓰는 제품을 담으면, 이 제품과 같이 써도 되는지 맞춰 봐요.< | >지금 쓰는 제품을 담으면 이 제품과 같이 써도 되는지 알려 드려요.< | 고침(1차) |
 | screens/Product.tsx | >지금 화장대 제품과 같이 써도 걸리는 조합이 없어요.< | >화장대 제품과 같이 써도 괜찮아요.< | 고침(1차) |
-| components/AddSheet.tsx | >아직 모아 두지 않은 제품 링크예요.< | >아직 성분 비서에 없는 제품이에요.< | 고침(1차) |
+| components/AddSheet.tsx | >아직 모아 두지 않은 제품 링크예요.< | >아직 스킨디깅에 없는 제품이에요.< | 고침(1차) |
 | components/AddSheet.tsx | >아직 모아 두지 않은 제품이에요. 올리브영 링크를 붙여 보세요.< | >검색 결과가 없어요. 올리브영 링크를 붙여 넣어 보세요.< | 고침(1차) |
 | components/ComboCard.tsx | "저녁에 바르고, 선크림부터 갖추세요" | "저녁에 바르고, 선크림을 먼저 챙기세요" | 고침(1차) |
 | components/HowSheet.tsx | "판정 코어에 넣어 둔 성분표에서 쓰임새마다 근거 등급과 출처 이름(예: 임상 연구)을 그대로 보여 줌" | "성분표에서 쓰임새별 근거 등급과 출처(예: 임상 연구)를 가져옴" | 고침(1차) |
@@ -245,7 +245,7 @@
 | components/ValueCompare.tsx:92 | <Sec label={`함량 모름 ${r.unknown.length}`} /> | 유지 | 유지: 점검표 통과(짧고 명확, 해요체, 괄호·개발 용어 없음) |
 | components/ValueCompare.tsx:96 | <ProductList products={r.unknown.map((x) => x.product)} why={whyUnknown} dim label="함량 모름" /> | 유지 | 유지: 점검표 통과(짧고 명확, 해요체, 괄호·개발 용어 없음) |
 | components/layout.tsx:21 | aria-label="뒤로" | 유지 | 유지: 점검표 통과(짧고 명확, 해요체, 괄호·개발 용어 없음) |
-| components/layout.tsx:32 | {home ? <button type="button" className="logo" aria-label="성분 비서">성분 비서</button> : null} | 유지 | 유지: 점검표 통과(짧고 명확, 해요체, 괄호·개발 용어 없음) |
+| components/layout.tsx:32 | {home ? <button type="button" className="logo" aria-label="스킨디깅">스킨디깅</button> : null} | 유지 | 유지: 점검표 통과(짧고 명확, 해요체, 괄호·개발 용어 없음) |
 | components/layout.tsx:65 | aria-label="검색" | 유지 | 유지: 점검표 통과(짧고 명확, 해요체, 괄호·개발 용어 없음) |
 | components/layout.tsx:69 | <button type="submit">찾기</button> | 유지 | 유지: 점검표 통과(짧고 명확, 해요체, 괄호·개발 용어 없음) |
 | components/layout.tsx:120 | <button type="button" className="close" aria-label="닫기" onClick={onClose} ref={close}> | 유지 | 유지: 점검표 통과(짧고 명확, 해요체, 괄호·개발 용어 없음) |
@@ -282,7 +282,7 @@
 | lib/config.ts:10 | throw new Error(`배포 환경변수가 비어 있다: ${missing.join(", ")}. 빌드 전에 설정해야 한다`); | 유지 | 유지: 개발자용 오류, 화면에 직접 안 나옴 |
 | lib/link.ts:7 | export const ALREADY_LINKED = "이 구글 계정은 이미 다른 기록에 연결돼 있어요"; | 유지 | 유지: 점검표 통과(짧고 명확, 해요체, 괄호·개발 용어 없음) |
 | lib/sentry.ts:65 | console.warn("Sentry 를 켜지 못했어요. 앱은 그대로 시작해요", e); | 유지 | 유지: 개발자용 오류, 화면에 직접 안 나옴 |
-| lib/sentry.ts:102 | Sentry.captureMessage("sentry-test: 성분 비서 배포 확인"); | 유지 | 유지: 개발자용 오류, 화면에 직접 안 나옴 |
+| lib/sentry.ts:102 | Sentry.captureMessage("sentry-test: 스킨디깅 배포 확인"); | 유지 | 유지: 개발자용 오류, 화면에 직접 안 나옴 |
 | lib/session.ts:14 | throw res.error ?? new Error("익명 로그인에 실패했다"); | 유지 | 유지: 점검표 통과(짧고 명확, 해요체, 괄호·개발 용어 없음) |
 | screens/Care.tsx:47 | <TopBar title="처치" /> | 유지 | 유지: 점검표 통과(짧고 명확, 해요체, 괄호·개발 용어 없음) |
 | screens/Care.tsx:71 | <Sec label="지금 할 일" /> | 유지 | 유지: 점검표 통과(짧고 명확, 해요체, 괄호·개발 용어 없음) |

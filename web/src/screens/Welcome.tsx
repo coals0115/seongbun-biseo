@@ -119,7 +119,7 @@ export default function Welcome() {
 
   return (
     <div className="welcome">
-      <div className="top"><span className="logo">성분 비서</span></div>
+      <div className="top"><span className="logo">스킨디깅</span></div>
       <main className="wl-body">
         <h1 className="wl-h">
           사기 전에,<br />이 제품이 나한테 맞는지

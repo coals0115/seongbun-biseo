@@ -347,7 +347,7 @@ https://vercel.com/new 에서 **Import Git Repository** → `seongbun-biseo` 를
 
 https://console.cloud.google.com 에서 프로젝트를 하나 만든다(이름 `seongbun-biseo`). 왼쪽 메뉴 **Google Auth Platform**:
 
-1. **Branding**(주소 `https://console.cloud.google.com/auth/branding`): App name `성분 비서`, User support email 내 Gmail, Developer contact 내 Gmail. **Save**.
+1. **Branding**(주소 `https://console.cloud.google.com/auth/branding`): App name `스킨디깅`, User support email 내 Gmail, Developer contact 내 Gmail. **Save**.
 2. **Audience**(`/auth/audience`): User type **External**. 상태가 Testing 이면 **Test users** 에 시험할 구글 계정(내 Gmail, 발표 때 쓸 계정)을 넣는다. Testing 상태에서는 여기 넣은 계정만 연결된다. 다른 사람(채점자)도 써야 하면 **Publish app** 으로 게시한다. 기본 범위(email·profile·openid)만 쓰므로 심사 없이 게시된다고 Google 이 안내하지만, 이 프로젝트에서는 아직 해 보지 않았다.
 3. **Data Access**(`/auth/scopes`): **Add or remove scopes** 에서 `openid` 를 더한다(`userinfo.email`·`userinfo.profile` 은 기본으로 있다). **Save**.
 4. **Clients**(`/auth/clients`) → **Create client**:
@@ -392,7 +392,7 @@ https://console.cloud.google.com 에서 프로젝트를 하나 만든다(이름 
 3. DSN 복사: **Settings > Projects > seongbun-biseo-web > Client Keys (DSN)**. DSN 은 브라우저에 나가도 되는 값이다(새 이벤트를 보내기만 하고 읽지는 못한다. Sentry 문서 「DSN」).
 4. Vercel **Settings > Environment Variables** 에 `VITE_SENTRY_DSN` = 그 DSN(Production·Preview). **Deployments > 최신 배포 > … > Redeploy**.
 
-확인: `https://<vercel 주소>/?sentry-test=1` 을 연다. 1분 안에 Sentry **Issues** 에 `sentry-test: 성분 비서 배포 확인` 이 뜬다. 주소에 이 값이 없으면 아무것도 안 보낸다.
+확인: `https://<vercel 주소>/?sentry-test=1` 을 연다. 1분 안에 Sentry **Issues** 에 `sentry-test: 스킨디깅 배포 확인` 이 뜬다. 주소에 이 값이 없으면 아무것도 안 보낸다.
 
 보내는 것과 안 보내는 것:
 

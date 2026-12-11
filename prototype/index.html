@@ -1,7 +1,7 @@
-<title>성분 비서</title>
+<title>스킨디깅</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* 성분 비서 화면 스타일.
+/* 스킨디깅 화면 스타일.
    기준: 한국 금융·쇼핑 앱의 관례(회색 바탕 + 테두리 없는 흰 카드, 굵은 제목, 회색 보조 글, 파란 주 버튼).
    화면에서 색이 있는 곳은 판정 3색(통과·감점·제외)뿐이다. 누르는 것과 근거 등급은 검정(강조색)으로 쓴다. */
 :root{
@@ -759,7 +759,7 @@ function back(){route=hist.pop()||{v:'home'};render();}
 const BACK='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>';
 function setTop(title){top_.innerHTML='';top_.hidden=!title&&route.v!=='home';
   if(title){top_.appendChild(h('button',{class:'back',type:'button','aria-label':'뒤로',on:back},BACK));top_.appendChild(h('div',{class:'ttl'},title));}
-  else top_.appendChild(h('button',{type:'button',class:'logo','aria-label':'성분 비서',on:devTap},'성분 비서'));}
+  else top_.appendChild(h('button',{type:'button',class:'logo','aria-label':'스킨디깅',on:devTap},'스킨디깅'));}
 function sec(label,btn){const e=h('div',{class:'eyebrow'},`<span>${label.replace(/ (\d+)$/,' <em>$1</em>')}</span>`);if(btn)e.appendChild(h('button',{type:'button',on:btn[1]},btn[0]));return e;}
 function row(k,o={}){const p=P[k],j=judge(k);
   const why=o.why||(j.found.length?j.found.map(f=>f.items.join('·')).join(' / '):'걸리는 성분 없음');

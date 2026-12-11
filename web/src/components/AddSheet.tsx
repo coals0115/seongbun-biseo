@@ -39,7 +39,7 @@ export function AddSheet({ onDone }: { onDone: (newCombos: Set<string>) => void 
     // 쿠팡 같은 다른 쇼핑몰 주소, 올리브영 단축 주소(상품 번호가 없는 주소)
     body = <p className="note">올리브영 상품 페이지 주소만 찾을 수 있어요. 제품 이름으로 찾아보세요.</p>;
   } else if (isLink && !linked) {
-    body = <p className="note">아직 성분 비서에 없는 제품이라 담을 수 없어요. 성분은 전성분 확인에서 바로 볼 수 있어요.</p>;
+    body = <p className="note">아직 스킨디깅에 없는 제품이라 담을 수 없어요. 성분은 전성분 확인에서 바로 볼 수 있어요.</p>;
   } else {
     // 검색 화면과 같은 방식으로 찾는다(여러 낱말·성분·종류). 담아 둔 제품을 먼저, 그다음 인기순
     const rank = (p: { rank?: number | null }) => p.rank ?? 1e9;

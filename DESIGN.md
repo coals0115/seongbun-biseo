@@ -1,5 +1,5 @@
 ---
-name: 성분 비서
+name: 스킨디깅
 description: 토스·올리브영 화면 옆에 두어도 같은 회사가 만든 것처럼 보이는, 화장품 전성분을 내 기준으로 확인하는 휴대폰 웹앱
 colors:
   background: "#F2F4F6"
@@ -95,7 +95,7 @@ components:
     size: "88px"
 ---
 
-# Design System: 성분 비서
+# Design System: 스킨디깅
 
 ## 기준
 

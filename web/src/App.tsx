@@ -54,7 +54,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/check/, "전성분 확인"],
   [/^\/ops$/, "운영 현황"],
 ];
-const APP_NAME = "성분 비서";
+const APP_NAME = "스킨디깅";
 export function titleOf(pathname: string): string {
   const hit = TITLES.find(([re]) => re.test(pathname));
   if (!hit) return `없는 화면 · ${APP_NAME}`;

@@ -1,6 +1,6 @@
 {
-  "name": "성분 비서",
-  "short_name": "성분 비서",
+  "name": "스킨디깅",
+  "short_name": "스킨디깅",
   "description": "화장품 전성분을 내 기준으로 확인하고 근거를 보여 줘요",
   "start_url": "/",
   "display": "standalone",

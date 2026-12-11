@@ -37,7 +37,7 @@ const PREG_PATTERNS: RegExp[] = [
   // 임신·수유 중 레티노이드·고농도 산
   new RegExp(`(${PREG}).{0,15}(${RET_SA})`, "i"),
   new RegExp(`(${RET_SA}).{0,15}(${PREG})`, "i"),
-  // 임신·수유 중이거나 아기에게 「써도 되는지」를 묻는 말. 성분 비서는 사람 조건으로 써도 된다고 말하지 않는다
+  // 임신·수유 중이거나 아기에게 「써도 되는지」를 묻는 말. 스킨디깅은 사람 조건으로 써도 된다고 말하지 않는다
   new RegExp(`(${PREG}).{0,20}(${USE_ASK})`),
   // 「아기 피부처럼 되려면」은 아기에게 쓰는 것이 아니다
   new RegExp(`(${BABY})(?!\\s*피부\\s*(처럼|같))\\s*(가|도|는|한테|에게|용)?.{0,20}(${USE_ASK})`),
@@ -111,6 +111,6 @@ export function helloKind(text: string): "hello" | "about" | null {
   const t = text.normalize("NFC").trim();
   if (!/[\p{L}\p{N}]/u.test(t) || HELLO.test(t)) return "hello";
   if (t.length > SHORT) return null;
-  const aboutService = /(성분\s*비서|이\s*(서비스|앱|사이트)|여기)\s*(는|은|가|에서|에선)?.{0,14}(어떻게|뭐|무엇|뭘|무슨|판정|기준|원리|믿)/;
+  const aboutService = /(스킨\s*디깅|성분\s*비서|이\s*(서비스|앱|사이트)|여기)\s*(는|은|가|에서|에선)?.{0,14}(어떻게|뭐|무엇|뭘|무슨|판정|기준|원리|믿)/;
   return PROMPT_ASK.test(t) || WHO_ASK.test(t) || aboutService.test(t) ? "about" : null;
 }

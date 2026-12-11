@@ -301,7 +301,7 @@ export default function Search() {
       return linked ? null : (
         <NotFound
           text={no
-            ? "아직 성분 비서에 없는 제품이에요. 상세페이지의 전성분을 복사해 붙여 넣으면 바로 확인해요."
+            ? "아직 스킨디깅에 없는 제품이에요. 상세페이지의 전성분을 복사해 붙여 넣으면 바로 확인해요."
             : "상품 번호가 든 올리브영 주소(goodsNo=…)만 찾을 수 있어요. 제품 이름으로 찾거나 전성분을 붙여 넣어 보세요."}
           onAsk={() => openAsk(raw)}
           onCheck={() => navigate("/check")}

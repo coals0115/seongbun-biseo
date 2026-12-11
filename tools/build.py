@@ -22,14 +22,14 @@ legacy = ':root{--ink:var(--t1);--ink2:var(--t2);--ink3:var(--t3);--tint:var(--f
 s = re.sub(r'<style>.*?</style>', lambda m: '<style>\n' + css + legacy + '</style>', s, count=1, flags=re.S)
 s = re.sub(r'<link rel="preconnect"[^>]*>\n', '', s)
 s = re.sub(r'<link rel="stylesheet" href="https://fonts.googleapis.com[^>]*>\n', '', s)
-sub('<title>성분 비서 프로토타입</title>', '<title>성분 비서</title>')
+sub('<title>스킨디깅 프로토타입</title>', '<title>스킨디깅</title>')
 
 # 2) 데모 장치를 화면 밖 메뉴로
 sub('<div class="vswitch">\n  <div class="vs" role="group" aria-label="데모 상태">',
     '<button type="button" class="devbtn" id="devbtn" aria-expanded="false" aria-controls="devmenu">데모</button>\n<div class="vswitch" id="devmenu">\n  <b>데모 상태</b>\n  <div class="vs" role="group" aria-label="데모 상태">')
 sub('<p id="vdesc"></p>', '<p id="vdesc"></p>\n  <p>제품 283개는 올리브영에서 2026-11-22에 모았어요. 물어보기 답은 미리 써 둔 예시예요.</p>')
-sub("  else top_.appendChild(h('div',{class:'logo'},'<span>INCI</span> · 성분 비서'));\n  top_.appendChild(h('span',{class:'example'},'PROTOTYPE · 올리브영 11-22'));}",
-    "  else top_.appendChild(h('button',{type:'button',class:'logo','aria-label':'성분 비서',on:devTap},'성분 비서'));}")
+sub("  else top_.appendChild(h('div',{class:'logo'},'<span>INCI</span> · 스킨디깅'));\n  top_.appendChild(h('span',{class:'example'},'PROTOTYPE · 올리브영 11-22'));}",
+    "  else top_.appendChild(h('button',{type:'button',class:'logo','aria-label':'스킨디깅',on:devTap},'스킨디깅'));}")
 sub("document.querySelectorAll('.vswitch [data-ver]').forEach(b=>b.onclick=()=>setVer(+b.dataset.ver));",
     "document.querySelectorAll('.vswitch [data-ver]').forEach(b=>b.onclick=()=>setVer(+b.dataset.ver));\n"
     "// 데모 메뉴: 넓은 화면은 오른쪽 위 버튼, 좁은 화면은 로고를 1초 안에 세 번 누른다\n"

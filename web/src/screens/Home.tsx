@@ -124,7 +124,7 @@ export default function Home() {
           )
           : (
             <>
-              <h1 className="home-sr">성분 비서 홈</h1>
+              <h1 className="home-sr">스킨디깅 홈</h1>
               <p className="home-me">
                 <span>{meLine}</span>
                 <button type="button" onClick={() => navigate("/me")}>바꾸기</button>
