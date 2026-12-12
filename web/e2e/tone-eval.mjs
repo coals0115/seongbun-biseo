@@ -20,7 +20,7 @@ async function runConversation(turns, n) {
       if (line.startsWith("data: {") && line.includes("data-tone")) trace = JSON.parse(line.slice(6)).data.data.trace ?? [];
     }
   });
-  await page.goto(BASE);
+  await page.goto(new URL("/chat", BASE).href);
   await page.getByLabel("질문").waitFor();
   const out = [];
   for (const t of turns) {

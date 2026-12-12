@@ -60,27 +60,28 @@ describe("옛 주소 넘기기", () => {
 });
 
 describe("아래 탭", () => {
-  const tabs = (path: string, onAsk = () => {}) =>
+  const tabs = (path: string) =>
     render(
       <MemoryRouter initialEntries={[path]}>
         <div className="phone">
           <main />
-          <Tabs onAsk={onAsk} />
+          <Tabs />
         </div>
       </MemoryRouter>,
     );
-  it("이름 다섯 개: 홈 · 검색 · 물어보기 · 내 루틴 · 내 피부", () => {
+  it("이름 다섯 개: 홈 · 검색 · 채팅 · 내 루틴 · 내 피부", () => {
     const r = tabs("/");
     const nav = r.getByRole("navigation", { name: "주요 화면" });
-    expect([...nav.children].map((c) => c.textContent)).toEqual(["홈", "검색", "물어보기", "내 루틴", "내 피부"]);
+    expect([...nav.children].map((c) => c.textContent)).toEqual(["홈", "검색", "채팅", "내 루틴", "내 피부"]);
     expect(r.getByRole("link", { name: "내 루틴" })).toHaveAttribute("href", "/shelf");
     expect(r.getByRole("link", { name: "내 피부" })).toHaveAttribute("href", "/me");
   });
-  it("물어보기는 가는 곳이 아니라 시트를 여는 버튼이다", () => {
-    const onAsk = vi.fn();
-    const r = tabs("/", onAsk);
-    fireEvent.click(r.getByRole("button", { name: "물어보기" }));
-    expect(onAsk).toHaveBeenCalledTimes(1);
+  it("채팅 링크는 독립된 주소를 열고 선택 상태를 표시한다", () => {
+    const r = tabs("/");
+    const chat = r.getByRole("link", { name: "채팅" });
+    expect(chat).toHaveAttribute("href", "/chat");
+    fireEvent.click(chat);
+    expect(chat).toHaveAttribute("aria-current", "page");
   });
   it("같은 탭을 다시 누르면 화면을 맨 위로 올리고, 다른 탭은 올리지 않는다", () => {
     const r = tabs("/me");
@@ -102,6 +103,7 @@ describe("브라우저 탭 제목과 물어보기 맥락", () => {
     expect(titleOf("/concern")).toBe("고민 · 스킨디깅");
     expect(titleOf("/start")).toBe("시작하기 · 스킨디깅");
     expect(titleOf("/ops")).toBe("운영 현황 · 스킨디깅");
+    expect(titleOf("/chat")).toBe("채팅 · 스킨디깅");
     expect(titleOf("/")).toMatch(/사기 전에, 이 성분 나한테 괜찮은지부터/);
   });
   it("성분 화면은 근거 정리가 있는 성분일 때 그 주제를 맥락으로 넘긴다", () => {
@@ -127,27 +129,36 @@ describe("첫 화면과 하단 탭", () => {
       </MemoryRouter>,
     );
 
-  it("홈은 채팅이고 아래에 탭이 있다", () => {
+  it("홈은 제품을 탐색하고, 가운데 탭은 전체 화면 채팅을 연다", () => {
     app("/");
+    screen.getByRole("heading", { name: /고민이 있나요/ });
+    expect(screen.queryByLabelText("질문")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "채팅" }));
     screen.getByLabelText("질문");
+    expect(screen.queryByRole("dialog")).toBeNull();
     screen.getByRole("navigation", { name: "주요 화면" });
   });
-  it("홈에서 「물어보기」는 시트를 또 열지 않고 입력 칸으로 간다", async () => {
-    app("/");
-    fireEvent.click(screen.getByRole("button", { name: "물어보기" }));
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByRole("dialog")).toBeNull();
+  it("채팅 탭을 다시 누르면 질문 입력 칸을 선택한다", () => {
+    app("/chat");
+    fireEvent.click(screen.getByRole("link", { name: "채팅" }));
     expect(screen.getByLabelText("질문")).toHaveFocus();
   });
-  it("다른 화면에서 「물어보기」는 시트를 연다", async () => {
-    app("/me");
-    fireEvent.click(screen.getByRole("button", { name: "물어보기" }));
-    await screen.findByRole("dialog", { name: "물어보기" });
+  it("제품에서 채팅 탭으로 가면 보고 있던 제품을 질문 맥락으로 유지한다", () => {
+    const product = fakeData().products[0];
+    app(`/product/${product.id}`);
+    fireEvent.click(screen.getByRole("link", { name: "채팅" }));
+    expect(screen.getByText(/보는 중/)).toHaveTextContent(product.displayName);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
-  it("채팅 첫 화면의 「고민별 제품」으로 예전 홈(/concern)에 간다", () => {
-    app("/");
+  it("채팅에서 고민별 제품을 누르면 홈 탭이 열린다", () => {
+    app("/chat");
     fireEvent.click(screen.getByRole("link", { name: "고민별 제품" }));
     screen.getByRole("heading", { name: /고민이 있나요/ });
-    screen.getByRole("navigation", { name: "주요 화면" });
+    expect(screen.getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
+  });
+  it("기존 고민별 제품 주소도 홈 탭을 연다", () => {
+    app("/concern");
+    screen.getByRole("heading", { name: /고민이 있나요/ });
+    expect(screen.getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
   });
 });

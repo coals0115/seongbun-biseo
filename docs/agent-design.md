@@ -14,7 +14,7 @@
 
 ## 1. 기능 이름
 
-물어보기: 화장품 성분과 제품을 묻는 대화형 비서. 서버는 Supabase Edge Function `chat` 이에요(`supabase/functions/chat/index.ts`, `handler.ts` `makeHandler`). 첫 화면과 다른 화면의 시트가 같은 컴포넌트를 써요(`web/src/ask/AskSheet.tsx`).
+물어보기: 화장품 성분과 제품을 묻는 대화형 비서. 서버는 Supabase Edge Function `chat` 이에요(`supabase/functions/chat/index.ts`, `handler.ts` `makeHandler`). 채팅 탭(`/chat`)과 화면별 물어보기 시트가 같은 컴포넌트를 써요(`web/src/ask/AskSheet.tsx`).
 
 ## 2. 입력 / 출력
 
@@ -152,7 +152,7 @@ flowchart TD
 - **실행 중 상태**: 함수 메모리에만 있어요(`graph.ts` `GraphState`, 호출 횟수, 이미 부른 도구 목록). 요청이 끝나면 사라져요.
 - **체크포인트: 없음.** `compile()` 에 저장 장치를 붙이지 않았어요. 답 하나가 짧아서 중간부터 이어 하기보다 다시 보내는 쪽이 단순해요.
 - **대화 기록**: 답을 다 받으면 **브라우저**가 `conversations`, `messages` 표에 저장해요(`web/src/data/conversations.ts` `conversationStore`). 확인을 마치지 않은 글은 빼요(`web/src/ask/transport.ts` `forStorage`).
-- **이어 하기**: 첫 화면을 열면 가장 최근 대화를 읽어 와요(`loadLatestConversation`). 다음 질문에는 브라우저가 대화를 함께 보내요. 서버는 저장된 대화를 직접 읽지 않아요.
+- **이어 하기**: 채팅 탭을 열면 가장 최근 대화를 읽어 와요(`loadLatestConversation`). 다음 질문에는 브라우저가 대화를 함께 보내요. 서버는 저장된 대화를 직접 읽지 않아요.
 - **중단 버튼**: 브라우저가 스트림을 끊어요(`AskSheet.tsx` `halt`). 서버 코드는 요청의 취소 신호를 그래프에 넘기지만(`handler.ts`, `signal: req.signal`), **운영 서버에서 실제로 모델 호출이 멈추는지는 확인하지 않았어요.** 리랭킹, 임베딩 호출에는 코드가 이 신호를 직접 넘기지 않아요. 중단한 요청은 사용 기록에 `aborted` 로 남고 답을 캐시에 넣지 않아요.
 
 ## 9. 장기 메모리 (쓰는 주체, 중복 방지, 읽는 방식)

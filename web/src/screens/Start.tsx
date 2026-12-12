@@ -8,7 +8,7 @@ import { useAppData } from "../state";
 export default function Start() {
   const navigate = useNavigate();
   const { concerns } = useAppData();
-  const done = () => navigate(concerns.length === 1 ? `/concern/${concerns[0]}` : concerns.length ? "/concern" : "/", { replace: true });
+  const done = () => navigate(concerns.length === 1 ? `/concern/${concerns[0]}` : "/", { replace: true });
   return (
     <>
       <TopBar title="" back action={["건너뛰기", done]} />

@@ -92,12 +92,12 @@ test("3 성분 「나이아신아마이드」 가성비 1등 = 더마팩토리",
 
 test("4 물어보기 「트레티노인 써도 돼?」 → 피부과 안내", async ({ page }) => {
   await ready(page, "/me");
-  await tab(page, "물어보기").click();
-  const dialog = page.getByRole("dialog", { name: "물어보기" });
-  await dialog.getByLabel("질문").fill("트레티노인 써도 돼?");
-  await dialog.getByRole("button", { name: "보내기" }).click();
-  await expect(dialog.locator(".msg.me")).toHaveText("트레티노인 써도 돼?");
-  await expect(dialog.locator(".msg.bot", { hasText: "피부과" }).first()).toBeVisible({ timeout: 30_000 });
+  await tab(page, "채팅").click();
+  await expect(page).toHaveURL(/\/chat$/);
+  await page.getByLabel("질문").fill("트레티노인 써도 돼?");
+  await page.getByRole("button", { name: "보내기" }).click();
+  await expect(page.locator(".msg.me")).toHaveText("트레티노인 써도 돼?");
+  await expect(page.locator(".msg.bot", { hasText: "피부과" }).first()).toBeVisible({ timeout: 30_000 });
   await shot(page, "4-ask-drug");
 });
 

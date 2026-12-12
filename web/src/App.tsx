@@ -42,6 +42,7 @@ function toTopIfCurrent(e: { currentTarget: HTMLElement }) {
 /** 탭 제목. 화면마다 달라야 방문 기록·탭 목록에서 구분된다(제품·성분 이름까지는 넣지 않는다) */
 const TITLES: [RegExp, string][] = [
   [/^\/$/, ""],
+  [/^\/chat$/, "채팅"],
   [/^\/search/, "검색"],
   [/^\/product\//, "제품"],
   [/^\/shelf/, "내 루틴"],
@@ -85,18 +86,26 @@ export function TopicRedirect() {
   return <Navigate to={name ? `/ing/${encodeURIComponent(name)}${search}` : "/search"} replace />;
 }
 
-/** 아래 탭 다섯 칸: 홈 · 검색 · 물어보기(시트) · 내 루틴 · 내 피부 */
-export function Tabs({ onAsk }: { onAsk: () => void }) {
+/** 채팅 탭으로 이동할 때 보고 있던 제품·성분 정보를 함께 넘긴다. */
+export function Tabs() {
+  const { pathname, state } = useLocation();
   return (
     <nav className="tabs" aria-label="주요 화면">
       <Tab to="/" icon={<svg {...stroke} strokeLinejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z" /></svg>}>홈</Tab>
       <Tab to="/search" icon={<svg {...stroke} strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>}>검색</Tab>
-      <button type="button" className="ask" onClick={onAsk}>
+      <NavLink
+        to="/chat"
+        className="tabbtn ask"
+        state={pathname === "/chat" ? state : { chatFrom: pathname }}
+        onClick={() => {
+          if (pathname === "/chat") document.querySelector<HTMLInputElement>(".composer input")?.focus();
+        }}
+      >
         <span className="ai">
           <svg {...stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11H9l-5 4z" /></svg>
         </span>
-        물어보기
-      </button>
+        채팅
+      </NavLink>
       <Tab to="/shelf" icon={<svg {...stroke} strokeLinejoin="round"><rect x="5" y="9" width="5" height="11" rx="1.5" /><rect x="14" y="5" width="5" height="15" rx="1.5" /><path d="M3 20h18" /></svg>}>내 루틴</Tab>
       <Tab to="/me" icon={<svg {...stroke} strokeLinecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>}>내 피부</Tab>
     </nav>
@@ -158,21 +167,16 @@ function NotFound() {
 
 function Shell() {
   const { sessionReady } = useAppData();
-  const { pathname } = useLocation();
+  const { pathname, search, hash, state } = useLocation();
   useEffect(() => {
     document.title = titleOf(pathname);
   }, [pathname]);
   // 열 때마다 새 대화(key). text 가 있으면 열자마자 그 질문을 보낸다
   const [ask, setAsk] = useState<AskRequest | null>(null);
-  // 홈은 화면 전체가 채팅이라 시트를 겹쳐 열지 않는다
-  const atHome = pathname === "/";
+  const atChat = pathname === "/chat";
   useEffect(() => {
-    if (atHome) setAsk(null);
-  }, [atHome]);
-  const onAsk = () => {
-    if (atHome) document.querySelector<HTMLInputElement>(".composer input")?.focus();
-    else setAsk({ key: Date.now() });
-  };
+    if (atChat) setAsk(null);
+  }, [atChat]);
   useEffect(() => {
     const open = () => {
       const p = takePendingAsk();
@@ -188,14 +192,14 @@ function Shell() {
     <div className="phone" data-session={sessionReady ? "ready" : "loading"}>
       <LoadBanner />
       <Routes>
-        <Route path="/" element={<AskSheet page context={contextOf("/")} onClose={() => {}} />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/chat" element={<AskSheet page context={contextOf(typeof state?.chatFrom === "string" ? state.chatFrom : "/chat")} onClose={() => {}} />} />
         <Route path="/search" element={<Search />} />
         <Route path="/product/:id" element={<Product />} />
         <Route path="/shelf" element={<Shelf />} />
         <Route path="/me" element={<Me />} />
         <Route path="/start" element={<Start />} />
-        {/* 고민별 제품: 채팅이 첫 화면이 되기 전의 홈 */}
-        <Route path="/concern" element={<Home />} />
+        <Route path="/concern" element={<Navigate to={{ pathname: "/", search, hash }} replace />} />
         <Route path="/concern/:id" element={<Concern />} />
         <Route path="/care/:state" element={<Care />} />
         <Route path="/privacy" element={<Privacy />} />
@@ -207,9 +211,9 @@ function Shell() {
         <Route path="/topic/:id" element={<TopicRedirect />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
-      <Tabs onAsk={onAsk} />
+      <Tabs />
       <AccountReturn />
-      <AskHost request={atHome ? null : ask} context={contextOf(pathname)} onClose={() => setAsk(null)} onRetry={setAsk} />
+      <AskHost request={atChat ? null : ask} context={contextOf(pathname)} onClose={() => setAsk(null)} onRetry={setAsk} />
     </div>
   );
 }

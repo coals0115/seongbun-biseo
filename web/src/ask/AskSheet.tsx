@@ -102,7 +102,7 @@ export interface AskSheetProps {
   onClose: () => void;
   transport?: ChatTransport<UIMessage>;
   saver?: ConversationSaver;
-  /** 첫 화면: 시트가 아니라 화면 전체가 채팅이다 */
+  /** 채팅 탭에서 전체 화면으로 표시한다 */
   page?: boolean;
   /** 첫 화면을 열 때 가장 최근 대화를 읽는다 */
   loadLatest?: () => Promise<ResumedConversation | null>;
@@ -221,7 +221,7 @@ export function AskSheet({ context, initialText, onClose, transport, saver, page
   };
   const tooLong = (error as { statusCode?: number } | undefined)?.statusCode === 413;
 
-  // 첫 화면은 가장 최근 대화를 읽어 보여 준다. 실패하면 조용히 빈 대화, 읽는 사이에 먼저 물었으면 덮지 않는다
+  // 채팅 탭은 가장 최근 대화를 읽어 보여 준다. 실패하면 조용히 빈 대화, 읽는 사이에 먼저 물었으면 덮지 않는다
   useEffect(() => {
     if (!page || first || cleared) return;
     let on = true;
@@ -302,8 +302,8 @@ export function AskSheet({ context, initialText, onClose, transport, saver, page
     <>
       <div className="ask-top">
         <span className="ctx">{[ctxLabel, rulesLabel].filter(Boolean).join(" · ")}</span>
-        {/* 첫 화면에서 고민별 제품(예전 홈)으로 가는 길 */}
-        {page ? <Link to="/concern" className="ask-new">고민별 제품</Link> : null}
+        {/* 채팅에서 홈의 고민별 제품으로 돌아가기 */}
+        {page ? <Link to="/" className="ask-new">고민별 제품</Link> : null}
         {/* 닫았다 열어도 대화가 이어지므로, 처음부터 다시 묻는 길을 늘 둔다 */}
         {messages.length && !tooLong ? <button type="button" className="ask-new" disabled={busy} onClick={newChat}>새 대화</button> : null}
       </div>

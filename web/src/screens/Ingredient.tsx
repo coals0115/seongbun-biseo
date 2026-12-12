@@ -166,7 +166,7 @@ export default function Ingredient() {
                   <span>고민을 고르면 나와 어떤 관계인지 알려 줘요</span>
                 </p>
                 <div className="irel-acts">
-                  <button type="button" className="textbtn" onClick={() => navigate("/concern")}>고민 고르기</button>
+                  <button type="button" className="textbtn" onClick={() => navigate("/")}>고민 고르기</button>
                   {addBtn}
                 </div>
               </>

@@ -177,7 +177,7 @@ export function ProductResults(
               ? (
                 <p className="note listhint">
                   고민을 고르면 줄마다 나한테 맞는 점을 보여 줘요{" "}
-                  <button type="button" className="linkbtn" onClick={() => navigate("/concern")}>고민 고르기</button>
+                  <button type="button" className="linkbtn" onClick={() => navigate("/")}>고민 고르기</button>
                 </p>
               )
               : null}
