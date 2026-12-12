@@ -1,6 +1,7 @@
+import { fileURLToPath } from "node:url";
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 Deno.test("--fixture 는 행 수만 출력하고 DB 에 쓰지 않는다", async () => {
   // 닿지 않는 주소를 준다. upsert 를 시도하면 연결 오류로 종료 코드 1 이 된다.

@@ -1,7 +1,7 @@
 # 데이터 채우기와 새로 고치기
 
-제품·성분 사전·근거 문서를 받아서 클라우드 DB에 넣는 순서다. 모든 명령은 레포 루트에서 절대 경로로 친다.
-키가 필요한 명령은 `python3 scripts/withkeys.py <명령>` 으로 감싼다. 이 스크립트가 키체인의 Supabase CLI 토큰으로 클라우드 키를 받아 환경변수로만 넘기고, 화면에는 찍지 않는다.
+이 문서는 운영 데이터를 수집하고 새로 고치는 사람을 위한 기록이다. 예제 제품으로 실행하려면 [README의 로컬 실행 가이드](../README.md#돌려-보기)를 따른다. 아래 경로는 저장소 루트 기준이다.
+운영 예시는 macOS에서 본인 Supabase 프로젝트를 연결한 뒤 `python3 scripts/withkeys.py <명령>`으로 실행한다. 이 스크립트가 키체인의 Supabase CLI 토큰으로 클라우드 키를 받아 환경변수로만 넘기고, 화면에는 찍지 않는다.
 
 ## 1. 제품 (올리브영)
 
@@ -52,14 +52,8 @@ python3 scripts/withkeys.py deno run -A scripts/ingest-docs.ts --no-embed
 ```
 
 - 주제의 근거는 PubMed 초록을 실제로 받아 확인한 논문만 쓴다. 논문 목록은 `scripts/data/topics_extra_papers.json`.
-- 임베딩은 NVIDIA 키가 함수 비밀값에만 있어서, 임시 Edge Function(`supabase/functions/embed-docs`)이 `embedding` 이 빈 조각을 채운다.
-  배포 → `python3 scripts/call-fn.py embed-docs '{}'` 를 `left` 가 0이 될 때까지 → 함수 삭제. 부르려면 `scripts/call-fn.py --setup` 으로 일회용 토큰을 먼저 넣는다.
+- 위 명령은 문서 본문만 넣는다. 벡터까지 갱신하려면 실행 환경에 `NVIDIA_API_KEY`를 설정하고 같은 명령을 `--no-embed` 없이 실행한다. 출력된 논문 수와 조각 수를 확인한다.
 
 ## 4. 배포
 
-```bash
-python3 scripts/withkeys.py supabase db push --workdir . --remote --yes
-python3 scripts/withkeys.py supabase functions deploy chat --workdir . --no-verify-jwt --use-api --yes
-python3 scripts/withkeys.py supabase functions deploy read-label --workdir . --no-verify-jwt --use-api --yes
-vercel deploy --prod --yes --cwd .
-```
+스키마를 적용한 뒤 채팅·사진 판독 함수를 올리고 웹을 연결하는 순서는 [배포 가이드](deploy.md)에 정리했다.

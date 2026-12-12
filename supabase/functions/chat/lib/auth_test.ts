@@ -1,4 +1,5 @@
 // 헤더 없음은 네트워크 없이 401. 이상한 토큰·익명 JWT 는 로컬 스택(`supabase start`)이 떠 있을 때만 돈다
+import { fileURLToPath } from "node:url";
 import { assert, assertEquals } from "@std/assert";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseEnv, userClient } from "./auth.ts";
@@ -6,7 +7,7 @@ import { supabaseEnv, userClient } from "./auth.ts";
 function localEnv(): { url: string; anonKey: string } | null {
   try {
     const out = new Deno.Command("supabase", {
-      args: ["--workdir", new URL("../../../..", import.meta.url).pathname, "status", "-o", "env"],
+      args: ["--workdir", fileURLToPath(new URL("../../../..", import.meta.url)), "status", "-o", "env"],
       stdout: "piped",
       stderr: "piped",
     }).outputSync();

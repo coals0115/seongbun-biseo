@@ -6,13 +6,14 @@
 // 다이소: daiso-product 스킬로 상세 이미지 → macOS Vision OCR. 결과 글자는 data/ocr/ 에 남기고,
 //   전성분은 data/kr1_daiso_inci.json(사람이 OCR 글자를 옮겨 적고 고친 목록)에서 읽는다. OCR 원문은 data/ocr_text/,
 //   무엇을 왜 고쳤는지는 data/ocr_text/edits.json
+import { fileURLToPath } from "node:url";
 import { TextLineStream } from "jsr:@std/streams@1/text-line-stream";
 import type { RawProduct } from "../../supabase/functions/_shared/core/mod.ts";
 import { adminClient, isLocalUrl, localStackAdmin } from "../lib/env.ts";
 import { toProductRow } from "../lib/product_row.ts";
 import type { SampleItem } from "./kr1.ts";
 
-const DIR = new URL(".", import.meta.url).pathname;
+const DIR = fileURLToPath(new URL(".", import.meta.url));
 const OUT = DIR + "data/kr1_products.json";
 const HOME = Deno.env.get("HOME")!;
 const OY_HELPER = DIR + "lib/oy_collect.mjs";

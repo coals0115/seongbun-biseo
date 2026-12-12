@@ -2,6 +2,7 @@
 //   deno run -A scripts/eval/sample_kr1.ts [판정표 폴더=~/obsidian-vault/02_Areas/health]
 //   deno run -A scripts/eval/sample_kr1.ts --holdout   → data/kr1_holdout_sample.json (첫 표본과 겹치지 않는 50개)
 // 판정표 기준 중 코어에 없는 것(쿨링·UV 필터·산화철 개수)만으로 ⚠️ 가 된 줄, 선쿠션, ⚠전성분 표시 못찾음 줄은 표본 후보에서 뺀다
+import { fileURLToPath } from "node:url";
 import type { Level } from "../../supabase/functions/_shared/core/mod.ts";
 import { type JudgedItem, parseJudgmentTable } from "./lib/judgment_table.ts";
 import type { SampleItem } from "./kr1.ts";
@@ -138,7 +139,7 @@ async function main() {
   const seed = holdout ? HOLDOUT_SEED : SEED;
   const used = new Set<string>();
   if (holdout) {
-    const first = JSON.parse(await Deno.readTextFile(new URL("./data/kr1_sample.json", import.meta.url).pathname));
+    const first = JSON.parse(await Deno.readTextFile(new URL("./data/kr1_sample.json", import.meta.url)));
     for (const it of first.items as SampleItem[]) used.add(it.id);
   }
   const items: SampleItem[] = [];
@@ -167,7 +168,7 @@ async function main() {
       },
     };
   }
-  const out = new URL(holdout ? "./data/kr1_holdout_sample.json" : "./data/kr1_sample.json", import.meta.url).pathname;
+  const out = fileURLToPath(new URL(holdout ? "./data/kr1_holdout_sample.json" : "./data/kr1_sample.json", import.meta.url));
   const description = holdout
     ? `held-out: 첫 표본(kr1_sample.json)의 ${used.size}줄을 뺀 나머지에서 같은 제외 규칙·같은 판정별 목표로 시드 ${seed}`
     : `판정별 목표 pass 8·cut 8·out 9(모자라면 다른 판정에서 채움), 다이소 몫 25%, 시드 ${seed}`;

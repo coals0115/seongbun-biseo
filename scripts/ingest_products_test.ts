@@ -1,8 +1,9 @@
+import { fileURLToPath } from "node:url";
 import { assertEquals } from "jsr:@std/assert@1";
 import raw from "../supabase/functions/_shared/core/testdata/products.json" with { type: "json" };
 import { adminClient, isLocalUrl, localStackAdmin } from "./lib/env.ts";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const FIXTURE_IDS = Object.keys(raw);
 
 /**

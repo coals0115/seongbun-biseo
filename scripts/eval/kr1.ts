@@ -3,6 +3,7 @@
 // 표본: data/kr1_sample.json (sample_kr1.ts), 전성분: data/kr1_products.json (collect_kr1.ts)
 // --sample kr1_holdout_sample.json 이면 그 표본으로 돈다(결과 out/kr1_holdout_<날짜>.json)
 // 결과: out/kr1_<날짜>.json + 표 출력. --model 이면 모델 단독 구성도 돈다(NVIDIA_API_KEY 없으면 건너뛴다)
+import { fileURLToPath } from "node:url";
 import { fromRaw, judge } from "../../supabase/functions/_shared/core/mod.ts";
 import type { Level, RawProduct, RuleId } from "../../supabase/functions/_shared/core/mod.ts";
 
@@ -133,7 +134,7 @@ async function modelVerdict(apiKey: string, name: string, inci: string[]): Promi
 }
 
 async function main() {
-  const dir = new URL(".", import.meta.url).pathname;
+  const dir = fileURLToPath(new URL(".", import.meta.url));
   const si = Deno.args.indexOf("--sample");
   const sampleFile = si >= 0 ? Deno.args[si + 1] : "kr1_sample.json";
   const sampleDoc = JSON.parse(await Deno.readTextFile(dir + "data/" + sampleFile));

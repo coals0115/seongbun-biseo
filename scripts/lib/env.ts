@@ -1,9 +1,10 @@
+import { fileURLToPath } from "node:url";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 
 /** 환경변수가 없으면 `supabase status -o env` 에서 로컬 스택 값을 읽는다. 키는 출력하지 않는다. */
 export function localStackEnv(): Record<string, string> {
   const out = new Deno.Command("supabase", {
-    args: ["--workdir", new URL("../..", import.meta.url).pathname, "status", "-o", "env"],
+    args: ["--workdir", fileURLToPath(new URL("../..", import.meta.url)), "status", "-o", "env"],
     stdout: "piped",
     stderr: "piped",
   }).outputSync();

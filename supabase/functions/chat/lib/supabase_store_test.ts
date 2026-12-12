@@ -1,4 +1,5 @@
 // 로컬 스택(`supabase start`)이 떠 있을 때만 돈다. 클라우드 주소면 건너뛴다
+import { fileURLToPath } from "node:url";
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -11,7 +12,7 @@ function localEnv(): { url: string; anon: string } | null {
     const out = new Deno.Command("supabase", {
       args: [
         "--workdir",
-        new URL("../../../..", import.meta.url).pathname,
+        fileURLToPath(new URL("../../../..", import.meta.url)),
         "status",
         "-o",
         "env",
@@ -90,7 +91,10 @@ Deno.test({
     assertEquals(ids(await mem.products()).length, Object.keys(fixture).length);
     const [p] = await db.productsByIds(["A000000225217"]);
     const [q] = await mem.productsByIds(["A000000225217"]);
-    assertEquals(p, q);
+    // 원본 표본에는 수집일이 없고 DB는 적재 때 받은 날짜를 함께 반환한다.
+    const { asOf, ...product } = p;
+    assert(/^\d{4}-\d{2}-\d{2}$/.test(asOf ?? ""));
+    assertEquals(product, q);
     assertEquals(
       (await db.findProduct("goodsNo=A000000225217"))?.id,
       "A000000225217",

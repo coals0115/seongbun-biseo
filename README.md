@@ -37,11 +37,11 @@ npm --prefix web ci
 
 ```sh
 supabase start
-deno run -A scripts/ingest-products.ts supabase/functions/_shared/core/testdata/products.json
+deno run -A scripts/ingest-products.ts supabase/functions/_shared/core/testdata/products.json --collected-at 2026-11-22T00:00:00+09:00
 deno run -A scripts/build-index.ts
 ```
 
-첫 번째 데이터 명령이 `products: 283 upserted`를 출력하면 샘플이 들어간 것입니다. 다음 명령은 웹이 읽는 제품 색인을 만듭니다.
+첫 번째 데이터 명령이 `products: 283 upserted`를 출력하면 샘플이 들어간 것입니다. 다음 명령은 웹이 읽는 제품 색인을 만듭니다. 283개 제품의 수집일은 2026년 11월 22일입니다.
 
 **3. 웹을 로컬 DB에 연결하고 실행**
 
@@ -71,7 +71,7 @@ deno run --env-file=supabase/functions/.env -A scripts/ingest-docs.ts
 supabase functions serve --env-file supabase/functions/.env --no-verify-jwt
 ```
 
-채팅과 사진 판독 함수가 사용자 세션을 직접 확인합니다. 개인 키 없이 실제 모델의 응답을 확인하려면 [배포된 채팅](https://seongbun-biseo.vercel.app/chat)을 이용할 수 있습니다.
+현재 소스를 기준으로 적재가 끝나면 논문 115편·고시 5건·서비스 해설 48건에서 만든 조각 339개가 표시됩니다. 초록이 없는 PMID 한 건은 건너뜁니다. 개인 키 없이 실제 모델의 응답을 확인하려면 [배포된 채팅](https://seongbun-biseo.vercel.app/chat)을 이용할 수 있습니다.
 
 </details>
 
@@ -100,7 +100,7 @@ supabase functions serve --env-file supabase/functions/.env --no-verify-jwt
 
 [평가 방법과 전체 결과](docs/eval-log.md) · [제품 판정 평가 자료](scripts/eval/out/kr1_2026-12-09.json)
 
-웹 테스트와 배포용 빌드는 저장소 루트에서 아래 명령으로 확인합니다.
+위 가이드대로 로컬 DB와 샘플을 준비한 환경에서 웹 테스트 523개, 채팅 서버 테스트 144개가 통과했습니다. 웹 테스트와 배포용 빌드는 저장소 루트에서 다시 확인할 수 있습니다.
 
 ```sh
 npm --prefix web test -- --run
